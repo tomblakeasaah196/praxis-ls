@@ -2,6 +2,7 @@
 
 const sigService = require("../document_signature/document_signature.service");
 const { asks, oneOf } = require("../../../services/ai/read-facts");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
 
 /**
  * AI catalogue for My Signature (14800).
@@ -21,13 +22,13 @@ module.exports = {
   reads: [
     {
       key: "my_signing_history",
-      service: (client, args, actor) => sigService.historyFor(client, {
+      service: async (client, args, actor) => sigService.historyFor(client, {
         userId: actor && actor.user_id,
-        language: (args && args.lang) || "fr",
+        language: (args && args.lang) || await appLanguage(client, actor && actor.user_id),
         limit: Math.min(Number(args && args.limit) || 50, 200),
         offset: 0,
       }),
-      schema: asks({ lang: oneOf(["fr", "en"], "The language of its words, French when left out").optional() }),
+      schema: asks({ lang: oneOf(["fr", "en"], "The language of its words, the one their app is in when left out").optional() }),
       permission: { module: "MOD-64", action: "view" },
       describe: "The signatures the asking user made: document, type, time, status (valid, revoked, reported as not theirs), IP address and device.",
     },

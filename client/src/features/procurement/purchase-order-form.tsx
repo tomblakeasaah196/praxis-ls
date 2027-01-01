@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { DictionaryItemSelect } from "@/components/catalogue-select";
+import { CurrencySelect } from "@/components/currency-select";
 import { SupplierSelect } from "@/components/record-select";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -251,11 +252,7 @@ export function PurchaseOrderForm({
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={tr("Currency")}>
-            <Select value={f.currency} onChange={(e) => set("currency", e.target.value)}>
-              <option value="XAF">XAF</option>
-              <option value="USD">USD</option>
-              <option value="EUR">EUR</option>
-            </Select>
+            <CurrencySelect value={f.currency} allowEmpty={false} onChange={(code) => set("currency", code)} />
           </Field>
           <Field label={tr("Delivery Date")}>
             <DateField value={f.delivery_on} onChange={(iso) => set("delivery_on", iso)} />

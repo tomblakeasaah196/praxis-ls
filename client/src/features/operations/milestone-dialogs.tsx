@@ -14,7 +14,6 @@ import { ErrorState } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import * as api from "@/lib/operations-api";
 import { AskDialog } from "./ask-dialog";
 import { documentName, stageName } from "./milestone-words";
@@ -122,7 +121,7 @@ export function NoteDialog({ milestone: m, onClose, onDone }: StageWindow) {
   const [shown, setShown] = React.useState(saved.shown);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [close, closeDialog] = useCloseGuard(note !== saved.note || shown !== saved.shown, onClose);
+  const dirty = note !== saved.note || shown !== saved.shown;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -139,7 +138,7 @@ export function NoteDialog({ milestone: m, onClose, onDone }: StageWindow) {
   }
 
   return (
-    <Dialog open onClose={close} title={tv("Note on {{stage}}", { stage: stageName(m) })}>
+    <Dialog open onClose={onClose} dirty={dirty} title={tv("Note on {{stage}}", { stage: stageName(m) })}>
       <form className="space-y-4" onSubmit={submit} noValidate>
         <Field label={tr("Note")}>
           <Textarea
@@ -153,9 +152,8 @@ export function NoteDialog({ milestone: m, onClose, onDone }: StageWindow) {
         {/* The client does not see this stage, so there is nowhere to show it. */}
         {(m.is_client_visible || shown) && <ShowToClient checked={shown} onChange={setShown} />}
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} onCancel={close} saveLabel={tr("Save Note")} />
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Save Note")} />
       </form>
-      {closeDialog}
     </Dialog>
   );
 }
@@ -170,8 +168,6 @@ export function PublicDetailsDialog({ milestone, onClose, onDone }: StageWindow)
   const [reference, setReference] = React.useState(saved.reference);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const dirty = location !== saved.location || reference !== saved.reference;
-  const [close, closeDialog] = useCloseGuard(dirty, onClose);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -193,7 +189,7 @@ export function PublicDetailsDialog({ milestone, onClose, onDone }: StageWindow)
   return (
     <Dialog
       open
-      onClose={close}
+      onClose={onClose}
       title={tv("Public Tracking: {{stage}}", { stage: stageName(milestone) })}
       description={tr("What the public tracking page says about this stage. Delays, who caused them and internal notes never show there.")}
     >
@@ -215,9 +211,8 @@ export function PublicDetailsDialog({ milestone, onClose, onDone }: StageWindow)
           />
         </Field>
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} onCancel={close} saveLabel={tr("Save Public Details")} />
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Save Public Details")} />
       </form>
-      {closeDialog}
     </Dialog>
   );
 }
