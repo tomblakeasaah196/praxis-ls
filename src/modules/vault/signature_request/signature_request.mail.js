@@ -271,6 +271,17 @@ async function signingSubject(client, { docType, entityRef, language }) {
   return subjectOf({ doc: labelOf({ doc_type: docType }, lang), docNumber: number, ask: "SIGN", lang, brand });
 }
 
+/** What the email window of the first link opens on (MAI-40). `ctx` is `sendContext(req)`. */
+async function windowFor(client, { ctx, docType, entityRef }) {
+  const language = await require("./signature_request.language").languageFor(client, { docType, entityRef });
+  return {
+    subject: await signingSubject(client, { docType, entityRef, language }),
+    ...(await require("../../mail/mail/email-window").opening(client, {
+      ctx, sendPoint: "signature.request", entityId: (await aboutDocument(client, entityRef)).entityId,
+    })),
+  };
+}
+
 /**
  * "Here is your code."
  *
@@ -419,4 +430,4 @@ function copyRefusedEmail({ party, request, reason, url, tenantName, language, b
   }, { brand, company: who });
 }
 
-module.exports = { standardMessage, signingSubject, signingLinkEmail, otpEmail, reminderEmail, copyRefusedEmail, send, aboutDocument, fixedLanguage, writtenIn, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };
+module.exports = { standardMessage, signingSubject, windowFor, signingLinkEmail, otpEmail, reminderEmail, copyRefusedEmail, send, aboutDocument, fixedLanguage, writtenIn, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };

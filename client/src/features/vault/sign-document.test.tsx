@@ -51,6 +51,7 @@ function show(ui: React.ReactElement, actions = ["read", "create", "approve", "d
           blocked: [],
         },
         "/signature-requests": chain,
+        "/signature-requests/email-window": { subject: "To sign", conversation: null, from: { mailboxes: [], company: "documents@forwarder.test", selected: null } },
         ...(extra as Record<string, never>),
         "/my-signature": { ready: false, has_drawn: false, has_name_stamp: false, seals: [], defaults: { name_stamp: false, company_seal: false, require_seal: false } },
       },
@@ -274,6 +275,43 @@ describe("the language each person is asked in", () => {
     await pick(user, /Peter Example/);
     await pick(user, /Paule Exemple/);
     expect(await message()).toHaveValue(`${texts.en} Thank you.`);
+  });
+});
+
+/** MAI-40, meeting of 31/12/2026: the same email window everywhere. */
+describe("the email the first link leaves in", () => {
+  const BOX = "11111111-1111-4111-8111-111111111111";
+  const peter = { source: "ON_FILE", source_ref: "client_contact:1", full_name: "Peter Example", party_role: null, email: "peter@example.test", language: "en", is_primary: true };
+  const open = (party_kind: string) =>
+    show(<SendForSignatureModal open entityRef={REF} docType="TRANSIT_ORDER" onClose={() => {}} onSent={() => {}} />, undefined,
+      { request_id: "r-3", parties: [{ party_kind, status: "PENDING", full_name: "Peter Example" }] } as never, {
+        "/signature-requests/candidates": {
+          counterparty: { party_id: "c", party_name: "Client Example", party_language: "en", signatories: [peter] }, signed_by_us: false, message: null, can_override: true, max_overrides: 1,
+          internal: [{ source: "ON_FILE", source_ref: "app_user:u-1", full_name: "Test Colleague", party_role: null, email: "colleague@example.test", language: null, is_primary: false }],
+        },
+        "/signature-requests/email-window": {
+          subject: "Transit order TRO-1 to sign", conversation: { suggested: null }, from: { mailboxes: [{ id: BOX, address: "me@forwarder.test" }], company: "documents@forwarder.test", selected: BOX },
+        },
+      });
+
+  it("leaves from the mailbox chosen, with the people in copy", async () => {
+    const user = userEvent.setup();
+    open("COUNTERPARTY");
+    expect(await screen.findByRole("combobox", { name: "From" })).toHaveTextContent("me@forwarder.test");
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Transit order TRO-1 to sign");
+    await user.type(screen.getByRole("combobox", { name: /^Cc/ }), "boss@example.test,");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(h.bodies["/signature-requests/r-3/dispatch"]).toEqual({ mail: { from_connection_id: BOX, cc: ["boss@example.test"] } }));
+  });
+
+  it("is not asked for while one of ours signs first: nothing is emailed yet", async () => {
+    const user = userEvent.setup();
+    open("ISSUER");
+    await screen.findByRole("combobox", { name: "From" });
+    await user.click(screen.getAllByRole("button", { name: "Remove" })[0]);
+    await user.click(screen.getAllByRole("combobox")[0]);
+    await user.click(await screen.findByRole("option", { name: "Test Colleague" }));
+    expect(screen.queryByRole("combobox", { name: "From" })).toBeNull();
   });
 });
 

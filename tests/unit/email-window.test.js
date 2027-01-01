@@ -87,6 +87,15 @@ describe("the link to sign", () => {
     expect(send.mock.calls[1][1]).not.toHaveProperty("cc");
   });
 
+  test("its window opens on the subject it leaves under; the assistant chooses none of it", async () => {
+    const db = { query: jest.fn(async () => ({ rows: [] })) };
+    const open = await signatures.windowFor(db, { ctx, docType: "TRANSIT_ORDER", entityRef: "transit_order:33333333-3333-4333-8333-333333333333" });
+    expect(open).toMatchObject({ subject: expect.stringMatching(/Transit Order/i), from: { company: "hr@company.test" } });
+    const { schemas } = require("../../src/modules/vault/signature_request/signature_request.validator");
+    expect(schemas.dispatch.safeParse({ mail: { from_connection_id: BOX } }).success).toBe(true);
+    expect(schemas.aiDispatch.safeParse({ signature_request_id: TALK, mail: {} }).success).toBe(false);
+  });
+
   test("leaves from the mailbox chosen", async () => {
     const send = jest.spyOn(emailService, "send");
     const into = { thread: null, connectionId: BOX };

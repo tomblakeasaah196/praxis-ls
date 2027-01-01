@@ -8,6 +8,8 @@ const { asyncHandler } = require("../../../utils/errors");
 const { told } = require("../../../shared/db/wall-words");
 const { originForSlug } = require("../../../services/signatures/verify-link");
 const { signUrl } = require("../../../services/signatures/sign-link");
+const { sendContext } = require("../../operations/_shared/paper-request");
+const { windowOf } = require("../../mail/mail/email-window.http");
 
 /** The words of our own screen. Who is asked to sign is written to in theirs (signature_request.language.js). */
 const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || (req.body && req.body.lang) || "en";
@@ -65,6 +67,12 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => candidates.list(c, { docType, entityRef, tenantName: (req.tenant && req.tenant.name) || "" })) });
   }),
 
+  emailWindow: asyncHandler(async (req, res) => {
+    const { entity_ref: entityRef, doc_type: docType } = req.validatedQuery;
+    const ctx = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => mail.windowFor(c, { ctx, docType, entityRef })) });
+  }),
+
   get: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb(async (c) => told(c, await service.get(c, req.params.id, { language: lang(req) }))) });
   }),
@@ -86,6 +94,8 @@ module.exports = {
   }),
 
   dispatch: asyncHandler(async (req, res) => {
+    // Theirs alone is this link: the ones after it leave when this one is signed, from the company's address.
+    const window = await windowOf(req);
     const data = await req.tenantDb(async (c) => {
       // Keep token/status/event writes atomic with dispatch. Previously an SMTP
       // error happened after party.status='SENT'; the UI truthfully showed the
@@ -95,7 +105,7 @@ module.exports = {
       try {
         const out = await service.dispatch(c, {
           id: req.params.id, actor: req.user || {}, language: lang(req),
-          sendEmail: dispatcher(req, c),
+          sendEmail: dispatcher(req, c, window),
         });
         await c.query("COMMIT");
         // The plaintext token is NOT returned to the caller. It went into the
