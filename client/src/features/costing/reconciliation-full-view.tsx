@@ -32,7 +32,7 @@ import { ErrorState } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { getReconTimeline, type ReconGrades, type ReconLine, type ReconSheet } from "@/lib/costing-api";
 import { money } from "@/lib/format";
-import { budgetLineName } from "./cost-words";
+import { budgetLineName, notInBooks } from "./cost-words";
 
 /* ── The three grades, THREE labelled verdicts (Q17) ─────────────────────── */
 
@@ -81,9 +81,14 @@ export function GradesStrip({ grades, totals, currency }: { grades: ReconGrades;
   // is then not asked, rather than shown with a blank for an answer.
   const com = grades.margin;
   const paidOut = totals.disbursed > 0;
-  const above = (totals.spent_above_cash ?? 0) > 0
-    ? tv("{{amount}} spent above the cash given, paid by the officer.", { amount: money(totals.spent_above_cash, currency) })
-    : "";
+  const { above, unpaid } = notInBooks(totals, currency);
+  const cash = !paidOut
+    ? tr("No cash has left for this file yet.")
+    : acc.key === "ACCOUNTED"
+      ? above || tr("What was not spent was handed back.")
+      : acc.key === "UNCONFIRMED"
+        ? [tv("{{amount}} was paid out in cash. Say what was spent.", { amount: money(acc.amount, currency) }), above].filter(Boolean).join(" ")
+        : tv("{{amount}} still to account for.", { amount: money(acc.amount, currency) });
   return (
     <div className={com ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
       <GradeCell
@@ -105,16 +110,8 @@ export function GradesStrip({ grades, totals, currency }: { grades: ReconGrades;
       <GradeCell
         question={tr("Is the cash accounted for?")}
         label={paidOut ? tr(acc.label) : tr("Nothing paid out")}
-        tone={!paidOut ? "mute" : acc.key === "ACCOUNTED" && !above ? "ok" : "warn"}
-        detail={
-          !paidOut
-            ? tr("No cash has left for this file yet.")
-            : acc.key === "ACCOUNTED"
-              ? above || tr("What was not spent was handed back.")
-              : acc.key === "UNCONFIRMED"
-                ? [tv("{{amount}} was paid out in cash. Say what was spent.", { amount: money(acc.amount, currency) }), above].filter(Boolean).join(" ")
-                : tv("{{amount}} still to account for.", { amount: money(acc.amount, currency) })
-        }
+        tone={above || unpaid ? "warn" : !paidOut ? "mute" : acc.key === "ACCOUNTED" ? "ok" : "warn"}
+        detail={unpaid ? `${cash} ${unpaid}` : cash}
       />
       {com && <GradeCell
         question={tr("Did the file make money?")}

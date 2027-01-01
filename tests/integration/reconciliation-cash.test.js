@@ -310,6 +310,27 @@ d("settling the cash of an operations file (real Postgres)", () => {
     expect((await balance("5811")) - before).toBe(-30000);
   }));
 
+  test("what no payment request covers is said on the sheet and before settling, and is what the books do not hold", () => isolated(async () => {
+    const file = await newFile();
+    // What left the till and the bank, and nobody answers for any more.
+    const gone = async () => -(await balance(till.coa_code)) - (await balance(bank.coa_code)) - (await balance("5811"));
+    const before = await gone();
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    await paid(file, port, [20000], { isCashAdvance: false, from: bank });
+    const spent = { [pass]: 31500, [port]: 20700, [truck]: 41000 };
+    for (const [item, amount] of Object.entries(spent)) {
+      await svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(item).costing_line_id, fields: { actual_ttc: amount, variance_reason: "More than planned", spent_on: today } });
+      await receiptOn(file, item);
+    }
+    // 700 over the transfer, and the whole truck, which nobody asked to be paid.
+    const said = { spent_above_cash: 1500, spent_unpaid: 41700 };
+    expect((await svc.sheet.sheetFor(c, file.step)).totals).toMatchObject(said);
+    expect(await svc.sheet.settlePreview(c, { ...file.step, returned: {} })).toMatchObject(said);
+    const settled = await settle(file);
+    expect(settled.totals).toMatchObject(said);
+    expect(settled.totals.actual_ttc - ((await gone()) - before)).toBe(said.spent_above_cash + said.spent_unpaid);
+  }));
+
   test("a file budgeted in euros is settled in euros, and its costs, the books and the till are in francs", () => isolated(async () => {
     const file = await newFile({ currency: "EUR", prices: [300, 500, 400] });
     const advance = await paid(file, pass, [300], { isCashAdvance: true, from: till }); // 196,787 francs left the till

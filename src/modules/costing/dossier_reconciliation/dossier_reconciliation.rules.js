@@ -182,6 +182,24 @@ function spentFromAdvance(line) {
 }
 
 /**
+ * What the file says was spent and no entry will carry, by its reason
+ * (01/01/2027): a settlement closes cash advances, and a bill or a transfer is
+ * already in the books. What is left of the cash of one line pays for another
+ * first, as in `cashByRequest`.
+ *
+ *   spent_above_cash  beyond the cash somebody took: out of their own pocket.
+ *   spent_unpaid      on a line nobody took cash for, and no payment covers.
+ */
+function notInBooks(lines) {
+  const sum = (of) => round2(lines.reduce((s, l) => s + of(l), 0));
+  const inCash = (l) => num(l.advanced) > 0;
+  const cash = Math.max(0, sum((l) => (inCash(l) ? num(l.advanced) - num(l.returned_amount) : 0)));
+  const over = Math.max(0, round2(sum(spentFromAdvance) - cash));
+  const unpaid = Math.min(over, sum((l) => (inCash(l) ? 0 : spentFromAdvance(l))));
+  return { spent_above_cash: round2(over - unpaid), spent_unpaid: unpaid };
+}
+
+/**
  * Whose cash paid for what. The sheet is written line by line; an advance is held
  * by a person, through a payment request that says which lines it pays for.
  * Answers, per request (oldest first), what the books do not hold yet: what its
@@ -394,6 +412,7 @@ function summarise(lines = [], { quotedHt = null, sent = false } = {}) {
   // Cash a person took, offered as spent until somebody says so. Sending the
   // sheet to Finance says it for every line.
   const unconfirmed = sent ? 0 : round2(lines.reduce((s, l) => s + (l.actual_source === "DERIVED" ? spentFromAdvance(l) : 0), 0));
+  const left = notInBooks(lines);
   const totals = {
     budget_ttc: sum("budget_ttc"),
     committed: sum("committed"),
@@ -401,9 +420,8 @@ function summarise(lines = [], { quotedHt = null, sent = false } = {}) {
     actual_ttc: sum("actual_ttc"),
     returned: sum("returned_amount"),
     outstanding: sum("outstanding"),
-    // Spent beyond the cash somebody took: no advance answers for it, so the
-    // settlement does not hold it, and the sheet says it (01/01/2027).
-    spent_above_cash: sum("advanced") > 0 ? Math.max(0, round2(-sum("outstanding"))) : 0,
+    spent_above_cash: left.spent_above_cash,
+    spent_unpaid: left.spent_unpaid,
     lines: lines.length,
     lines_over_budget: lines.filter((l) => l.over_budget).length,
     reasons_missing: lines.filter((l) => l.reason_missing).length,
@@ -642,5 +660,5 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
 module.exports = {
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, notInBooks, cashByRequest, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
 };

@@ -815,6 +815,9 @@ export type ReconDocument = {
   uploaded_at?: string;
 };
 
+/** What was spent and no entry carries: beyond the cash somebody took, and what no payment covers. */
+export type NotInBooks = { spent_above_cash?: number; spent_unpaid?: number };
+
 export type ReconTotals = {
   budget_ttc: number;
   committed: number;
@@ -822,8 +825,7 @@ export type ReconTotals = {
   actual_ttc: number;
   returned: number;
   outstanding: number;
-  /** Spent beyond the cash somebody took, which no advance answers for. */
-  spent_above_cash?: number;
+} & NotInBooks & {
   variance: number;
   lines: number;
   lines_over_budget: number;
@@ -1063,7 +1065,7 @@ export type SettlementPreview = {
   }>;
   /** Paid without a cash advance: nobody is held to it. */
   unheld: number;
-};
+} & NotInBooks;
 
 /** The same answer the settlement would leave behind. Nothing is written. */
 export const previewSettlement = (dossierId: string, returned: Record<string, number>) =>

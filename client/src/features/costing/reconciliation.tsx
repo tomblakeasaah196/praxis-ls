@@ -41,7 +41,7 @@ import { FullViewDrawer, GradesStrip } from "./reconciliation-full-view";
 import { VarianceOverTime } from "./reconciliation-variance";
 import { useReconView } from "./reconciliation-views";
 import { StatementWindow } from "./reconciliation-statement";
-import { budgetLineName, costName, costPaper, recordedBy } from "./cost-words";
+import { budgetLineName, costName, costPaper, notInBooks, recordedBy } from "./cost-words";
 import { budgetWord, signed, varianceRule } from "./budget-words";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -100,6 +100,7 @@ function LineModal({
   currency,
   editable,
   given,
+  onGiven,
   onClose,
   onChanged,
 }: {
@@ -109,6 +110,8 @@ function LineModal({
   editable: boolean;
   /** The supplier's invoice somebody had begun to enter in Payables for this line. */
   given?: api.InvoiceToAttach;
+  /** It is attached: nothing is waiting any more. */
+  onGiven: () => void;
   onClose: () => void;
   onChanged: (sheet: api.ReconSheet) => void;
 }) {
@@ -165,6 +168,7 @@ function LineModal({
         setKind("");
         setSupplier(null);
         setInv({ ref: "", day: "", vat: "" });
+        onGiven();
         if (sheet) onChanged(sheet);
         toast.success(tr("Proof attached"));
       } catch (e) {
@@ -909,16 +913,18 @@ function FileSheet() {
     const grade = s?.grades.accountability;
     const above = s?.totals.spent_above_cash ?? 0;
     const figures = { spent: money(live.actual, currency), left: money(live.outstanding, currency), cash: money(grade?.amount ?? 0, currency), above: money(above, currency) };
-    const ok = await confirm({
-      title: tr("Send this reconciliation to Finance?"),
-      body:
+    const said =
         grade?.key === "UNCONFIRMED"
           ? tv("{{spent}} was spent. {{cash}} of it is cash paid out that nobody confirmed line by line: sending the sheet confirms it. The figures are locked until Finance settles the file or sends it back.", figures)
           : live.outstanding > 0
           ? tv("{{spent}} was spent, and {{left}} is still to be handed back. The figures are locked until Finance settles the file or sends it back.", figures)
           : above > 0
           ? tv("{{spent}} was spent, {{above}} of it above the cash given and paid by the officer. The figures are locked until Finance settles the file or sends it back.", figures)
-          : tv("{{spent}} was spent, and all the cash is accounted for. The figures are locked until Finance settles the file or sends it back.", figures),
+          : tv("{{spent}} was spent, and all the cash is accounted for. The figures are locked until Finance settles the file or sends it back.", figures);
+    const { unpaid } = notInBooks(s?.totals ?? {}, currency);
+    const ok = await confirm({
+      title: tr("Send this reconciliation to Finance?"),
+      body: unpaid ? `${said} ${unpaid}` : said,
       confirmLabel: tr("Submit to Finance"),
     });
     if (ok) await send();
@@ -1371,6 +1377,7 @@ function FileSheet() {
           currency={currency}
           editable={editable}
           given={given?.costing_line_id === current.costing_line_id ? given : undefined}
+          onGiven={() => setGiven(undefined)}
           onClose={() => {
             setOpenLine(null);
             setGiven(undefined);
@@ -1712,6 +1719,7 @@ function SettleModal({
         )}
         {preview.error && <ErrorState message={preview.error} />}
         {!preview.error && owedRef.current && <StillOwed left={owedRef.current} />}
+        {!preview.error && owedRef.current && <NotInBooks left={owedRef.current} />}
         {refused && <ErrorState message={refused} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
@@ -1728,6 +1736,17 @@ function SettleModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** What was spent and this settlement does not write, so "accounted for" is not read as "all of it is in the books". */
+function NotInBooks({ left }: { left: api.SettlementPreview }) {
+  const said = Object.values(notInBooks(left, left.currency)).filter(Boolean);
+  if (!said.length) return null;
+  return (
+    <Callout tone="warn" title={tr("Not in the Books")}>
+      {said.map((words) => <p key={words}>{words}</p>)}
+    </Callout>
   );
 }
 

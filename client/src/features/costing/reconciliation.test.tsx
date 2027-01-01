@@ -704,6 +704,31 @@ describe("the picture and the statement (PR 3)", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("401,500 XAF was spent, 1,500 XAF of it above the cash given and paid by the officer.");
   });
 
+  it("says what no payment request covers: on the sheet, before it goes to Finance, and before it is settled", async () => {
+    const user = userEvent.setup();
+    const totals = { ...sheet().totals, disbursed: 1877000, actual_ttc: 2278500, outstanding: -401500, spent_above_cash: 0, spent_unpaid: 401500 };
+    const lines = [line({ disbursed: 0, advanced: 0, actual_ttc: 401500, actual_source: "TALLY", outstanding: -401500, variance_reason: "Typed by hand" })];
+    const SAID = "401,500 XAF does not go into the books: no payment request covers it.";
+    const { unmount } = renderScreen(<ReconciliationPage />, { routes: routes(sheet({ totals, lines })) });
+    await pickFile(user);
+    expect(await screen.findByText(`What was not spent was handed back. ${SAID}`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Submit to Finance" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(SAID);
+    unmount();
+
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ status: "SUBMITTED", totals: { ...totals, disbursed: 0 }, lines }), {
+        [`/costing/reconciliations/${DOSSIER}/settle/preview`]: { currency: "XAF", held: [], unheld: 0, spent_above_cash: 1500, spent_unpaid: 401500 },
+      }),
+    });
+    await pickFile(user);
+    expect(await screen.findByText(`No cash has left for this file yet. ${SAID}`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Settle" }));
+    const asked = within(await screen.findByRole("dialog"));
+    expect(await asked.findByText(SAID)).toBeInTheDocument();
+    expect(asked.getByText("1,500 XAF spent above the cash given, paid by the officer.")).toBeInTheDocument();
+  });
+
   it("says why a sheet is back with Operations", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, { routes: routes(sheet({ reject_reason: "The port invoice is missing." })) });
@@ -1012,6 +1037,11 @@ describe("typing what was spent", () => {
       body: expect.objectContaining({ doc_id: "doc-9", amount: 119250, invoice: { supplier_id: "sup-1", supplier_ref: "F-12", invoice_date: "2027-01-04", vat_amount: 19250 } }),
     }));
     expect(await within(dialog).findByText("Example Haulage · F-12")).toBeInTheDocument();
+    // It is attached: nothing is waiting any more, and the next paper starts empty.
+    await waitFor(() => expect(within(dialog).queryByText(/The invoice you were entering is filled in below/)).toBeNull());
+    expect(within(dialog).queryByRole("combobox", { name: /^What This Is/ })).toBeNull();
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["%PDF-1.4"], "second.pdf", { type: "application/pdf" }));
+    expect(await within(dialog).findByRole("textbox", { name: /^Amount on the Document/ })).toHaveValue("");
     asked.mockRestore();
     sent.mockRestore();
   });

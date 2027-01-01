@@ -96,7 +96,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
   const g = sheet.grades || {};
   const money = (v, lang) => moneyText(v, sheet.currency || "XAF", lang);
   const said = (fr, en) => ({ fr, en });
-  const above = sheet.totals.spent_above_cash;
+  const { spent_above_cash: above, spent_unpaid: unpaid } = sheet.totals;
   const findings = [];
   if (g.execution) {
     const over = -sheet.totals.variance;
@@ -115,15 +115,21 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
   }
   if (g.accountability) {
     const { key, amount } = g.accountability;
-    findings.push({
-      question: said("L'argent décaissé est-il justifié ?", "Is the cash accounted for?"),
-      answer: key === "ACCOUNTED"
+    const cash = !(sheet.totals.disbursed > 0)
+      ? said("Aucun argent n'est encore sorti pour ce dossier.", "No cash has left for this file yet.")
+      : key === "ACCOUNTED"
         ? above > 0
           ? said(`Oui, et ${money(above, "fr")} ont été dépensés au-delà des espèces remises, payés par l'agent.`, `Yes, and ${money(above, "en")} was spent above the cash given, paid by the officer.`)
           : said("Oui : ce qui n'a pas été dépensé a été rendu.", "Yes: what was not spent was handed back.")
         : key === "UNCONFIRMED"
           ? said(`${money(amount, "fr")} ont été versés en espèces, et personne n'a confirmé à quoi ils ont servi.`, `${money(amount, "en")} was paid out in cash, and nobody has confirmed what it was spent on.`)
-          : said(`Il reste ${money(amount, "fr")} à justifier.`, `${money(amount, "en")} is still to account for.`),
+          : said(`Il reste ${money(amount, "fr")} à justifier.`, `${money(amount, "en")} is still to account for.`);
+    findings.push({
+      question: said("L'argent décaissé est-il justifié ?", "Is the cash accounted for?"),
+      answer: !(unpaid > 0) ? cash : said(
+        `${cash.fr} ${money(unpaid, "fr")} n'entrent pas en comptabilité : aucune demande de décaissement ne les couvre.`,
+        `${cash.en} ${money(unpaid, "en")} does not go into the books: no payment request covers it.`,
+      ),
     });
   }
   /*
@@ -169,6 +175,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
       // Spent beyond the cash paid out: nothing is left to account for.
       outstanding: Math.max(0, sheet.totals.outstanding),
       spent_above_cash: above,
+      spent_unpaid: unpaid,
     },
     findings,
     prepared_by_name: sheet.submitted_by ? names.get(sheet.submitted_by) || null : null,
@@ -322,6 +329,7 @@ async function statementXlsx(client, { dossierId, registrationNumbers = false } 
       { label: H("Rendu", "Handed back"), value: String(data.totals.returned) },
       { label: H("Reste à justifier", "Still to account for"), value: String(data.totals.outstanding) },
       ...(data.totals.spent_above_cash > 0 ? [{ label: H("Dépensé au-delà des espèces remises, payé par l'agent", "Spent above the cash given, paid by the officer"), value: String(data.totals.spent_above_cash) }] : []),
+      ...(data.totals.spent_unpaid > 0 ? [{ label: H("Non comptabilisé : aucune demande de décaissement ne le couvre", "Not in the books: no payment request covers it"), value: String(data.totals.spent_unpaid) }] : []),
     ],
   };
 

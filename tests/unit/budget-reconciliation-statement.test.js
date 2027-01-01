@@ -166,8 +166,22 @@ describe("statementData — one model, two renderings", () => {
     expect(fr.replace(/\s/g, " ")).toBe("Oui, et 1 250 XAF ont été dépensés au-delà des espèces remises, payés par l'agent.");
   });
 
+  it("says what no payment request covers, so what the books will not hold", async () => {
+    const answer = async (over) => {
+      const data = await statement.statementData(fakeClient({ grid: [gridRow(over)] }), { dossierId: DOSSIER });
+      return Object.values(data.findings[1].answer).map((a) => a.replace(/\s/g, " "));
+    };
+    expect(await answer({ disbursed: 0, advanced: 0 })).toEqual([
+      "Aucun argent n'est encore sorti pour ce dossier. 169 250 XAF n'entrent pas en comptabilité : aucune demande de décaissement ne les couvre.",
+      "No cash has left for this file yet. 169,250 XAF does not go into the books: no payment request covers it.",
+    ]);
+    expect((await answer({ disbursed: 168000, advanced: 0 }))[1]).toBe(
+      "Yes: what was not spent was handed back. 1,250 XAF does not go into the books: no payment request covers it.",
+    );
+  });
+
   it("opens as a spreadsheet, with the same figures as the paper", async () => {
-    const c = fakeClient({ grid: [gridRow({ disbursed: 168000, advanced: 168000 })] });
+    const c = fakeClient({ grid: [gridRow({ disbursed: 168000, advanced: 168000 }), gridRow({ costing_line_id: UUID(77), line_no: 2, disbursed: 0, advanced: 0 })] });
     const { buffer } = await statement.statementXlsx(c, { dossierId: DOSSIER });
     const book = new (require("exceljs").Workbook)();
     await book.xlsx.load(buffer);
@@ -175,6 +189,7 @@ describe("statementData — one model, two renderings", () => {
     book.eachSheet((sheet) => sheet.eachRow((r) => said.set(String(r.getCell(1).value), r.getCell(2).value)));
     expect(said.get("Still to account for")).toBe("0");
     expect(said.get("Spent above the cash given, paid by the officer")).toBe("1250");
+    expect(said.get("Not in the books: no payment request covers it")).toBe("169250");
   });
 
   it("falls back to the storage file name when the uploader wrote no note", async () => {
