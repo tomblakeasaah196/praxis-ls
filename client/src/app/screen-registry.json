@@ -2823,6 +2823,36 @@
       "actions": []
     },
     {
+      "id": "fleet_trip_360",
+      "title": "Trip 360",
+      "title_fr": "Trajet 360",
+      "route": "/fleet/dispatch/:tripId",
+      "area": "fleet",
+      "module_key": "MOD-42",
+      "purpose": "One trip: its vehicle and driver, out and back, the distance and its paper.",
+      "actions": []
+    },
+    {
+      "id": "wms_receipt_360",
+      "title": "Warehouse Receipt 360",
+      "title_fr": "Réception en entrepôt 360",
+      "route": "/wms/inbound/:receiptId",
+      "area": "wms",
+      "module_key": "MOD-33",
+      "purpose": "One warehouse receipt: what came in, its quality check, where it was put away and its paper.",
+      "actions": []
+    },
+    {
+      "id": "wms_cycle_count_360",
+      "title": "Stock Count 360",
+      "title_fr": "Comptage 360",
+      "route": "/wms/cycle-counts/:countId",
+      "area": "wms",
+      "module_key": "MOD-38",
+      "purpose": "One stock count: what was expected, what was found, the difference and its paper.",
+      "actions": []
+    },
+    {
       "id": "ops_transit_order_360",
       "title": "Transit Order 360",
       "title_fr": "Ordre de transit 360",

@@ -130,11 +130,11 @@ const DETAIL = {
   payment_receipt: { prefix: "/documents/PAYMENT_RECEIPT/" },
   proforma_advance: { prefix: "/documents/PROFORMA_ADVANCE/" },
   goods_received: { prefix: "/documents/GOODS_RECEIVED/" },
-  grn: { prefix: "/documents/GRN/" },
-  cycle_count_sheet: { prefix: "/documents/CYCLE_COUNT_SHEET/" },
-  trip_sheet: { prefix: "/documents/TRIP_SHEET/" },
-  // On the page of the job itself since 01/2027 (APP-51): its approver reads and
-  // answers there, with the paper behind View. `FORMER` still knows the old address.
+  // On the page of the record itself since 01/2027 (APP-51): its approver reads
+  // and answers there, with the paper behind View. `FORMER` knows the old address.
+  grn: { prefix: "/wms/inbound/" },
+  cycle_count_sheet: { prefix: "/wms/cycle-counts/" },
+  trip_sheet: { prefix: "/fleet/dispatch/" },
   work_order: { prefix: "/fleet/work-orders/" },
   outbound: { prefix: "/wms/outbound/" },
   inventory: { prefix: "/wms/inventory/" },
@@ -166,13 +166,22 @@ const DETAIL = {
 const SAME_RECORD = new Map([
   ["employment_contract", "hr_contract"],
   ["leave_request", "leave_allowance"],
+  // The record under its own name, and its paper under the paper's.
+  ["inbound", "grn"],
+  ["cycle_count", "cycle_count_sheet"],
+  ["fleet_dispatch", "trip_sheet"],
 ]);
 
 /**
  * Where a record was linked to before it had a page of its own. Nothing is sent
  * there any more, but a link already in a chat or an alert still names the record.
  */
-const FORMER = [["work_order", "/documents/WORK_ORDER/"]];
+const FORMER = [
+  ["grn", "/documents/GRN/"],
+  ["cycle_count_sheet", "/documents/CYCLE_COUNT_SHEET/"],
+  ["trip_sheet", "/documents/TRIP_SHEET/"],
+  ["work_order", "/documents/WORK_ORDER/"],
+];
 
 /** The one place a detail URL is assembled. */
 function build(spec, id) {

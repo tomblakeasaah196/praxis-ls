@@ -27,6 +27,7 @@
  * detail becomes a sheet, because side-by-side at 900px gives both halves too
  * little to be useful.
  */
+import { useListFilters } from "@/lib/use-list-filters";
 import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
@@ -43,10 +44,10 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { DepartmentSelect } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
-import { StatusTotals } from "@/components/status-totals";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { useRegister } from "@/lib/use-register";
 import { useResource, errMsg, isFeatureDisabled } from "@/lib/use-resource";
-import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
@@ -754,10 +755,8 @@ export function TrainingsPage() {
   const can = useCan("MOD-18");
   /* The sessions are read a page at a time and searched on the server: the
      list was the newest fifty, silently. */
-  const [term, setTerm] = React.useState("");
-  const search = useDebounced(term.trim(), 300);
-  const [status, setStatus] = React.useState("");
-  const trainings = useRegister<api.Training>("/trainings", { q: search, status }, { opensBy: "-starts_at", pageSize: PAGE_SIZE, bringForward: false });
+  const find = useListFilters(["status"]);
+  const trainings = useRegister<api.Training>("/trainings", find.asked, { opensBy: "-starts_at", pageSize: PAGE_SIZE, bringForward: false, pageInAddress: true });
   const requirements = useResource(() => api.listTrainingRequirements(), []);
   const [tab, setTab] = useUrlTab(["sessions", "compliance"] as const, "sessions");
   const tabs = [
@@ -868,33 +867,26 @@ export function TrainingsPage() {
             /* A session opens on its own page: its details, every participant
                and every action (owner, 4 and 31 Dec 2026). The row has no button. */
             <div className="space-y-3">
-              <StatusTotals
-                of={trainings}
-                value={status}
-                onChange={setStatus}
-                totals={[
-                  ["", tr("Sessions")],
-                  ["SCHEDULED", trc("Scheduled", "sessions"), "info"],
-                  ["LIVE", trc("Live", "session"), "ok"],
-                  ["DONE", trc("Done", "sessions")],
-                  ["CANCELLED", trc("Cancelled", "sessions"), "bad"],
+              <StateTiles
+                value={find.asked.status}
+                onPick={(status) => find.set("status", status)}
+                tiles={[
+                  { value: "", label: tr("Sessions"), count: trainings.figure("all") },
+                  { value: "SCHEDULED", label: trc("Scheduled", "sessions"), count: trainings.figure("scheduled"), tone: "info" },
+                  { value: "LIVE", label: trc("Live", "session"), count: trainings.figure("live"), tone: "ok" },
+                  { value: "DONE", label: trc("Done", "sessions"), count: trainings.figure("done") },
+                  { value: "CANCELLED", label: trc("Cancelled", "sessions"), count: trainings.figure("cancelled"), tone: "bad" },
                 ]}
               />
-              <Input
-                className="max-w-xs"
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-                placeholder={tr("Search sessions")}
-                aria-label={tr("Search sessions")}
-              />
+              <SearchField {...find.search} label={tr("Search sessions")} placeholder={tr("Search by title…")} className="sm:max-w-sm" />
               <DataList
                 {...trainings.table}
                 columns={cols}
                 rowKey={(t) => t.training_id}
                 onRowClick={(t) => navigate(sessionPath(t.training_id))}
                 empty={{
-                  title: search || status ? tr("No session matches that") : tr("No trainings"),
-                  hint: search ? tr("Try a word from the title.") : status ? undefined : tr("Schedule a session to get started."),
+                  title: find.narrowed ? tr("No session matches that") : tr("No trainings"),
+                  hint: find.asked.q ? tr("Try a word from the title.") : find.narrowed ? undefined : tr("Schedule a session to get started."),
                 }}
               />
             </div>

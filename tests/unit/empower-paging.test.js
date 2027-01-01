@@ -148,17 +148,18 @@ describe("hr_contract.repo listGroupsPage", () => {
     expect(out).toEqual({ total: 0, rows: [], figures: { all: 0, draft: 0, issued: 0, signed: 0, ended: 0 } });
   });
 
-  it("keeps the engagements whose latest term stands at a status, as a parameter", async () => {
+  it("asked for one status, lists those very contracts, each on a row of its own", async () => {
     const client = fake([]);
     await contracts.listGroupsPage(client, { limit: "25", q: "cdi", status: "SIGNED" });
     const { sql, params } = client.calls[0];
     expect(params).toEqual([25, 0, "%cdi%", "SIGNED"]);
-    // On the heads, not on the terms: a signed term behind a draft renewal is not "signed" today.
-    expect(sql).toMatch(/FROM heads\s+WHERE status = \$4/);
+    // On the terms: a total counts contracts, so pressed it shows that many rows.
+    expect(sql).toMatch(/AND hc\.status = \$4/);
+    expect(sql).toMatch(/hc\.employee_id IS NOT NULL AND false/);
     expect(sql).not.toMatch(/SIGNED/);
   });
 
-  it("counts every status under the search, whatever status is asked", async () => {
+  it("counts every contract under the search, whatever status is asked, folded ones too", async () => {
     const client = {
       calls: [],
       query: jest.fn(async (sql, params) => {
@@ -170,7 +171,7 @@ describe("hr_contract.repo listGroupsPage", () => {
     expect(out.figures).toEqual({ all: 5, draft: 2, issued: 0, signed: 3, ended: 0 });
     const counted = client.calls[1];
     expect(counted.params).toEqual(["%cdi%"]);
-    expect(counted.sql).toMatch(/DISTINCT ON \(engagement_key\)/);
+    expect(counted.sql).not.toMatch(/DISTINCT ON/);
     expect(counted.sql).toMatch(/hc\.kind ILIKE \$1/);
   });
 });

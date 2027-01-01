@@ -23,9 +23,9 @@ const listed = (service) => async (c, q) => {
   return { rows, total: rows._total, figures: rows._figures };
 };
 
-/** seed: the statements; by: the filter its page sends; totals: what the seed makes under the mark. */
+/** seed: the statements; by: the filter its page sends; totals: what the seed makes under the mark; rows: how many rows hold them, when one row can hold several. */
 const LISTS = {
-  "contracts, by the term an engagement stands at today": {
+  "contracts, every term of an engagement counted": {
     seed: async (c) => {
       const { rows: [who] } = await c.query(`INSERT INTO employee (full_name) VALUES ('${MARK} Person') RETURNING employee_id`);
       const add = (kind, status, on) => c.query(
@@ -37,9 +37,11 @@ const LISTS = {
     },
     page: (c, q) => at("hr/hr_contract/hr_contract.service").listPage(c, q),
     by: "status",
-    // The renewed engagement is ONE row and it is a draft; both its terms come with it.
-    totals: { all: 2, draft: 1, issued: 0, signed: 0, ended: 1 },
-    held: { DRAFT: 1, ENDED: 1, SIGNED: 0 },
+    // The renewed engagement is ONE row, its draft first and its signed term
+    // folded behind it; a total counts both, and pressed shows that very contract.
+    totals: { all: 3, draft: 1, issued: 0, signed: 1, ended: 1 },
+    rows: 2,
+    held: { DRAFT: 1, ENDED: 1, SIGNED: 1, ISSUED: 0 },
   },
   "training sessions": {
     seed: (c) => c.query(
@@ -144,12 +146,12 @@ d("the totals above a list (real Postgres)", () => {
   beforeEach(() => c.query("SAVEPOINT one_list"));
   afterEach(() => c.query("ROLLBACK TO SAVEPOINT one_list"));
 
-  test.each(Object.entries(LISTS))("%s", async (_name, { seed, page, by, totals, held }) => {
+  test.each(Object.entries(LISTS))("%s", async (_name, { seed, page, by, totals, rows = totals.all, held }) => {
     await seed(c);
     const read = (q) => page(c, { q: MARK, limit: "50", offset: "0", ...q });
     const whole = await read({});
     expect(whole.figures).toEqual(totals);
-    expect(whole.total).toBe(totals.all);
+    expect(whole.total).toBe(rows);
     for (const [status, n] of Object.entries(held)) {
       const kept = await read({ [by]: status });
       expect([status, kept.total]).toEqual([status, n]);

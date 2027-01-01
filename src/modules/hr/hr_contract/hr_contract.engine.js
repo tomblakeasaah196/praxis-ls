@@ -358,10 +358,11 @@ function clauseStates(composed) {
 async function workspace(client, id) {
   const loaded = await documentData(client, id, { mode: "draft" });
   if (!loaded) return null;
-  const { composed, row } = loaded;
+  const { composed, row, ctx } = loaded;
   const std = lib.standard(composed.kind, composed.lang);
   return {
-    contract: row,
+    // Whose it is, as their file has it: the page and the printed file are named after the person.
+    contract: { ...row, employee_name: ctx.employee.full_name || null },
     kind: composed.kind,
     language: composed.lang,
     layout: (lib.KINDS[composed.kind] || lib.KINDS.EMPLOYMENT).layout,

@@ -3,6 +3,7 @@
  * cycle counts, outbound pick/pack. Routes mirror src/modules/wms/*.
  */
 import { tenant } from "./api-client";
+import type { WithPaper } from "./record-paper";
 
 export type WarehouseLocation = {
   location_id: string;
@@ -104,7 +105,12 @@ export type CycleCount = OnSlot & {
   counted_by?: string | null;
   created_at?: string | null;
   discrepancy_summary?: DiscrepancySummary;
-};
+  counted_by_name?: string | null;
+  /** On its page only: each thing counted, by name. */
+  lines?: CountLine[];
+} & WithPaper;
+export type CountLine = { inventory_item_id?: string | null; item?: string | null; sku?: string | null; expected: number; counted: number };
+export const getCycleCount = (id: string) => tenant<CycleCount>(`/cycle-counts/${encodeURIComponent(id)}`);
 export const createCycleCount = (body: {
   location_id: string;
   discrepancy: {
@@ -123,7 +129,20 @@ export type GrnInbound = OnSlot & {
   qa_status: string; // HOLD | PASSED | REJECTED
   putaway_location?: string | null;
   created_at?: string | null;
+  client_name?: string | null;
+  dossier_ref?: string | null;
+  /** On its page only: what came in, by name. */
+  lines?: GrnLine[];
+} & WithPaper;
+export type GrnLine = {
+  grn_line_id: string;
+  inventory_item_id?: string | null;
+  item?: string | null;
+  ordered: number | string;
+  received: number | string;
+  condition?: string | null;
 };
+export const getInbound = (id: string) => tenant<GrnInbound>(`/inbound/${encodeURIComponent(id)}`);
 export const INBOUND_PATH = "/inbound";
 export const createInbound = (body?: {
   dossier_id?: string;

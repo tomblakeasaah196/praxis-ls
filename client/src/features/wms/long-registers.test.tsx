@@ -42,8 +42,8 @@ describe("counting a place", () => {
       "/locations": registerOf([{ location_id: "l-1", zone: "A", aisle: "3" }, { location_id: "l-2", zone: "B", aisle: "1" }]),
       "/inventory": registerOf(many(230, (n) => ({ inventory_item_id: `i-${n}`, description: `Pallet ${n}`, qty_on_hand: "4.0000" })), asked),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "New count" }));
-    const sheet = within(await screen.findByRole("dialog", { name: "Cycle count" }));
+    fireEvent.click(await screen.findByRole("button", { name: "New Count" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "New Count" }));
     expect(sheet.getByText("Pick a location to load its stock.")).toBeInTheDocument();
     await pickRow(sheet.getByRole("button", { name: "Location" }), "A · 3");
     // The last of 230, which come 200 at a time.
@@ -52,7 +52,7 @@ describe("counting a place", () => {
     const counted = sheet.getAllByRole("spinbutton");
     fireEvent.change(counted[0], { target: { value: "3" } });
     expect(sheet.getByText("1 line off")).toBeInTheDocument();
-    fireEvent.click(sheet.getByRole("button", { name: "Submit count" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Submit the Count" }));
     await waitFor(() => expect(h.count).toHaveBeenCalledTimes(1));
     const sent = h.count.mock.calls[0][0];
     expect(sent.location_id).toBe("l-1");

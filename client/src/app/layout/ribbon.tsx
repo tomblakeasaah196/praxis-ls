@@ -33,7 +33,7 @@ import { useTranslation } from "react-i18next";
 import { Link, matchPath } from "react-router-dom";
 import { navT, sectionT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
+import { areaRoute, sectionPath, sectionRoute, type Area, type AreaSection } from "./areas";
 import {
   buildRibbon,
   iconForArea,
@@ -181,10 +181,11 @@ function NavRow({
   landing: LandingLink;
 }) {
   const { t } = useTranslation();
+  const at = sectionPath(pathname);
   // The page you are on; of two that match, the closer one.
   const matched = items.reduce(
     (best, it, i) =>
-      matchPath({ path: it.to, end: it.end ?? false }, pathname) && (best < 0 || it.to.length > items[best].to.length) ? i : best,
+      matchPath({ path: it.to, end: it.end ?? false }, at) && (best < 0 || it.to.length > items[best].to.length) ? i : best,
     -1,
   );
   // The module's own address (/operations, where its menu entry leads) opens the

@@ -3,6 +3,7 @@
  * (DRAFT → ISSUED → SIGNED → ENDED), its paper and its signed copy are on that
  * page (owner, 31/12/2026: no action buttons on a row).
  */
+import { useListFilters } from "@/lib/use-list-filters";
 import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
@@ -11,15 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { StatusTotals } from "@/components/status-totals";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { useRegister } from "@/lib/use-register";
 import { useResource } from "@/lib/use-resource";
-import { useDebounced } from "@/lib/use-debounced";
-import { Input } from "@/components/ui/input";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
-import { groupContracts, type ContractGroup } from "./contracts-grouping";
+import { eachContract, groupContracts, type ContractGroup } from "./contracts-grouping";
 import { behindLabel, endsOn, kindName } from "./contract-state";
 import { ContractStatus } from "./contract-status";
 import { NewContractForm } from "./new-contract";
@@ -120,10 +120,8 @@ export function ContractsPage() {
    * A page counts people-and-kind (one row each, earlier terms behind it), and
    * brings every term of each, so a renewal never leaves the term it replaced.
    */
-  const [term, setTerm] = React.useState("");
-  const q = useDebounced(term.trim(), 300);
-  const [status, setStatus] = React.useState("");
-  const rows = useRegister<api.Contract>("/contracts", { q, status }, { opensBy: "-effective_on", pageSize: PAGE_SIZE, bringForward: false });
+  const find = useListFilters(["status"]);
+  const rows = useRegister<api.Contract>("/contracts", find.asked, { opensBy: "-effective_on", pageSize: PAGE_SIZE, bringForward: false, pageInAddress: true });
   // The two dates nothing has ever read (0700). Asked for once, above the
   // table, because "six contracts lapse this month" is the thing somebody
   // opening this screen most needs to know and it was previously unanswerable.
@@ -140,7 +138,10 @@ export function ContractsPage() {
   );
   const [open, setOpen] = React.useState<Set<string>>(() => new Set());
 
-  const groups = React.useMemo(() => groupContracts(rows.rows), [rows.rows]);
+  // The totals count contracts, the folded ones too. Pressed, one leaves those
+  // very contracts, each on a row, so its figure is what is on the screen.
+  const { status } = find.asked;
+  const groups = React.useMemo(() => (status ? eachContract : groupContracts)(rows.rows), [rows.rows, status]);
   /** Which group each contract belongs to, and whether it is a superseded
    *  term — the two things the cell renderers need and a row does not carry. */
   const meta = React.useMemo(() => {
@@ -261,30 +262,18 @@ export function ContractsPage() {
       <HubTabs />{" "}
       <PeopleViews />
       <LapsingPanel data={lapsing.data} onOpen={openContract} />
-      <StatusTotals
-        of={rows}
+      <StateTiles
         value={status}
-        onChange={setStatus}
-        totals={[
-          ["", tr("Contracts")],
-          ["DRAFT", tr("Drafts")],
-          ["ISSUED", tr("Issued"), "info"],
-          ["SIGNED", trc("Signed", "count"), "ok"],
-          ["ENDED", trc("Ended", "contracts")],
+        onPick={(picked) => find.set("status", picked)}
+        tiles={[
+          { value: "", label: tr("Contracts"), count: rows.figure("all") },
+          { value: "DRAFT", label: tr("Drafts"), count: rows.figure("draft") },
+          { value: "ISSUED", label: tr("Issued"), count: rows.figure("issued"), tone: "info" },
+          { value: "SIGNED", label: trc("Signed", "count"), count: rows.figure("signed"), tone: "ok" },
+          { value: "ENDED", label: trc("Ended", "contracts"), count: rows.figure("ended") },
         ]}
       />
-      {(q || status || rows.loading || rows.total > 0) && (
-        <div className="mb-3">
-          <Input
-            type="search"
-            aria-label={tr("Search contracts")}
-            placeholder={tr("Search")}
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            className="w-full sm:w-64"
-          />
-        </div>
-      )}
+      <SearchField {...find.search} label={tr("Search contracts")} placeholder={tr("Search by name, title or number…")} className="mb-3 sm:max-w-sm" />
       <DataList
         {...rows.table}
         columns={cols}
@@ -292,7 +281,7 @@ export function ContractsPage() {
         rowKey={(c) => c.hr_contract_id}
         onRowClick={(c) => openContract(c.hr_contract_id)}
         empty={
-          q || status
+          find.narrowed
             ? { title: tr("No contract matches that.") }
             : {
                 title: tr("No contracts"),

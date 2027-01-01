@@ -14,7 +14,7 @@
  *     replaced, never split across two pages.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -207,6 +207,18 @@ describe("the contract list", () => {
     await screen.findAllByText("Ada Mbarga");
     // One engagement: the current term is the row, the earlier one is behind it.
     expect(screen.getAllByText("Ada Mbarga").length).toBeLessThanOrEqual(2);
+  });
+
+  // Lead, 01/01/2027: "2 Drafts" above a row that said "Show 3 drafts".
+  it("shows, under a total, the contracts it counted, none folded behind another", async () => {
+    paged.mockImplementation(async () => reply([{ ...TERM_NEW, status: "DRAFT" }, { ...TERM_OLD, status: "DRAFT" }], 2));
+    open();
+    await screen.findAllByText("Ada Mbarga");
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: /^Drafts/ }));
+    await vi.waitFor(() => expect(askedFor(/status=DRAFT/).length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
   });
 
   it("searches on the server and starts again from the first page", async () => {

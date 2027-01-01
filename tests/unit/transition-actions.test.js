@@ -131,7 +131,7 @@ describe("the routes mount the shared map, not a copy", () => {
       "client/src/features/procurement/use-request-moves.ts": "purchaseRequestTransition",
       "client/src/features/fleet/work-order-360.tsx": "workOrderStatus",
       "client/src/features/fleet/incidents.tsx": "incidentStatus",
-      "client/src/features/fleet/dispatch.tsx": "dispatchStatus",
+      "client/src/features/fleet/dispatch-360.tsx": "dispatchStatus",
       "client/src/features/wms/equipment.tsx": "equipmentStatus",
       "client/src/features/wms/outbound-360.tsx": "outboundStatus",
       "client/src/features/hr/contract-page.tsx": "contractStatus",
