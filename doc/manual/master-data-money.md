@@ -47,7 +47,8 @@ Treasury lists every bank, cash and Mobile Money account, with the selected one'
 | The categories | One chip per category, with how many accounts it holds: Bank, Cash, MTN Mobile Money, Orange Money, Petty Cash, and any your company added. Press one to show only its accounts |
 | **New Category** | Adds a category of your own ([Add a Category](#mdm-category)) |
 | The search box | Finds an account by its label, bank, IBAN or Mobile Money number |
-| The list | Every account, with its category, its account in the books and its currency. **Primary** marks the account a category defaults to, and **Verified** or **Unverified** says whether its details were checked against the bank's letter |
+| **Sort by** | Sorts the list another way, such as by name or by its last change. It opens with the primary account first |
+| The list | Every account, with its category, its account in the books and its currency. In grey, the day it was last changed. **Primary** marks the account a category defaults to, and **Verified** or **Unverified** says whether its details were checked against the bank's letter |
 | **New Account** | Opens the form to add an account ([Add an Account](#mdm-account-new)) |
 | The page | The selected account's page ([A Treasury Account's Page](#mdm-account-page)) |
 
@@ -149,7 +150,7 @@ Its sections:
 
 | Section | What it holds |
 |---|---|
-| **Overview** | Its bank or Mobile Money details, its last movements and who verified it |
+| **Overview** | Its bank or Mobile Money details, its last movements and who verified it. **Record Details**, for whoever may approve, says who created and last changed it |
 | **Statement** | The latest entries posted to it, with **Posted**, **Draft** or **Reversed** on each |
 | **Reconciliation** | The statements imported and matched against the books, or for cash, the counts, to read. The work itself is done in Treasury ([Reconciliation and Cash Counts](#mdm-reconciliation)) |
 | **Ledger Account** | Its account in the books and the heading it sits under |
@@ -170,8 +171,12 @@ Its sections:
    for; leave it empty for no limit.
 4. Set **Effective From**, and **Effective To** if their mandate ends, then press **Save Signatory**.
 
-**Edit** on a row changes it, and **Remove** takes it off after asking. **Authorisation Letter** prepares
-the letter for the bank listing the active signatories, and files it under **Documents**.
+**Edit** on a row changes it, and **Remove** takes it off after asking.
+
+**Authorisation Letter** writes the letter for the bank listing the active signatories, and opens it. It
+waits for the approver of *Bank Letters* in [Control · Approval Chains](/control/approval-chains), who signs
+it by approving it. It then gets its number and is filed under **Documents**. Until then, **Signatories** and
+**Documents** show **Bank Letter Waiting for Approval**, with **Open Letter**.
 
 [Watch: an account's signatories](video:mdm1-treasury-currencies-tax@01:12)
 
@@ -209,6 +214,8 @@ matches and counts to read, and **Reconcile in Treasury** opens the account ther
 - When a count is approved, a difference is settled in the books. Cash short of the books leaves through a
   payment request, already paid and dated on the count, for Finance to approve, and **Shortfall Payment
   Request** on the count opens it. Cash over the books is posted to the box as income.
+- Whoever approves a reconciliation or a count signs it: Praxis asks them to confirm it is them, with a
+  fingerprint, a face or a password.
 
 ## Account Actions {#mdm-account-actions screen=/master/treasury-accounts needs="MOD-09 edit"}
 
@@ -261,6 +268,8 @@ In TEST it applies at once. In LIVE, **Verify**, **Set as Primary** and **Deacti
 | An inactive account cannot be the primary account. Activate it first. | The account is inactive | **Activate** it, then **Set as Primary** |
 | The new primary account must be another active account in the same category. | The successor you chose cannot take over | Choose another, or none |
 | Add at least one active signatory before generating the authorisation letter. | **Authorisation Letter** needs a signatory | **Add Signatory** first |
+| Letter sent for approval | The bank letter waits for its approver | Nothing: you are told when it is decided |
+| Bank Letter Not Approved | Its approver refused the letter | Press **Open Letter** to read why, then write a new one |
 
 ## Treasury Changes That Wait for Approval {#mdm-approvals screen=/master/treasury-accounts needs="MOD-09 edit or MOD-55 view"}
 
@@ -302,6 +311,7 @@ exchange rate against it.
 | The sync line | When the exchange rates were last fetched, and anything that went wrong |
 | **Sync Now** | Fetches today's rates at once |
 | **Add Currency** | Adds a currency from the world list ([Add a Currency](#mdm-currency-add)) |
+| **Sort by** | Sorts the list by code or by its last change |
 | The list | Each currency, with **Base**, **Fixed** for a rate set by treaty, **Inactive**, and **Most Used** |
 | The page | Its format, the countries that use it, its **Rate History**, where it is used, and its sync and overrides |
 
@@ -380,6 +390,7 @@ these codes, at the rate in force on its date.
 
 | Part | What it shows |
 |---|---|
+| **Sort by** | Above the list: sorts it by country, by name or by its last change |
 | **Overview** | Every code, the family it belongs to, its **Current Rate**, what it **Applies To**, the accounts it **Posts (Debit → Credit)** to, and the day it took effect |
 | The family tabs | The codes of one family, each with **Amend Rate** and its **Version History** |
 | The figures | How many codes it holds, the standard VAT and corporate tax rates, and how many withholding and payroll codes |

@@ -52,7 +52,7 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 | **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« Du ») et **To** (« Au ») : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
 | **From** et **To** | La période, le jour en premier, par exemple `01/12/2026` |
 | **Layer** (« Situation ») | **Everything** (« Tout »), **On the Move** (« En mouvement ») (les dossiers qui ont un trajet à tracer) ou **At a Facility** (« Sur site ») (un travail fait en un seul lieu) |
-| **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu n'est pas encore vérifié |
+| **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu manque ou n'est pas encore vérifié |
 | **Completion** (« Avancement ») | **Open Only** (« Ouverts uniquement »), ou **Include Completed** (« Inclure les terminés ») pour faire revenir les dossiers terminés |
 | **Page Size** (« Lignes par page ») | Le nombre de dossiers par page : 25, 50 ou 100 lignes |
 
@@ -122,17 +122,18 @@ le lieu dans le dossier.
 ## Hors de la carte {#ct-not-on-map screen=/}
 
 Certains dossiers ouverts ne peuvent pas être tracés : un travail fait en un seul lieu, par exemple
-l'entreposage, le dédouanement ou la représentation commerciale, et les dossiers dont le lieu n'est pas
-encore vérifié. Ils sont listés sous la carte à la place, pour qu'aucun dossier ouvert ne passe inaperçu.
+l'entreposage, le dédouanement ou la représentation commerciale, et les dossiers dont le lieu manque
+ou n'est pas encore vérifié. Ils sont listés sous la carte à la place, pour qu'aucun dossier ouvert ne passe inaperçu.
 
 ![Les dossiers qui ne sont pas sur la carte](shot:ct-not-on-map)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Un dossier | Sa référence, son service, le lieu et l'étape où il en est |
-| **Needs a Location** (« À localiser ») | Le dossier indique un lieu qui n'est pas vérifié, il ne peut donc pas être tracé. Ces dossiers viennent en premier |
+| **Needs a Location** (« À localiser ») | Le dossier n'a pas de lieu de chargement alors que son service en demande un, ou son lieu n'est pas vérifié : il ne peut donc pas être tracé. Ces dossiers viennent en premier |
+| Une ligne en orange, par exemple **Port of loading missing** (« Port de chargement manquant ») | Ce qu'il faut ajouter au dossier. Ce peut aussi être l'aéroport ou la gare de départ |
 | Un nombre, par exemple 3 to fix (« 3 à corriger ») | Le nombre de dossiers qui attendent un lieu |
-| **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les vérifier |
+| **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les ajouter ou les vérifier |
 
 Appuyez sur un dossier pour le sélectionner sur la carte, comme dans [Suivre un dossier](#ct-itinerary).
 Quand tous les dossiers ouverts peuvent être tracés, ce panneau n'est pas affiché.

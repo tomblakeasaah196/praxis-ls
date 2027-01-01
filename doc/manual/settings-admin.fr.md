@@ -1,6 +1,6 @@
 ---
 title: Paramètres et administration
-summary: L'apparence de votre entreprise sur chaque écran, la page de connexion, l'application installée et le site public ; la forme des numéros de documents ; l'impression des documents ; les appels ; et les modules dont dispose votre entreprise.
+summary: L'apparence de votre entreprise sur chaque écran, la page de connexion, l'application installée et le site public ; la forme des numéros de documents ; les cadres de signature imprimés ; l'impression des documents ; les appels ; et les modules dont dispose votre entreprise.
 ---
 
 Settings & Admin est l'endroit où l'administrateur de votre entreprise fait de Praxis l'outil de votre
@@ -12,8 +12,8 @@ configuration de l'entreprise.
 
 Ouvrez-le depuis le ruban : **Configure** (« Configuration »), puis **Settings & Admin** (« Paramètres
 et administration »). Ses onglets se suivent dans cet ordre : **Appearance** (« Apparence »), **Login Screen** (« Écran
-de connexion »), **App & PWA** (« Application et PWA »), **Website Pages** (« Pages du site »), **Document
-Numbering** (« Numérotation des documents »), **Document Templates** (« Modèles de documents »), **Calls** et **Module Catalogue**
+de connexion »), **App & PWA** (« Application et PWA »), **Website Pages** (« Pages du site »), **Numbering &
+Signatures** (« Numérotation et signatures »), **Document Templates** (« Modèles de documents »), **Calls** et **Module Catalogue**
 (« Catalogue des modules »).
 
 ## Qui peut faire quoi {#set-access}
@@ -21,7 +21,7 @@ Numbering** (« Numérotation des documents »), **Document Templates** (« Mod�
 Voici les rôles avec lesquels démarre une nouvelle entreprise ; votre administrateur peut les modifier dans
 [Control · Roles](/control/roles).
 
-| Rôle | Appearance, Login Screen, App & PWA, Document Numbering, Document Templates, Module Catalogue | Website Pages | Calls |
+| Rôle | Appearance, Login Screen, App & PWA, Numbering & Signatures, Document Templates, Module Catalogue | Website Pages | Calls |
 |---|---|---|---|
 | Super Admin | Voir et modifier | Voir, modifier et publier | Ses propres préférences, et les réglages d'appel de l'entreprise |
 | Management (« Comité de direction ») | Voir | Voir | Ses propres préférences |
@@ -260,7 +260,7 @@ Page** (« Dépublier la page »). Vos textes sont conservés pour la prochaine 
 |---|---|
 | **About** (« À propos ») | L'histoire de la page About : **Positioning** (« Positionnement »), **Our Story** (« Notre histoire »), **How We Work**, **The Leader's Message**, **Offices** (« Bureaux »), **Who We Move For**, **Standards and Closing**, **Mission and Vision** (« Mission et vision »), **Timeline** (« Chronologie »), **ESG**, **About Photographs** (« Photographies de la page À propos »), **Group Leadership** (« Direction du groupe ») et **Company Leadership** (« Direction des sociétés ») |
 | **Proof** (« Partenaires et certifications ») | **Partners and Clients**, et **Certifications and Licences** : les références qu'affichent la page About, la page d'accueil, la page Trust, le pied de page et la fiche SEO and AI. Une certification expirée quitte le site d'elle-même |
-| **Insights** (« Actualités ») | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importer ») en charge un depuis un fichier |
+| **Insights** (« Actualités ») | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importer ») en charge un depuis un fichier. Appuyez sur un article pour l'ouvrir : **Publish** (« Publier ») est en haut de sa page, et **Unpublish** (« Dépublier ») et **Delete** (« Supprimer ») sont dans le ⋮ |
 | **Documents** | **Trust Documents** : vos politiques et votre politique de confidentialité, chacune avec un brouillon que vous modifiez et une copie publiée que lisent les visiteurs |
 | **Social** | **Footer Links** (« Liens du pied de page ») : un lien par plateforme. Un lien vide n'est pas affiché |
 | **Theme** | **Website Theme** : **Brand Colours** (« Couleurs de la marque »), **Type**, **Shape and First Impression** (« Forme et première impression ») et **Labels** (« Libellés »), avec un aperçu clair et un aperçu sombre. Praxis fonce une couleur difficile à lire et indique ce qu'il a changé |
@@ -296,14 +296,17 @@ tient compte sous cinq minutes.
 [Vidéo : ce que plusieurs pages partagent](video:set1-settings-admin@03:59)
 [Vidéo : le site sur téléphone](video:set1-settings-admin@04:14)
 
-## Document Numbering {#set-numbering screen=/settings/numbering}
+## Numbering & Signatures {#set-numbering screen=/settings/numbering}
 
-Document Numbering décide de la forme de chaque numéro de document : une facture, un reçu, un bon de
-commande. Un numéro se compose du **Document Prefix** (« Préfixe de document ») de votre société, puis du
+Numbering & Signatures a deux onglets. **Numbers** (« Numéros ») décide de la forme de chaque numéro de
+document : une facture, un reçu, un bon de commande. **Signatures** décide des cadres de signature que chaque
+document imprime ([Choisir les cadres de signature](#set-signature-boxes)).
+
+Un numéro se compose du **Document Prefix** (« Préfixe de document ») de votre société, puis du
 code, de l'année et du compteur, par exemple `SLS-INV-2026-00042`. Chacune de vos sociétés compte de son
 côté : deux sociétés de votre groupe n'impriment jamais le même numéro.
 
-![L'onglet Document Numbering](shot:set-numbering)
+![L'onglet Numbering & Signatures](shot:set-numbering)
 
 | Élément | Ce que c'est |
 |---|---|
@@ -314,17 +317,18 @@ côté : deux sociétés de votre groupe n'impriment jamais le même numéro.
 | **Reset** (« Réinitialiser ») | **Every Year** (« Chaque année »), le compteur repart de 1 chaque année, ou **Never** (« Jamais ») |
 | **Separator** (« Séparateur ») | Le caractère entre les parties, par exemple `-` ou `/`. Laissez-le vide pour les coller : la case affiche alors **None** (« Aucun ») |
 | Le tableau des sociétés | Chacune de vos sociétés, son **Next Number** (« Prochain numéro ») et son **Starting Number** (« Numéro de départ ») |
+| **Signature Boxes** (« Cadres de signature ») | Les cadres de signature qu'impriment les documents de cette série, quand elle a un document qui se signe |
 
 Le **Document Prefix** lui-même appartient à chaque société, dans
 [Master Data · Corporate Entities](/master/corporate-entities).
 
-Praxis ne répète jamais un numéro et n'en saute jamais. Un numéro est attribué quand un document est émis,
-pas tant qu'il est en brouillon, et un document garde le numéro qu'il a imprimé même si la numérotation
+Praxis ne répète jamais un numéro et n'en saute jamais. Un numéro est attribué une seule fois, quand un
+document est émis : pour la plupart des documents, à leur dernière approbation. Un brouillon n'en a pas, et un document garde le numéro qu'il a imprimé même si la numérotation
 change ensuite. TEST et LIVE ont chacun leurs propres compteurs : vous pouvez vous entraîner dans TEST.
 
 ### Modifier la forme des numéros {#set-numbering-change needs="MOD-70 edit"}
 
-1. Ouvrez [Settings & Admin · Document Numbering](/settings/numbering).
+1. Ouvrez [Settings & Admin · Numbering & Signatures](/settings/numbering).
 2. Choisissez le **Document Type** (« Type de document »).
 3. Modifiez le **Code**, le **Year** (« Année »), le **Padding** (« Nombre de chiffres »), le **Reset**
    (« Réinitialiser ») ou le **Separator** (« Séparateur »). Le tableau des sociétés montre le prochain
@@ -347,7 +351,7 @@ Les numéros déjà émis gardent le leur. Un nouveau **Reset** a son propre com
 Une nouvelle forme ne vaut que pour les prochains clients. Vous pouvez aussi donner à vos anciens clients des
 codes de cette forme.
 
-1. Ouvrez [Settings & Admin · Document Numbering](/settings/numbering) et choisissez **Client Code**
+1. Ouvrez [Settings & Admin · Numbering & Signatures](/settings/numbering) et choisissez **Client Code**
    (« Code client »). Appuyez d'abord sur **Save Scheme** (« Enregistrer la numérotation ») si vous venez de le
    modifier.
 2. Appuyez sur **More Options** (« Plus d'options »), puis sur **Renumber Past Codes** (« Renuméroter les
@@ -366,7 +370,7 @@ changement est inscrit au journal d'audit.
 Quand votre entreprise passe à Praxis en cours d'année, ses factures peuvent reprendre à partir du dernier
 numéro émis auparavant.
 
-1. Ouvrez [Settings & Admin · Document Numbering](/settings/numbering) et choisissez le **Document Type**
+1. Ouvrez [Settings & Admin · Numbering & Signatures](/settings/numbering) et choisissez le **Document Type**
    (« Type de document »).
 2. Appuyez sur **Set Starting Number** (« Fixer le numéro de départ ») sur la ligne de la société.
 3. Saisissez le numéro que doit prendre le prochain document, par exemple `312`, et appuyez sur **Continue**
@@ -391,6 +395,27 @@ numéro émis auparavant.
 
 [Vidéo : poursuivre une série](video:set1-settings-admin@05:04)
 
+### Choisir les cadres de signature {#set-signature-boxes needs="MOD-70 edit"}
+
+1. Ouvrez [Settings & Admin · Numbering & Signatures](/settings/numbering?tab=signatures) et appuyez sur
+   **Signatures**. Tous les documents qui se signent y sont, par famille.
+   ![Les cadres de signature de chaque document](shot:set-signature-boxes)
+2. Sur la ligne du document, cochez les cadres à imprimer, et décochez ceux à omettre :
+
+   | Cadre | La signature de qui |
+   |---|---|
+   | **Our Signature** (« Notre signature ») | Celle de votre entreprise |
+   | **Others Who Sign** (« Autres signataires ») | Celle du client, du fournisseur, de l'employé ou de la personne qui reçoit. Sur un bon de commande, il s'imprime une fois que le fournisseur a signé |
+
+Chaque case cochée est enregistrée aussitôt, pour toutes vos sociétés.
+
+Un document avec un cadenas, par exemple un ordre de transit, un bon de livraison ou un contrat de travail,
+imprime toujours ses cadres : il ne vaut rien sans sa signature.
+
+> **Note:** Le choix ne change que ce qui est dessiné sur les documents imprimés ensuite. Il ne change rien à
+> qui signe ni comment, et un document déjà signé reste tel qu'il est. Un document signé dont le cadre est
+> omis imprime quand même le code qui prouve sa signature.
+
 ## Document Templates {#set-templates screen=/settings/document-templates}
 
 Document Templates définit l'apparence de chaque document que Praxis imprime : factures, reçus, bulletins
@@ -408,7 +433,7 @@ société quand elle diffère.
 | **Language** (« Langue ») | **Français** ou **English** (« Anglais »), ou **Entity default** (« Langue de l'entité ») pour utiliser la langue de la société. Un document s'imprime dans une seule langue. Elle n'apparaît pas quand votre entreprise écrit ce type de document dans une seule langue |
 | **Paper** (« Papier ») | **A4** ou **Letter** (« Lettre »), et la **Margin** (« Marge ») en millimètres |
 | **Show Logo** (« Afficher le logo ») | Si le logo s'imprime |
-| **Sections** | **Notes**, **Bank Details** (« Coordonnées bancaires »), **Terms & Conditions** (« Conditions générales »), **Signature Block** (« Bloc de signature ») et **Verify QR Line** (« Ligne de vérification QR ») |
+| **Sections** | **Notes**, **Bank Details** (« Coordonnées bancaires »), **Terms & Conditions** (« Conditions générales ») et **Verify QR Line** (« Ligne de vérification QR »). **Choose the Signature Boxes** (« Choisir les cadres de signature ») ouvre l'onglet **Signatures**, où se choisissent les cadres de signature de chaque document ([Choisir les cadres de signature](#set-signature-boxes)) |
 | **Content** (« Contenu ») | **Footer Text** (« Texte de pied de page »), **Terms Text** (« Texte des conditions »), **Signatory Name** (« Nom de signature »), **Signatory Title** (« Fonction du signataire ») et **Watermark** (« Filigrane ») |
 | **Company Seal** (« Cachet de la société ») | Tenu dans [My Signature](/workspace/my-signature), avec les personnes autorisées à l'apposer. **Open My Signature** (« Ouvrir Ma signature ») y mène |
 
@@ -459,12 +484,22 @@ entreprise. Seul un administrateur des paramètres peut modifier ceux de l'entre
 
 | Élément | Ce que c'est |
 |---|---|
+| **Test Calls** (« Test des appels ») | Pour les personnes qui peuvent tester Smart Comms : **Run the test** (« Lancer le test ») vérifie chaque étape d'un appel sur cet appareil et sur le serveur, et nomme celle qui ne marche pas |
+| **Call Screen** (« Écran d'appel ») | L'apparence d'un appel vocal pour toute votre entreprise : **Route** (« Liaison »), les deux personnes reliées par une ligne, ou **Portrait**, la photo de l'autre personne, en grand. Le choix d'un administrateur est enregistré aussitôt, et chacun le voit à la prochaine ouverture de Praxis |
 | **Yard Noise Filter** (« Filtre anti-bruit ») | Un filtre de bruit plus fort pour les appels passés depuis une cour bruyante. **Company Setting** (« Paramètre de l'entreprise », **Filter calls by default** « Activer le filtre anti-bruit par défaut ») s'applique à toute personne qui n'a pas choisi ; **My Preference** est votre choix : **Follow the Company** (« Comme l'entreprise »), **Always On** (« Toujours activé ») ou **Always Off** (« Toujours désactivé ») |
 | **Call Privacy** (« Confidentialité des appels ») | **Relay-Only Calls** (« Appels par relais uniquement ») : faire passer chaque appel par le relais de votre entreprise, pour qu'aucune adresse réseau ne soit partagée |
 | **Call Recording** (« Enregistrement des appels ») | **Record and summarise calls** (« Enregistrer et résumer les appels »), **Send each summary by itself** (« Envoyer chaque résumé automatiquement »), **Keep Recordings for (Days)** et **Keep Transcripts for (Days)** |
-| **How Calls Are Processed** (« Comment les appels sont traités ») | Les sociétés extérieures qui reçoivent des données d'appel quand l'enregistrement est activé, et pour quoi faire |
+| **How Calls Are Processed** (« Comment les appels sont traités ») | Si des données d'appel sortent de Praxis. Un administrateur des paramètres lit aussi quelles sociétés extérieures les reçoivent, et pour quoi faire |
 | **My Call Preferences** (« Mes préférences d'appel ») | **Do not disturb** (« Ne pas déranger »), **Quiet hours** (« Heures calmes ») et **Hide my last seen** (« Masquer ma dernière connexion ») |
 | **Erase a Person's Call Records** (« Effacer les données d'appel d'une personne ») | Pour une demande de protection des données : efface les données d'appel d'une personne. L'effacement est inscrit au journal d'audit |
+
+Quand un administrateur active **Record and summarise calls** (« Enregistrer et résumer les appels »), Praxis
+demande d'abord confirmation : prévenez votre personnel par écrit que ses appels sont enregistrés, puis appuyez
+sur **Turn On Recording** (« Activer l'enregistrement »). À partir de là, les deux personnes sont prévenues que
+l'appel est enregistré, avant la réponse et pendant tout l'appel. La personne qui appelle peut décocher
+**Record This Call** (« Enregistrer cet appel ») pendant que l'appel sonne.
+
+Les réglages de l'entreprise sont ici les mêmes dans TEST et dans LIVE : un appel est réel dans les deux.
 
 **Send each summary by itself** (« Envoyer chaque résumé automatiquement ») est coché au départ : quand tout un
 appel enregistré a été transcrit, son résumé arrive dans la conversation dès qu'il est prêt. Un résumé auquel il
@@ -569,6 +604,12 @@ Le fait qu'une personne puisse ouvrir un module activé dépend de son rôle, da
 4: Enregistre la numérotation
 ```
 
+```legend set-signature-boxes
+1: Les cadres de signature de chaque document
+2: Le cadre de votre entreprise
+3: Le cadre du client ou du fournisseur
+```
+
 ```legend set-templates
 1: Le document que vous mettez en forme
 2: Toutes les sociétés, ou une seule
@@ -577,9 +618,9 @@ Le fait qu'une personne puisse ouvrir un module activé dépend de son rôle, da
 ```
 
 ```legend set-calls
-1: Le filtre de bruit plus fort
-2: Votre propre choix
-3: L'enregistrement et sa durée de conservation
+1: L'apparence d'un appel pour tout le monde
+2: Le filtre de bruit plus fort
+3: Votre propre choix
 ```
 
 ```legend set-catalogue

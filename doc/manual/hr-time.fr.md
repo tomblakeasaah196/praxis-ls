@@ -25,6 +25,9 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 | Le responsable d'une personne | Les demandes de congé de sa propre équipe, dans **Approvals** (« Approbations ») | Sa réponse à chacune |
 | Tous les autres rôles | Leurs propres présences, congés et demandes d'explication, dans **My HR** (« Mon dossier RH ») | Leurs propres demandes et réponses |
 
+Toute personne qui peut approuver sur une page voit aussi **Record Details** (« Détails de la fiche ») sur une
+demande de congé ou un dossier : qui l'a créé, qui l'a modifié en dernier, et quand.
+
 Personne ne décide pour soi-même. Votre propre service, votre propre congé, une demande d'explication qui
 vous est adressée : quelqu'un d'autre doit s'en charger. Le CEO est la seule exception, et c'est inscrit au
 [Journal d'audit](#ctl-audit).
@@ -95,7 +98,8 @@ approuvé ([Règles de pointage](#time-clock-rules)).
 1. Ouvrez [People & HR · Attendance](/hr/attendance).
 2. Dans **Held for Approval**, lisez pourquoi il attend et où était la personne.
 3. Appuyez sur **Approve** (« Approuver »). Le service compte comme les autres.
-4. Si quelque chose ne va pas, appuyez sur **Reject** (« Rejeter ») et dites pourquoi. L'employé lit votre
+4. Si quelque chose ne va pas, appuyez sur les trois points de la ligne, puis sur **Reject** (« Rejeter »), et
+   dites pourquoi. L'employé lit votre
    motif, et le service ne compte pas.
 
 La journée est recalculée dès que vous décidez.
@@ -408,7 +412,11 @@ autres, utilisez **Turn Off** (« Désactiver »).
 ## Congés {#time-leave screen=/hr/leave}
 
 Cette page contient chaque demande d'absence, pour un congé ou une mission. Elle s'ouvre sur **Pending** (« En
-attente ») : celles que personne n'a décidées. **All** (« Tous ») ajoute les autres.
+attente ») : celles que personne n'a décidées. Les totaux au-dessus de la liste montrent les autres quand vous
+appuyez dessus : **Approved** (« Approuvées »), **Rejected** (« Rejetées »), **Cancelled** (« Annulées ») et
+**All Requests** (« Toutes les demandes »). La recherche trouve un nom, un type de congé ou un mot du motif.
+
+Appuyez sur une demande pour l'ouvrir. Tout se fait dans sa fenêtre.
 
 ![Les demandes qui attendent une réponse](shot:time-leave)
 
@@ -481,12 +489,11 @@ Elle est approuvée comme toutes les autres, par les mêmes personnes.
 
 ### Terminer un congé plus tôt ou l'annuler {#time-leave-cancel needs="MOD-15 edit"}
 
-1. Dans **All**, trouvez le congé approuvé.
-2. S'il a commencé, appuyez sur **End Early** (« Terminer plus tôt »). Sinon, appuyez sur **Cancel**
-   (« Annuler »). ![Quelqu'un revient avant la fin](shot:time-leave-cancel)
+1. Appuyez sur **Approved** (« Approuvées ») au-dessus de la liste, puis sur le congé pour l'ouvrir.
+2. S'il a commencé, appuyez sur **End Early** (« Terminer plus tôt »). Sinon, appuyez sur **Cancel Leave**
+   (« Annuler le congé »), ou sur **Cancel Mission** (« Annuler la mission ») pour une mission. ![Quelqu'un revient avant la fin](shot:time-leave-cancel)
 3. Dites pourquoi. L'employé est prévenu.
-4. Appuyez sur **End Early**, ou sur **Cancel Leave** (« Annuler le congé ») pour un congé qui n'a pas
-   commencé.
+4. Appuyez de nouveau sur le même bouton pour confirmer.
 
 Un congé commencé garde les jours déjà pris et rend les autres, aujourd'hui compris. S'il n'a jamais été
 pris, cochez **This leave was never taken: give every day back** (« Ce congé n'a jamais été pris : rendre tous
@@ -579,8 +586,12 @@ avec une date limite de réponse. Vous lisez la réponse, puis vous clôturez, o
 
 ![Les dossiers ouverts, et ce que chacun attend](shot:time-discipline)
 
-Les quatre nombres du haut ouvrent les dossiers correspondants. En dessous, **Open** (« Ouverts »),
-**Closed** (« Clôturé ») et **All** (« Tous ») choisissent la liste.
+**Open Cases** (« Dossiers ouverts ») les compte tous. Les quatre totaux à côté, un pour chaque étape qui attend
+quelqu'un, ne montrent que ceux-là quand vous appuyez dessus. En dessous, **Open** (« Ouvert »), **Closed**
+(« Clôturé ») et **All** (« Tous ») choisissent la liste.
+
+Appuyez sur un dossier pour ouvrir sa page : la demande, la réponse, la sanction, et où en est le dossier. Tout
+s'y fait : un bouton principal, qui est votre prochaine étape, et les trois points pour le reste.
 
 | Étape | Ce que le dossier attend |
 |---|---|
@@ -611,7 +622,7 @@ La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline
 
 ### Noter une réponse donnée sur papier {#time-query-answer needs="MOD-71 edit"}
 
-1. Ouvrez le dossier et appuyez sur **Record Their Answer** (« Noter sa réponse »).
+1. Ouvrez le dossier, appuyez sur les trois points, puis sur **Record Their Answer** (« Noter sa réponse »).
 2. Recopiez ce qui a été dit dans **What They Said** (« Ce que la personne a dit »), et le jour dans
    **Answered On** (« Répondu le »).
 3. Appuyez sur **Save Answer** (« Enregistrer la réponse »). Le dossier dit que c'est vous qui l'avez notée.
@@ -619,7 +630,7 @@ La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline
 ### Clôturer un dossier sans sanction {#time-query-close needs="MOD-71 edit"}
 
 1. Ouvrez le dossier et lisez la réponse. ![Une demande d'explication et sa réponse](shot:time-case)
-2. Appuyez sur **Close Without Sanction** (« Clôturer sans sanction »).
+2. Appuyez sur les trois points, puis sur **Close Without Sanction** (« Clôturer sans sanction »).
 3. Si la journée avait coûté quelque chose à la personne, cochez la case pour l'annuler aussi.
 4. Ajoutez une **Note** si vous le souhaitez, puis appuyez sur **Close Query** (« Clôturer la demande »).
 
@@ -635,7 +646,7 @@ La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline
    |---|---|
    | **Warning** (« Avertissement »), **Reprimand** (« Blâme »), **Demotion** (« Rétrogradation ») | Va au dossier. Elle ne change rien d'autre : un nouveau poste ou un nouveau salaire se change sur sa fiche |
    | **Suspension** | La personne est absente de **From** (« De ») à **Until** (« Jusqu'au »). Attendance indique **Suspended** (« Suspendu »), et la suspension se termine toute seule. Son salaire n'est pas réduit : pour cela, [suspendez-la sur sa fiche](#people-suspend) |
-   | **Dismissal** (« Licenciement ») | Va au dossier, puis [End Employment](#people-end) s'ouvre pour le dernier jour, l'accès et le contrat |
+   | **Dismissal** (« Licenciement ») | Va au dossier, puis [End Employment](#people-end) s'ouvre pour le dernier jour, l'accès et le contrat. Tant que la personne n'est pas partie, **End Employment** (« Mettre fin à l'emploi ») est le bouton principal du dossier |
 
 3. Donnez le motif dans **Reason** (« Motif »). L'employé le lit.
 4. Si la personne peut encore répondre à la demande, dites **Why This Cannot Wait** (« Pourquoi cela ne peut
@@ -651,14 +662,15 @@ for Approval** (« Envoyer pour approbation »), et rien n'arrive à l'employé 
 1. Dans **Awaiting Approval**, ouvrez le dossier. ![Une suspension qui attend une approbation](shot:time-sanction-approve)
 2. Appuyez sur **Approve** (« Approuver ») et confirmez. Elle prend effet à partir de son premier jour, et
    l'employé est prévenu. Jusque-là, la sanction indique **Upcoming** (« À venir »).
-3. Pour refuser, appuyez sur **Decline** (« Refuser ») et dites pourquoi. La personne qui l'a enregistrée est
-   prévenue, la demande d'explication se rouvre, et l'employé n'en a jamais rien su.
+3. Pour refuser, appuyez sur **Reject** (« Rejeter ») et dites pourquoi. La personne qui l'a enregistrée est
+   prévenue, la demande d'explication se rouvre, et l'employé n'en a jamais rien su. Le dossier indique alors
+   **Declined** (« Refusé »).
 
 [Vidéo : approuver une suspension](video:emp3-time-and-conduct@05:46)
 
 ### Lever une sanction {#time-sanction-lift needs="MOD-71 edit"}
 
-1. Ouvrez le dossier et appuyez sur **Lift Sanction** (« Lever la sanction »).
+1. Ouvrez le dossier, appuyez sur les trois points, puis sur **Lift Sanction** (« Lever la sanction »).
 2. Confirmez. Elle se termine aujourd'hui, reste au dossier comme levée, et l'employé est prévenu.
 
 On ne peut pas la remettre en vigueur. Lever un licenciement ne fait pas revenir la personne : pour cela,
@@ -687,8 +699,8 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
    sanction.
 3. Appuyez sur **Issue Sanction** (« Émettre la sanction »). Les demandes d'explication à l'origine se
    clôturent avec elle.
-4. Si les réponses vous convainquent, appuyez sur **Drop Warning** (« Abandonner l'avertissement ») et dites
-   pourquoi. Rien ne va au dossier, et le compte repart de zéro.
+4. Si les réponses vous convainquent, appuyez sur les trois points, puis sur **Drop Warning** (« Abandonner
+   l'avertissement »), et dites pourquoi. Rien ne va au dossier, et le compte repart de zéro.
 
 [Vidéo : un avertissement préparé par Praxis](video:emp3-time-and-conduct@05:23)
 
@@ -770,7 +782,7 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 1: Enregistrer un congé pour quelqu'un
 2: Les types de congé
 3: Avec celles déjà décidées
-4: C'est votre tour de décider
+4: Appuyez sur une demande pour l'ouvrir
 ```
 
 ```legend time-leave-decide
@@ -803,8 +815,8 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 ```
 
 ```legend time-case
-1: La réponse suffit
-2: La faire suivre d'une sanction
+1: La faire suivre d'une sanction
+2: La clôturer sans sanction, et tout le reste
 ```
 
 ```legend time-sanction
@@ -818,6 +830,6 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 ```
 
 ```legend time-prepared
-1: Rien ne va au dossier
-2: Le changer, puis l'envoyer
+1: Le changer, puis l'envoyer
+2: L'abandonner : rien ne va au dossier
 ```

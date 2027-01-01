@@ -49,7 +49,8 @@ de la liste.
 | Les catégories | Une pastille par catégorie, avec le nombre de comptes qu'elle contient : Bank, Cash, MTN Mobile Money, Orange Money, Petty Cash, et celles que votre entreprise a ajoutées. Appuyez sur l'une d'elles pour n'afficher que ses comptes |
 | **New Category** (« Nouvelle catégorie ») | Ajoute une catégorie à vous ([Ajouter une catégorie](#mdm-category)) |
 | La zone de recherche | Trouve un compte par son libellé, sa banque, son IBAN ou son numéro Mobile Money |
-| La liste | Chaque compte, avec sa catégorie, son compte comptable et sa devise. **Primary** (« Principal ») signale le compte par défaut de sa catégorie, et **Verified** (« Vérifié ») ou **Unverified** (« Non vérifié ») dit si ses informations ont été contrôlées par rapport au courrier de la banque |
+| **Sort by** (« Trier par ») | Trie la liste autrement, par exemple par nom ou par dernière modification. Elle s'ouvre avec le compte principal en premier |
+| La liste | Chaque compte, avec sa catégorie, son compte comptable et sa devise. En gris, le jour de sa dernière modification. **Primary** (« Principal ») signale le compte par défaut de sa catégorie, et **Verified** (« Vérifié ») ou **Unverified** (« Non vérifié ») dit si ses informations ont été contrôlées par rapport au courrier de la banque |
 | **New Account** (« Nouveau compte ») | Ouvre le formulaire pour ajouter un compte ([Ajouter un compte](#mdm-account-new)) |
 | La page | La page du compte choisi ([La page d'un compte de trésorerie](#mdm-account-page)) |
 
@@ -160,7 +161,7 @@ Ses sections :
 
 | Section | Ce qu'elle contient |
 |---|---|
-| **Overview** (« Vue d'ensemble ») | Ses informations bancaires ou Mobile Money, ses derniers mouvements et qui l'a vérifié |
+| **Overview** (« Vue d'ensemble ») | Ses informations bancaires ou Mobile Money, ses derniers mouvements et qui l'a vérifié. **Record Details** (« Détails de la fiche »), pour la personne qui peut approuver, dit qui l'a créé et modifié en dernier |
 | **Statement** (« Relevé ») | Les dernières écritures passées sur le compte, avec **Posted** (« Comptabilisée »), **Draft** (« Brouillon ») ou **Reversed** (« Extournée ») sur chacune |
 | **Reconciliation** (« Rapprochement ») | Les relevés importés et rapprochés de la comptabilité, ou pour une caisse, les comptages, à consulter. Le travail lui-même se fait dans la trésorerie ([Rapprochements et comptages de caisse](#mdm-reconciliation)) |
 | **Ledger Account** (« Compte comptable ») | Son compte comptable et le compte de regroupement sous lequel il se trouve |
@@ -185,8 +186,13 @@ Ses sections :
    son mandat prend fin, puis appuyez sur **Save Signatory** (« Enregistrer le signataire »).
 
 **Edit** (« Modifier ») sur une ligne la modifie, et **Remove** (« Retirer ») la retire après confirmation.
-**Authorisation Letter** (« Lettre d'habilitation ») prépare la lettre pour la banque qui liste les
-signataires actifs, et la range dans **Documents**.
+
+**Authorisation Letter** (« Lettre d'habilitation ») rédige la lettre pour la banque qui liste les signataires
+actifs, et l'ouvre. Elle attend l'approbateur de *Bank Letters* dans
+[Control · Approval Chains](/control/approval-chains), qui la signe en l'approuvant. Elle reçoit alors son numéro
+et est rangée dans **Documents**. D'ici là, **Signatories** (« Signataires ») et **Documents** affichent **Bank
+Letter Waiting for Approval** (« Lettre à la banque en attente d'approbation »), avec **Open Letter** (« Ouvrir la
+lettre »).
 
 [Vidéo : les signataires d'un compte](video:mdm1-treasury-currencies-tax@01:12)
 
@@ -232,6 +238,8 @@ ouvre le compte là-bas.
   par une demande de décaissement, déjà payée et datée du comptage, pour approbation par la finance, et
   **Shortfall Payment Request** (« Demande de décaissement du manquant ») sur le comptage l'ouvre. Une caisse
   supérieure aux livres est comptabilisée en produit sur la caisse.
+- La personne qui approuve un rapprochement ou un comptage le signe : Praxis lui demande de confirmer que c'est
+  bien elle, avec une empreinte, un visage ou un mot de passe.
 
 ## Les actions sur le compte {#mdm-account-actions screen=/master/treasury-accounts needs="MOD-09 edit"}
 
@@ -286,6 +294,8 @@ Dans TEST, cela s'applique aussitôt. Dans LIVE, **Verify** (« Vérifier »), *
 | An inactive account cannot be the primary account. Activate it first. (« Un compte inactif ne peut pas être le compte principal. Activez-le d'abord. ») | Le compte est inactif | Appuyez sur **Activate** (« Activer »), puis sur **Set as Primary** (« Définir comme principal ») |
 | The new primary account must be another active account in the same category. (« Le nouveau compte principal doit être un autre compte actif de la même catégorie. ») | Le successeur choisi ne peut pas prendre le relais | Choisissez-en un autre, ou aucun |
 | Add at least one active signatory before generating the authorisation letter. (« Ajoutez au moins un signataire actif avant de créer la lettre d'habilitation. ») | **Authorisation Letter** (« Lettre d'habilitation ») a besoin d'un signataire | Appuyez d'abord sur **Add Signatory** (« Ajouter un signataire ») |
+| Letter sent for approval (« Lettre envoyée pour approbation ») | La lettre à la banque attend son approbateur | Rien : vous êtes prévenu quand elle est tranchée |
+| Bank Letter Not Approved (« Lettre à la banque non approuvée ») | Son approbateur a refusé la lettre | Appuyez sur **Open Letter** (« Ouvrir la lettre ») pour lire pourquoi, puis rédigez-en une nouvelle |
 
 ## Les modifications de trésorerie soumises à approbation {#mdm-approvals screen=/master/treasury-accounts needs="MOD-09 edit or MOD-55 view"}
 
@@ -329,6 +339,7 @@ devise, et chaque autre devise a un taux de change par rapport à elle.
 | La ligne de synchronisation | Quand les taux de change ont été récupérés pour la dernière fois, et ce qui s'est mal passé |
 | **Sync Now** (« Synchroniser maintenant ») | Récupère aussitôt les taux du jour |
 | **Add Currency** (« Ajouter une devise ») | Ajoute une devise de la liste mondiale ([Ajouter une devise](#mdm-currency-add)) |
+| **Sort by** (« Trier par ») | Trie la liste par code ou par dernière modification |
 | La liste | Chaque devise, avec **Base**, **Fixed** (« Fixe ») pour un taux fixé par traité, **Inactive** (« Inactive »), et **Most Used** (« La plus utilisée ») |
 | La page | Son format, les pays qui l'utilisent, son **Rate History** (« Historique des taux »), où elle est utilisée, sa synchronisation et ses taux saisis à la main |
 
@@ -416,6 +427,7 @@ comptabilise sa taxe avec l'un de ces codes, au taux en vigueur à sa date.
 
 | Partie | Ce qu'elle affiche |
 |---|---|
+| **Sort by** (« Trier par ») | Au-dessus de la liste : la trie par pays, par nom ou par dernière modification |
 | **Overview** (« Vue d'ensemble ») | Chaque code, sa famille, son **Current Rate** (« Taux actuel »), ce à quoi il s'applique, **Applies To** (« S'applique à »), les comptes sur lesquels il est imputé, **Posts (Debit → Credit)** (« Imputation (débit → crédit) »), et le jour où il est entré en vigueur |
 | Les onglets de famille | Les codes d'une famille, chacun avec **Amend Rate** (« Modifier le taux ») et son **Version History** (« Historique des versions ») |
 | Les chiffres | Le nombre de codes, les taux de TVA normale et d'impôt sur les sociétés, et le nombre de codes de retenue et de paie |

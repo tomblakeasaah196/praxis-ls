@@ -27,6 +27,7 @@ the list, but stays in Master Data; a new request brings it back.
 | **Due Today** and **Overdue** | Companies whose next step is due today, or late. |
 | **Open Value** | What the open requests are worth, when your role may see money. |
 | **List** and **Board** | The same companies as rows, or in columns by where they stand. |
+| **Sort by** | The order of the list. It opens with the soonest next step first. |
 | The button with the wheel, **Task Settings** | Who a new lead is sent to, and how urgent it is ([Choose Who Automatic Tasks Come From](#ws-tasks-settings)). Shown to people who may approve in My Workspace. |
 
 Each row shows the company's name, whether it is a **Prospect** or a **Client**, and its next step with its
@@ -90,7 +91,7 @@ The main button always offers the step that moves the company on:
 
 A step your role cannot take is skipped, so the button never offers what you are not allowed to do.
 
-The five tabs:
+The six tabs:
 
 | Tab | What it holds |
 |---|---|
@@ -98,6 +99,7 @@ The five tabs:
 | **Emails** | Every email with the company, whichever of our mailboxes it is in. |
 | **Requests** | Each request, its stage, its value and, once asked, its **Costing**. |
 | **Quotations** | The quotations sent to the company, when your role may see them. |
+| **Signatories** | The people who may accept a quotation or sign a paper for the company. |
 | **Details** | The company's contact, address and owner. |
 
 ### Email the Company {#sales-lead-email needs="MOD-72 create"}
@@ -113,10 +115,25 @@ The five tabs:
 1. Open the company's record, then its **Emails** tab.
 2. Press a conversation: who wrote, to whom, the text and the files, newest first. You can read it even
    when it is in a mailbox you do not have.
-3. To answer, press **Open in Mail**. Without that mailbox, the tab says which one it is in, so you know
+3. Pictures kept on another website wait until you press **Show Images**, as in Mail.
+4. To answer, press **Open in Mail**. Without that mailbox, the tab says which one it is in, so you know
    whose answer to ask for.
-4. To put a file on a request, press **File on** beside it. With several requests, choose the one it
+5. To put a file on a request, press **File on** beside it. With several requests, choose the one it
    is for.
+
+### Say Who May Sign {#sales-lead-signatories needs="MOD-20 edit"}
+
+Only the people listed here can accept a quotation or sign a paper online for the company. The code to sign
+goes to their own email address.
+
+1. Open the company's record, then its **Signatories** tab.
+2. Press **+ Add**. **Copy From a Contact** fills in the company's contact.
+3. Enter the **Full Name**, the **Role** and the **Email**, and tick under **May Sign** the papers they may
+   sign.
+4. Press **Add Signatory**.
+
+To change a person, open the three dots beside them: **Edit**, **Stop Signing** or **Remove**. What they
+signed stays signed. When the company becomes a client, its signatories go with it.
 
 ### Request Documents {#sales-lead-documents needs="MOD-72 create"}
 
@@ -207,11 +224,13 @@ somebody typed stays as it was typed.
 The request's stage follows the work too: **Contacted** once a costing is asked for, **Quoted** once the
 quotation is sent, **Won** once the client accepts it. It never goes back by itself.
 
-When Operations send it back, everyone concerned is told again the same way, the **Activity** shows
-**Costing ready** and the main button becomes **Create Quotation**.
+The price comes back to you as soon as the costing is approved. Everyone concerned is told again the same
+way, the **Activity** shows **Costing ready** and the main button becomes **Create Quotation**. If the
+costing is changed and approved again later, you are told again: check the quotation made from it.
 
 An approver may send the price back to Operations first. The request then shows **Sent Back** beside
-**Costing**, with the date: Operations are correcting it, and there is nothing for you to ask again.
+**Costing**, with who sent it back, when and why: Operations are correcting it, and there is nothing for
+you to ask again.
 
 To take the request back while it is being priced, open it and press **Withdraw Costing Request**.
 Operations are told to stop. What they already priced is kept, and you can ask again.
@@ -238,6 +257,7 @@ whoever sends it, so **Remind** waits until then. It goes once the costing is pr
 | A costing is already asked for on this request. An approver sent it back, and Operations are correcting it. | The price was not approved, and Operations are changing it. | Wait for it: it comes to you once it is approved. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | The person picked may not price. | Pick someone else, or leave it with **Operations**. |
 | A reminder was sent on 23/12/2026 10:00. You can send another from 23/12/2026 14:00. | Someone already reminded them in the last four hours. | Wait until the time it gives, or call them. |
+| The reminder reached nobody. Tell them yourself, or try again in a moment. | Neither the notification nor the message arrived. | Call them, or press **Remind** again. |
 | Nobody can price this request yet, so there is nobody to remind. | Nobody holds it, and nobody on the Operations team can price. | Ask Operations to give it to someone in **Costing Requests**. |
 
 ### Create the Quotation {#sales-lead-quote needs="MOD-27 create"}
@@ -281,8 +301,9 @@ open, to decide what is next.
 
 ### When a Request Is Won {#sales-lead-won needs="MOD-20 edit"}
 
-A client who accepts a quotation online wins the request. So does **Mark Won** on the request, for those
-who may approve. Either way, at once:
+A client who accepts a quotation online wins the request. So do
+[an acceptance you record for them](#sales-quotations-answer) and **Mark Won** on the request, for those who
+may approve. Each way, at once:
 
 - The company becomes a client. If its record still lacks fields your company requires, such as the
   NIU, RCCM or phone, it is saved as a **Draft**, and Finance gets a notification naming what is missing
@@ -317,17 +338,19 @@ When a prospect's request is won, the main button says **Make Client**.
 ## Quotations {#sales-quotations screen=/sales/quotations}
 
 A quotation is one worksheet and one document. You price it by family or by line and see the margin as you
-type, it is approved, and then it goes to the client with a link they answer on.
+type, it is approved, and then it goes to the client with a link they answer on. A line at the top shows
+where it is: **Prepare**, **Approve**, **Send**, **Client's Answer**, **Accepted**.
 
 ![A quotation's worksheet](shot:sales-quotation-worksheet)
 
 | Tab | What it shows |
 |---|---|
-| **Worksheet** | One row for each family with its cost, its price and its margin, or every line: choose **By Family** or **By Line**. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
+| **Worksheet** | One row for each family with its quantity, its cost, its price, its VAT and its margin, or every line: choose **By Family** or **By Line**. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
 | **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. The costs the costing counted and the client is not billed are named there and count against the margin. |
 | **Preview** | The pages the client receives, as they print, in the quotation's language. It shows your changes before you save them, and says they are not saved yet. |
 
-The list of quotations shows each one's company, request, total and status. If your role sees margins, it also
+The list of quotations shows each one's company, request, total and status. A quotation reads **Draft**
+until it is approved: that is when it gets its number. If your role sees margins, it also
 shows **Cost**, **Margin** and **Margin %** on each row, and their totals above the list. The totals follow the
 search and the status you pick, and count one currency at a time.
 
@@ -335,14 +358,15 @@ search and the status you pick, and count one currency at a time.
 
 1. Open the quotation. Lines from a costing come in at their cost: nothing is marked up for you.
 2. Choose **By Family** or **By Line**. The worksheet opens the way you left it, on any computer.
-   - **By Family**: type the price of the whole family on its row. Press the family's name to see its lines.
-   - **By Line**: type each **Unit Price**.
+   - **By Family**: on the family's row, type how many under **Qty**, then the **Unit Price** or the whole
+     **Price**. The other one follows. Press the family's name to see its lines.
+   - **By Line**: type each **Unit Price**. The tick under **VAT** says whether the line carries VAT.
 
    The margins change as you type, and one below zero turns to the warning colour. A line with no cost
    counts as costing nothing. What you pay for the client has no price to type: it is billed at its unit
    cost plus the **Supplier VAT**. The ⓘ beside its price says so.
-3. For the rest of a line, press its **Details**: its VAT, its family, what it is, the cost that came from the
-   costing, and **Remove**. On a phone, **Details** holds the cost of every line.
+3. For the rest of a line, press its **Details**: another rate of VAT, its family, what it is, the cost that
+   came from the costing, and **Remove**. On a phone, **Details** holds the cost of every line.
 4. Choose how each family prints, under **Prints As**:
 
    | Choice | What the client sees |
@@ -351,9 +375,9 @@ search and the status you pick, and count one currency at a time.
    | **One Total** | The family as one line with its total. This is the default. |
    | **One Price** | The family as one line, at the price you typed for it. |
 
-   **Set All Families** sets one choice for every family. The arrows beside a family move it up or down.
+   **Print All Families As**, above them, sets one choice for every family. The arrows beside a family move it up or down.
 5. Press **Preview** to see the pages, saved or not. Then press **Save Worksheet**, or **Send for Approval**,
-   which saves first.
+   which saves first. If you leave with lines that are not saved, Praxis asks first.
 
 A price typed on a family is kept to the franc. It is shared over the family's services by what each costs, and
 never touches what you pay for the client. Add a line, remove one or change a cost, and the family stays at
@@ -372,11 +396,13 @@ billed at what you pay, the supplier's VAT included. A family that holds both yo
 for the client is still one line. The total then shows your services, their VAT and what you pay on the
 client's behalf, each on its own row. The invoice prints the same way.
 
-To sell a service without VAT, choose **No VAT** in its **Details**, then write the **Reason for No VAT** under the
-line, in at least 10 characters. Whoever approves the quotation reads it. It is not printed for the client. No reason
+To sell a service without VAT, untick its **VAT**, then write the **Reason for No VAT** under the line, in at
+least 10 characters. When several lines of a family have the same reason, it is written once, under the
+family. Whoever approves the quotation reads it. It is not printed for the client. No reason
 is asked when the charge itself is sold at 0 %, or when your company charges no VAT.
 
-Under the worksheet, **Notes** and **Terms** print on the quotation as you type them. Start a line with a
+Under the worksheet, **Notes From the Costing** shows what Operations wrote on the costing. It is marked
+**Internal** and never printed; press **Copy** to use its words. **Notes** and **Terms** print on the quotation as you type them. Start a line with a
 dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
 with your standard terms in the quotation's language. **Payment Days** starts with the client's own terms.
 
@@ -389,25 +415,70 @@ there when your company's quotations are in one language only ([Document Templat
 Every quotation is approved before it goes to the client, by the **Quotation** chain in
 [Approvals](/control/approvals). It goes to the CEO first; change who approves under **Approvals**, **Chains**.
 
-1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked.
+1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked. A
+   line says whose answer it waits for.
    If it is priced at or below its cost, write why first: the approver reads your reason on the quotation
    and in the email. Changing the lines clears the reason. A service without VAT says why first too: the line
    that does not is shown to you.
 2. To change it while it waits, press **Withdraw**. It unlocks; send it for approval again when ready.
-3. When it is approved, it shows **Approved** and **Send** appears. If it is not approved, it shows
-   **Not Approved** with the approver's reason, and you can change it and send it again.
+3. When it is approved, it shows **Approved**, gets its number, and **Send** appears. If it is not
+   approved, it shows **Not Approved** with the approver's reason, and you can change it and send it again.
 
-A change made after approval takes the approval away: send it for approval again.
+The approver presses **Approve** or **Reject** on the quotation itself, or answers from **Approvals**. When
+your company signs its papers in Praxis, the approver's signature goes on the quotation with the approval.
+If it is still missing, **Sign** stands in the place of **Send**.
+
+A change made after approval takes the approval and the signature away: Praxis asks first, and the quotation
+is sent for approval again. It keeps its number.
 
 ### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
 
-1. Press **Send**. The subject names the quotation, in the style your company picked; the quotation gets
-   its number now.
-2. Check the recipients and the message, then send. The client gets an email with your message, what the
-   quotation is for, its total and how long it holds, the PDF, and a button to read and answer it. It
-   leaves with your mail signature.
+1. Press **Send**.
+2. Choose **From** when you may send from several mailboxes. To answer in a conversation you already have
+   with the client, tick **Attach to an Existing Conversation** and choose it.
+3. Check **To**, **Cc** and the **Message**. The subject names the quotation, in the style your company
+   picked.
+4. Under **Who May Sign**, read who can accept it. When nobody is listed, name the person the client says
+   can sign: without one, the quotation does not leave.
+5. Press **Send Quotation**. The client gets an email with your message, what the quotation is for, its
+   total and how long it holds, the PDF, and a button to read and answer it.
 
-In TEST, nothing is emailed and no client link is made.
+Leave **Follow Up in Three Working Days** ticked for a reminder in your tasks. In TEST, nothing is emailed
+and no client link is made.
+
+Once it is sent, **Send Again** sends the same quotation again. The three dots, **Quotation actions**, have
+**Copy Link**, **Views** (when the client opened it) and, last, **Revoke Link**, which closes the link at
+once.
+
+To change a quotation the client has, press the open padlock, **Revise**. A copy opens as the next version,
+to be approved again. The client keeps the first one until you send the new one.
+
+### Record the Client's Answer {#sales-quotations-answer needs="MOD-27 approve"}
+
+Most clients answer on the link. When one answers another way, write it down for them, with its proof.
+
+1. Open the quotation, then the three dots, and press **Record Acceptance**.
+2. Choose how the client accepted:
+
+   | Choice | What it asks |
+   |---|---|
+   | **By Email** | The email where they accepted. Shown when you can open Mail |
+   | **Signed Copy** | The scan of the quotation they signed |
+   | **Purchase Order** | The number of their purchase order, and its copy |
+
+3. Press **Record Acceptance**. The proof is kept on the quotation and in the documents of the operations
+   file it opens. This cannot be undone.
+
+When the client refuses, press **Record Decline** instead and choose the reason.
+
+### Ask the Client to Pay {#sales-quotations-pro-forma needs="MOD-27 edit"}
+
+1. Open an accepted quotation and press **Pro Forma**.
+2. Under **The Client Pays Now**, say what to ask for now: nothing yet, a percentage, or an amount.
+3. Press **Save and Open the Pro Forma**. Check the page, then send it from there.
+
+The pro forma books nothing. To ask for a real deposit invoice, press **Ask for a Deposit** behind the three
+dots, when your role may.
 
 ### Standard Terms {#sales-quotations-terms needs="MOD-27 approve"}
 
@@ -424,7 +495,10 @@ In TEST, nothing is emailed and no client link is made.
 | This quotation is waiting for approval. Withdraw it from approval to change it. | It is locked while it waits. | Press **Withdraw**, change it, then send it again. |
 | Add at least one line before sending this quotation for approval | The worksheet is empty. | Add a line or import a costing. |
 | Choose the client or the prospect this quotation is for | Nobody is named on it. | Pick the company under **Details**. |
-| At least 10 characters. | A service has no VAT, and the reason under its line is missing or too short. | Write why, or choose its VAT in **Details**. |
+| At least 10 characters. | A service has no VAT, and the reason under it is missing or too short. | Write why, or tick its **VAT**. |
+| This quotation passed its last valid day before it was sent. Change Valid Until, then send it for approval again. | It was approved, then waited too long. | Change **Valid Until**, then press **Send for Approval**. |
+| We have not signed this quotation yet. Sign it first, then send it to the client. | Your company signs its papers, and this one has no signature. | Press **Sign**, or ask the approver to. |
+| No unit price times 3 comes to this total, so it prints as 1. Type a unit price to change the total. | The price you typed for the family does not divide by its quantity. | Nothing if 1 is right, or type a **Unit Price**. |
 | There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | The invoice is made in francs, so the rate is needed the day the quotation leaves. | Add the rate in [Currencies](/master/currencies). |
 | These services have different VAT. Type a price on each. | One price cannot carry two rates of VAT. | Open the family and type a **Unit Price** on each service. |
 | This price does not cover what we pay for the client in this family. | The price typed for the family is too low. | Type a price above what you pay for the client. |
@@ -468,7 +542,9 @@ Operations' side: the requests Sales asked to price, before any operations file 
 
 ### Read a Request {#sales-costing-read needs="MOD-46 view"}
 
-1. Open [Costing · Costing Requests](/costing/requests) and press a row.
+1. Open [Costing · Costing Requests](/costing/requests) and press a row. The request opens while nobody has
+   started to price it. After that, the row opens its costing, and **Open the Costing Request** behind the
+   costing's three dots shows the request.
 2. Read the service, the date it is due, who asked and who else was told, then the note from Sales.
 3. Below, read the shipment: the details Sales chose in the form, then anything only the client's request
    says, such as its containers.
@@ -478,7 +554,7 @@ Operations' side: the requests Sales asked to price, before any operations file 
 ### Price a Request {#sales-costing-price needs="MOD-46 create"}
 
 1. Open [Costing · Costing Requests](/costing/requests).
-2. Press **Start Pricing** on a row. A costing opens in the Costing editor, with the company's request
+2. Press **Start Pricing** on a row nobody has started. A costing opens in the Costing editor, with the company's request
    above it. If nobody held it, it is now yours, and its deadline is on your **Today**. **Shipment** says
    what Sales asked you to price: the route, the goods, the containers, their note and the papers.
 3. Add the lines, or press **Suggest Charges** to load the service's usual charges. They are ticked to
@@ -486,12 +562,13 @@ Operations' side: the requests Sales asked to price, before any operations file 
    with a note saying why. Containers on the request fill the per-container quantities.
 4. Type the price of every charge, or 0 for one that costs nothing. A costing with a price missing is not
    submitted: the sheet names the charge.
-5. Press **Submit for Approval**. The costing goes to its approval chain; the sheet says whom it waits on.
+5. Press **Save**, then **Submit for Approval**. The costing goes to its approval chain; the sheet says whom
+   it waits on, and they press **Approve** or **Reject** on it. It gets its number when it is approved.
 
 ### Correct a Costing Sent Back {#sales-costing-correct needs="MOD-46 edit"}
 
-An approver who does not agree sends the costing back with a reason. It is a draft again, under the same
-number, and whoever submitted it is told.
+An approver who does not agree sends the costing back with a reason. It is a draft again, and whoever
+submitted it is told.
 
 1. Open the costing. [Costing · Costing](/costing/costing) lists those to correct under **Sent Back**.
 2. Read the reason at the top of the sheet: who sent it back, when, and what to change.
@@ -501,12 +578,15 @@ The reason leaves the top of the sheet once you submit. The **Trail** at the bot
 and its reason, even after the costing is approved. In an approval chain, whoever submits a costing does
 not approve it too, except the CEO, who is asked to confirm.
 
-### Send It to Sales {#sales-costing-send needs="MOD-46 edit"}
+### When the Price Goes to Sales {#sales-costing-send}
 
-1. Open the costing, or find its row in **Costing Requests**.
-2. Once the costing is approved, press **Send to Sales**. The salesperson, the request's owner, whoever
-   had it to price and anyone they told get a notification and a message. The row says **Priced**, and the
-   **Trail** at the bottom of the costing says who sent it and when.
+There is nothing to press. As soon as the costing is approved, the price goes to Sales by itself. The
+salesperson, the request's owner, whoever had it to price and anyone they told get a notification and a
+message. The request says **Priced**, and the **Trail** at the bottom of the costing says when it was
+**Sent to Sales**.
+
+An approved costing is locked. To change it, press the open padlock, **Request Unlock**, and say why. Once it
+is changed and approved again, Sales are told to check the quotation made from it.
 
 #### Messages You May See
 

@@ -2,7 +2,7 @@
 title: Master Data · Clients, Suppliers and Corporate Entities
 area: master
 summary: Add and keep your clients, suppliers and your own companies: their papers, contacts, banks and terms, activating them, importing a list, and the changes that wait for approval.
-covers: client/src/features/masterdata/client-360.tsx, client/src/features/masterdata/suppliers.tsx, client/src/features/masterdata/clients.tsx, client/src/features/masterdata/party-360.tsx, client/src/features/masterdata/pending-changes-card.tsx, client/src/features/masterdata/corporate-entities.tsx, client/src/features/masterdata/entity-360.tsx, client/src/features/masterdata/entity-filing-calendar.tsx, client/src/features/masterdata/import-parties.tsx, src/modules/master/client_master, src/modules/master/supplier_master, src/modules/master/corporate_entity, src/modules/master/party-lifecycle.service.js, src/modules/master/_shared
+covers: client/src/features/masterdata/client-360.tsx, client/src/features/masterdata/suppliers.tsx, client/src/features/masterdata/clients.tsx, client/src/features/masterdata/party-360.tsx, client/src/features/masterdata/pending-changes-card.tsx, client/src/features/masterdata/activation-refusal.tsx, client/src/features/masterdata/signatories-tab.tsx, client/src/features/portal/client-email-papers.tsx, client/src/features/vault/compliance-request-dialog.tsx, client/src/features/masterdata/corporate-entities.tsx, client/src/features/masterdata/entity-360.tsx, client/src/features/masterdata/entity-filing-calendar.tsx, client/src/features/masterdata/import-parties.tsx, src/modules/master/client_master, src/modules/master/supplier_master, src/modules/master/corporate_entity, src/modules/master/party-lifecycle.service.js, src/modules/master/party_signatory, src/modules/master/_shared
 ---
 
 Three registers sit at the start of Master Data: the companies you bill (**Clients**), the companies you
@@ -11,7 +11,8 @@ quotation, invoice and purchase order is written against one of them. Sales and 
 client; finance and accounting add a supplier and keep the banks and terms; an administrator keeps your
 own companies.
 
-A client or a supplier starts as a **Draft** and becomes **Active** once its papers are in. In LIVE, the
+A client or a supplier starts as a **Draft** and becomes **Active** once its papers are in. A client's must
+also be checked and still valid. In LIVE, the
 changes that matter (its status, its legal name, its credit limit, a bank account, a tax number) wait for
 someone to approve them. In TEST everything applies at once, so you can practise.
 
@@ -47,7 +48,8 @@ Clients lists every company you bill, with the selected one's page beside the li
 | Part | What it shows |
 |---|---|
 | The search box | Finds a client by name, legal name, trading name, reference, NIU or email, and by a code it had before its code was renumbered. It searches every client, not only those shown |
-| The list | Every client, by name, with its status: Draft, Active, Suspended, Deactivated or Archived. More than a page of clients pages at the bottom |
+| **Sort by** | Sorts the list another way, such as by its last change |
+| The list | Every client, by name, with its status: Draft, Active, Suspended, Deactivated or Archived. In grey, the day it was last changed. More than a page of clients pages at the bottom |
 | **New Client** | Opens the form to add a client ([Add a Client](#mdp-client-new)) |
 | The gear | Opens **Master Data Settings** ([Master Data Settings](#mdp-settings)) |
 | The ⋮ beside the gear | Holds **To Review** with the number waiting ([Account Opening Applications](#mdp-applications)), **Import** ([Import Clients or Suppliers](#mdp-import)) and **Account Opening Form** ([The Account Opening Form](#mdp-account-opening)) |
@@ -94,6 +96,7 @@ You can also press Ctrl+K anywhere and type the client's name.
    | **Currency** | The currency it is invoiced in when a document does not say | No |
    | **Billing Email** | Where invoices and receipts are sent | No |
    | **Phone** | The company's own number. A contact's number goes with the contact | Yes |
+   | **Language** | English or French: the language of the papers, signing links and emails it receives. With nothing chosen, they are in English | No |
    | **Withholding Agent** | Tick it if the client withholds tax on what it pays you | No |
 
 4. Press **Create Client**. The client is saved as a **Draft** and its page opens. Its **Required to
@@ -129,6 +132,7 @@ The rest applies at once.
 | Client created | The client is saved as a draft | Add its papers, then activate it |
 | Sent for approval | The change waits for your company's approver (LIVE only) | Nothing: you are told when it is decided |
 | Not an email address. | An email field is not an address | Correct it |
+| Enter the contact's name, or empty the email and the phone. | A contact's email or phone was typed without a name | Type **Contact Name**, or empty the two boxes |
 | Enter a whole number of days. | **Payment Terms (Days)** is not a whole number | Type a number such as `30` |
 | Cannot be negative. | An amount is below zero | Enter `0` or more |
 | Use a 3-letter currency code. | The currency is not a code such as `XAF` | Pick one from the list |
@@ -149,6 +153,7 @@ people, and what it is working on with you.
 |---|---|
 | The name | Its legal name, and its reference and NIU under it, such as *SBX-CL-0001 · NIU M0100CL0001* |
 | The compliance pill | **OK**, **Warn**, **Escalated**, **Onboarding** while a draft is being set up, or **Documents Missing** when an active record lacks a paper |
+| **Papers Not Checked Yet** | A client's required paper is on file and nobody has checked it. Press it to open **Documents** |
 | The status pill | Draft, Pending Review, Active, Suspended, Deactivated or Archived |
 | **Verified** | Someone has checked its papers against the originals ([Verify a Client or Supplier](#mdp-verify)) |
 | AVL Approved | A supplier on your approved vendor list (suppliers only) |
@@ -163,7 +168,8 @@ Under the figures are its tabs. A number beside a tab counts what it holds.
 |---|---|
 | **Overview** | Who is told about it, its compliance, its aging and, for a supplier, its scorecard and terms |
 | **Documents** | Its papers, their scans and whether each is verified ([Papers and Scans](#mdp-documents)) |
-| **Contacts** | The people you deal with there, with **Message**, **Email**, **Call** and **WhatsApp** on each |
+| **Contacts** | The people you deal with there, with **Message**, **Email**, **Call** and **WhatsApp** on each. A contact can have a **Language** of their own |
+| **Signatories** | Who may sign for the client ([Say Who May Sign for a Client](#mdp-signatories)) (clients only) |
 | **Addresses** | Its addresses, the primary one first |
 | **Banks** | Its bank and mobile money accounts. An account number shows hidden until a finance person reveals it |
 | **Registrations** | Its tax and trade numbers, one row per kind and country: NIU, RCCM and others |
@@ -171,7 +177,7 @@ Under the figures are its tabs. A number beside a tab counts what it holds.
 | **Operations** | Its operations files, with their status, milestone and value (clients only) |
 | **Quote Requests** | Every request for a quotation it has made (clients only) |
 | **Financial** | Its invoices, or for a supplier its bills, with their status, due date and total |
-| **Portal** | Who at the client may sign in to your client portal, what you asked them for and the payments they reported (clients only, when your company has the portal) |
+| **Portal** | Who at the client may sign in to your client portal, what you asked them for and the payments they reported. **Ask the Client** asks for a document or an answer, by email and in the portal at once (clients only, when your company has the portal) |
 | **Messages** | What the client wrote from the portal (clients only) |
 
 A tab or figure from an area your role cannot open is not drawn. A salesperson, for example, sees no
@@ -195,6 +201,7 @@ Each row has **Edit**, **Set as Primary** where it applies, and **Remove**, whic
 | **Possible Duplicates** | Other records that look like the same company, with **Merge** ([Merge a Duplicate](#mdp-merge)) |
 | **AVL Scorecard** | A supplier's score out of 100, overall and for compliance, fulfilment, claims, disputes, responsiveness and safety (suppliers only) |
 | **Supplier Terms** | A supplier's **Payment Methods**, **Rating**, **Withholding Rate** and **Non-Resident** (suppliers only) |
+| **Record Details** | When the record was created, last changed and approved, and by whom. Shown only to whoever may approve in that register |
 
 [Watch: the Overview tab](video:mdp1-clients-and-suppliers@03:40)
 
@@ -221,8 +228,12 @@ tax compliance certificate (ACF) and the others your company asks for.
 | **Verification** | Whether someone checked the scan against the original |
 | **File** | **View** opens the scan; **Replace** puts a new one in its place |
 
-A paper counts towards activation only once its scan is on file and verified. You can record a paper
-first and attach the scan later.
+A client's paper counts towards activation only once its scan is on file, verified and not expired. A
+supplier's counts once its scan is on file. You can record a paper first and attach the scan later.
+
+For a client, two more lists can stand above the papers: what it sent from the portal, and **Received by
+Email**, the files attached to its emails
+([File a Paper a Client Sent by Email](#mdp-document-email)).
 
 [Watch: papers and scans](video:mdp1-clients-and-suppliers@04:19)
 
@@ -254,6 +265,71 @@ Press **Remove** on a row to take a paper away. You are asked first, and its fil
 [Watch: adding a paper and its scan](video:mdp1-clients-and-suppliers@05:29)
 [Watch: verifying the papers](video:mdp1-clients-and-suppliers@06:13)
 
+### Ask a Client for Its Papers {#mdp-document-ask needs="MOD-29 edit or MOD-65 edit"}
+
+1. Open the client and press **Documents**.
+2. Press **Request from Client**. **Request Documents** opens, with the papers still missing already ticked.
+3. Choose the mailbox to send from and check the address in **To**. You can type another one.
+4. Tick what you need. **Other: describe it** asks for a paper that is not in the list, and **Due by
+   (Optional)** says when you want them.
+5. Check the **Language**, the **Subject** and the **Message**. The list of papers is added under your message.
+6. Press **Send Request**, or **Request 3 Documents** when you ask for several.
+
+The client receives one email, and the request also stands in its portal. The files it sends in reply come
+back to you to check.
+
+If you have no mailbox to send from, the people who use the client portal are asked there only. When there is
+nobody, nothing is sent: press **Connect a Mailbox** first.
+
+### File a Paper a Client Sent by Email {#mdp-document-email needs="MOD-03 create, MOD-03 edit"}
+
+**Received by Email**, on a client's **Documents**, lists the files attached to its emails that nobody has
+filed yet, with the day each one came. It says when a file answers your request, and what kind of paper it
+probably is.
+
+1. Press **View** to read the file, or **Open the Email** to read what came with it.
+2. Press **Match**. The window to add a document opens, with the file already in.
+3. Check the **Type**, fill in when it **Expires**, and press **Match**. The paper joins the list.
+4. Once you have checked it, press **Verify** on its row.
+
+Press **Not a Document** for a file that is not one of the client's papers, such as a picture in a signature.
+It leaves the list, and the email keeps it.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| No mailbox to send from. | You have no mailbox, and nobody at the client uses the portal | Press **Connect a Mailbox**, then ask again |
+| Request recorded. TEST mode holds the email: nothing is delivered. | You are in TEST, where no email leaves | Nothing |
+| Say which document this is. | You matched a file without its type | Choose the **Type** |
+
+### Say Who May Sign for a Client {#mdp-signatories needs="MOD-03 edit or MOD-20 edit"}
+
+Only the people listed on **Signatories** can accept a quotation or sign a paper online for the client. The
+code to sign goes to their own email address, and to no other.
+
+1. Open the client and press **Signatories**.
+2. Press **+ Add**. ![Adding a person who may sign for a client](shot:mdp-client-signatory)
+3. Pick the person in **Copy From a Contact**, or type their **Full Name** and **Email**. The name must be the
+   one they write when they sign. Accents, capitals and the order of the names do not matter.
+4. Under **May Sign**, leave ticked only the papers they may sign: **Quotations**, **Transit Orders**,
+   **Delivery Notes**, **Any Other Paper**. A storekeeper, for example, signs delivery notes only.
+5. Press **Add Signatory**.
+
+The three dots on a person hold **Edit**, **Stop Signing** and **Remove**. What they have signed stays signed.
+**Let Them Sign Again** gives the right back.
+
+When somebody who is not on the list tries to sign, they are refused and the person who looks after the client
+gets an alert. The alert opens this tab with that person ready to add. A lead has the same tab, and its
+signatories follow it when it becomes a client.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| Nobody can sign online for this company yet | The list is empty | Press **+ Add** |
+| Choose at least one paper. | Nothing is ticked under **May Sign** | Tick what they may sign |
+
 ## Actions on a Client or Supplier {#mdp-lifecycle screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
 
 Everything you do to a client or supplier other than editing it is in the ⋮ at the top of its page,
@@ -263,8 +339,8 @@ Everything you do to a client or supplier other than editing it is in the ⋮ at
 
 | Action | What it does | Offered when |
 |---|---|---|
-| **Verify** | Records that its papers were checked against the originals | Every required paper has a verified scan, and it is not yet verified |
-| **Activate** | Makes it usable on files, quotations, invoices or purchase orders | It is a draft, pending review, suspended or deactivated |
+| **Verify** | Records that its papers were checked against the originals | Every required paper has a verified scan that has not expired, and it is not yet verified |
+| **Activate** | Marks it active once its papers and its details are complete. Only an active, verified supplier can be given a purchase order | It is a draft, pending review, suspended or deactivated |
 | **Convert to Supplier** or **Convert to Client** | Starts the same company in the other register | It has no counterpart yet, and you may add to the other register |
 | **View Supplier** or **View Client** | Opens its counterpart | It has one, and you can open that register |
 | **Unblock** | Lifts a block | It is blocked |
@@ -280,13 +356,18 @@ The destructive ones, **Deactivate**, **Block** and **Discard Draft**, are at th
 ### Activate a Client or Supplier {#mdp-activate needs="MOD-03 edit or MOD-04 edit"}
 
 1. Open the record. On **Overview**, read **Required to Activate**: each line is a paper or a field it
-   still needs, such as *Legal name not set* or *Missing Business Licence / RCCM*.
+   still needs, such as *Legal name not set* or *Missing Business Licence / RCCM*. Press a paper to open
+   **Documents**.
 2. Add what is missing: the legal name with **Edit**, each paper with its scan on **Documents**
    ([Add a Paper](#mdp-document-add)).
-3. When **Required to Activate** is gone, press the ⋮ and **Activate**.
+3. For a client, each required paper must also be verified and not expired. Press **Verify** on its row, or
+   replace the one that has expired.
+4. When **Required to Activate** is gone, press the ⋮ and **Activate**.
 
-If anything is still missing, Activate refuses and names it at the top of the page, for example *Missing
-Business Licence / RCCM. Legal name not set.* Nothing changes until the list is clear.
+If anything is still missing, Activate refuses and lists it at the top of the page. Press a paper in that list
+to open **Documents**. Nothing changes until the list is clear.
+
+A client that is not active yet can still accept a quotation and have a file opened.
 
 In TEST it is active at once. In LIVE it says **Sent for approval** and becomes active when your
 approver approves it.
@@ -364,8 +445,8 @@ never deleted.
 |---|---|---|
 | Client activated, Supplier activated | It is active (TEST, or approved in LIVE) | Nothing |
 | Sent for approval | The action waits for your company's approver (LIVE only) | Nothing: you are told when it is decided |
-| Missing Business Licence / RCCM. Legal name not set. (for example) | Activate refused: these are still needed | Add each one, then press **Activate** again |
-| Cannot verify yet: every required document needs a verified scan on file. | A required paper has no verified scan | Attach and verify it on **Documents** |
+| This client cannot be activated yet. Put these right first: | Activate refused: the lines under it are still needed, such as *Business Licence / RCCM not checked yet* | Put each one right, then press **Activate** again |
+| Cannot verify yet: every required document needs a verified scan on file that has not expired. | A required paper has no verified scan, or has expired | Attach and verify it on **Documents** |
 | This client is blocked. Unblock it before verifying it. | A blocked record cannot be verified | Press **Unblock** first |
 | A block reason is required. | **Block** needs a reason | Write why |
 | Only a draft client can be discarded. Deactivate instead. | It is no longer a draft | Press **Deactivate** |
@@ -679,6 +760,7 @@ Their details print on every invoice and document they issue.
 
 | Part | What it shows |
 |---|---|
+| **Sort by** | Sorts the list by code, by name or by its last change |
 | The list | Each company by code and name, such as *SBX · Smart Logistics Sandbox SARL*, with its status |
 | **New Entity** | Opens the form to add one ([Add a Corporate Entity](#mdp-entity-new)) |
 | The header | Its legal name, status, legal form, country and accounting framework, its code and trading name |
@@ -688,14 +770,14 @@ Their details print on every invoice and document they issue.
 
 | Tab | What it holds |
 |---|---|
-| **Overview** | Its profile, incorporation, the defaults other modules carry over (currency, payroll country, language, fiscal year, prefixes, VAT) and what its letterhead prints, with **Use the Main Logo** when it has a logo of its own ([Which Logo Prints](#set-appearance-printed)) |
+| **Overview** | Its profile, incorporation, the defaults other modules carry over (currency, payroll country, language, fiscal year, prefixes, VAT) and what its letterhead prints, with **Use the Main Logo** when it has a logo of its own ([Which Logo Prints](#set-appearance-printed)). **Record Details**, for whoever may approve, says who created and last changed it |
 | **Identity & Registrations** | Its tax and trade numbers, one row per country, with **Add Registration** |
 | **Documents** | Its statutes, tax clearances, licences and insurance, with **Add Document**. Tick documents to share them by email or download them together |
 | **Tax & Jurisdiction** | Its tax registrations and its **Filing Calendar** ([Its Filing Calendar](#mdp-filing)) |
 | **People & Shareholding** | Its shareholders, with **Add Shareholder**, and its directors, officers and signatories, with **Add Person** and **Add Role** |
 | **Contacts & Addresses** | Its addresses, the **Registered Office** first, and its departmental contacts, with **Add Address** and **Add Contact** |
 | **Structure** | Its place in your group: parent, ownership, consolidation, its subsidiaries and establishments, with **Edit Structure** and **Add Establishment** |
-| **Banking & Treasury** | Its accounts, read only. The primary one prints on its documents. **Open Treasury** manages them |
+| **Banking & Treasury** | Its accounts, read only. An invoice prints an open account in its own currency; the account chosen here comes first. **Open Treasury** manages them |
 | **Letterhead** | What its documents print at the top and bottom, in French and English, with **Save Wording and Brand** |
 | **Renewals** | What has expired or expires soon: **Expired**, **Due Now** and **Approaching** |
 | **Working Calendar** | Its opening hours and public holidays, with **Add a Holiday** and **Give This Entity Its Own Calendar** |
@@ -713,8 +795,10 @@ Their details print on every invoice and document they issue.
 3. Fill in at least the **Code**, a short key that leads its references (it cannot be changed later),
    and the **Legal Name**. The rest can follow: its country and **Legal Form**, contact, **Registered
    Office**, incorporation and capital, **Document Prefix**, **Accounting Framework**, **Default Currency**,
-   **Payroll Country**, **VAT Registered** and its **Parent Entity** in your group. The **Document Prefix**
+   **Payroll Country**, **VAT Registered**, **VAT on Deposits** and its **Parent Entity** in your group. The **Document Prefix**
    leads the company's own numbers, so each company needs a different one: `SLAS` and `SLAS-DE`, for example.
+   Choose **Yes** on **VAT on Deposits** only once your accountant has confirmed it: the VAT on a client's
+   deposit is then booked the day the money arrives.
 4. Pick the **Opening Status**: **Draft** to complete it later, **Pending Review** or **Active**.
 5. Press **Create Entity**. Its page opens.
 
@@ -809,6 +893,19 @@ device: desktop
 marks:
   1: button "+ Add" | Add a paper
   2: text "ACF/DGI/2026/08812" | A paper, its scan and whether it was checked against the original
+```
+
+```shot mdp-client-signatory
+open: /master/clients?tab=Signatories
+as: josiane
+device: desktop
+do:
+  - click: button "+ Add"
+  - wait: dialog
+crop: modal
+marks:
+  1: label "Copy From a Contact" | Start from somebody you already know
+  2: text "May Sign" | The papers this person may sign
 ```
 
 ```shot mdp-client-actions

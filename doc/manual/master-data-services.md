@@ -1,18 +1,19 @@
 ---
 title: Master Data · Your Services, Costs and Rates
 area: master
-summary: The services you sell and their milestone chains, the dictionary of every charge and cost with its OHADA posting, and the rates costing reads by carrier and container type.
-covers: client/src/features/masterdata/service-types.tsx, client/src/features/masterdata/service-type-dossier.tsx, client/src/features/masterdata/service-type-template-form.tsx, client/src/features/masterdata/service-type-commercial-tab.tsx, client/src/features/masterdata/service-type-fields-tab.tsx, client/src/features/masterdata/financial-dictionary.tsx, client/src/features/masterdata/financial-dictionary-form.tsx, client/src/features/masterdata/financial-dictionary-spend.tsx, client/src/features/masterdata/financial-dictionary-import.tsx, client/src/features/masterdata/dictionary-register.ts, client/src/features/masterdata/expense-rates.tsx, client/src/features/masterdata/rate-modals.tsx, client/src/features/masterdata/expense-rates-import.tsx, src/modules/operations/service_type, src/modules/master/financial_dictionary, src/modules/master/expense_rate, src/modules/master/rate_provider
+summary: The services you sell and their milestone chains, the dictionary of every charge and cost with its OHADA posting, the rates costing reads by carrier and container type, and Operating Standards, the lists every form picks from.
+covers: client/src/features/masterdata/service-types.tsx, client/src/features/masterdata/service-type-dossier.tsx, client/src/features/masterdata/service-type-commercial-tab.tsx, client/src/features/masterdata/service-type-fields-tab.tsx, client/src/features/masterdata/financial-dictionary.tsx, client/src/features/masterdata/financial-dictionary-form.tsx, client/src/features/masterdata/financial-dictionary-spend.tsx, client/src/features/masterdata/financial-dictionary-import.tsx, client/src/features/masterdata/dictionary-register.ts, client/src/features/masterdata/expense-rates.tsx, client/src/features/masterdata/rate-modals.tsx, client/src/features/masterdata/expense-rates-import.tsx, client/src/features/masterdata/operating-standards.tsx, client/src/features/masterdata/operating-standards-lists.ts, client/src/features/masterdata/standard-value-dialog.tsx, client/src/features/masterdata/rate-provider-dialog.tsx, packages/shared/schemas/standard-list.js, src/modules/operations/service_type, src/modules/master/financial_dictionary, src/modules/master/expense_rate, src/modules/master/rate_provider
 ---
 
-Three registers describe what your company sells and what it costs. **Service Types** are the services
+Four screens describe what your company sells and what it costs. **Service Types** are the services
 you sell (sea freight import, customs brokerage, warehousing): every operations file is opened against
 one, and each carries the milestone chain a new file starts with. The **Financial Dictionary** is every
 charge and every cost you deal in, each with the OHADA posting rules that say how it reaches the ledger.
 **Expense Rates** holds what a line costs you, by carrier and container type, which is what a costing sheet
-reads.
+reads. **Operating Standards** holds the lists every form picks from, such as the customs regimes, the
+container types and the carriers.
 
-The three feed each other: a service type lists the dictionary lines it is sold with, a quotation and a
+They feed each other: a service type lists the dictionary lines it is sold with, a quotation and a
 costing sheet pick their lines from the dictionary, and costing prices each line from its expense rate.
 
 ## Who Can Do What {#mds-access}
@@ -20,14 +21,14 @@ costing sheet pick their lines from the dictionary, and costing prices each line
 What you can do on these screens depends on your role. These are the roles a new company starts with;
 your administrator can change them in [Control · Roles](/control/roles).
 
-| Role | Service Types | Financial Dictionary | Expense Rates |
-|---|---|---|---|
-| Super Admin | See, add, change, archive | See, add, change, deactivate | See, set, import, keep the carriers |
-| Accountant | See | See, add, change, deactivate | See, set, import, keep the carriers |
-| Finance | See | See, add, change | See, set, import, keep the carriers |
-| Operations | See, and change the milestones | See | See |
-| Sales, Management and the other roles | See | See | See |
-| CEO | Everything | Everything | Everything |
+| Role | Service Types | Financial Dictionary | Expense Rates | Operating Standards |
+|---|---|---|---|---|
+| Super Admin | See, add, change, archive | See, add, change, deactivate | See, set, import | See |
+| Accountant | See | See, add, change, deactivate | See, set, import | See |
+| Finance | See | See, add, change | See, set, import | See, add, change, deactivate |
+| Operations | See, and change the milestones | See | See | See |
+| Sales, Management and the other roles | See | See | See | See |
+| CEO | Everything | Everything | Everything | Everything |
 
 A button you cannot use is not drawn. Someone who can only see a register finds the list and every page,
 with no **New Service Type**, **New Item**, **Edit** or **Import**, and a rate cell shows its figure
@@ -49,7 +50,8 @@ practice file asks for exactly what a real file asks for ([LIVE and TEST](#gs-li
 |---|---|
 | The search box | Finds a service by its name or its key |
 | **Show archived** | Lists the archived services too, marked **Archived** |
-| The list | Every service, by name, with its key and its status |
+| **Sort by** | Sorts the list another way, such as by its last change |
+| The list | Every service, by name, with its key, its status and, in grey, the day it was last changed. **No Milestones** marks a service with no stages |
 | **Scheduling Policy** | Opens the policy every service follows, with who is told that work is late ([Choose Who Hears That Work Is Late](#mds-st-late)) |
 | **New Service Type** | Opens the form to add a service ([Add a Service Type](#mds-st-new)) |
 | The page | The selected service: its name, its key, its pills, the readiness line, the figures and the tabs |
@@ -61,8 +63,14 @@ The readiness line says what a service has: milestones, at least one dictionary 
 final invoice. A service with no stages shows **No Milestones** instead, with **Add the Stages** for whoever
 may add them. Once they exist, it reads **Ready** and ticks the rest as they come.
 
+When two active services have the same card and the same territory on the website's quote form, a notice above
+the list says **Quote requests cannot tell these apart** and names them. Change the card or the
+territory of one of them, or press **Dismiss** to close the notice.
+
 The figures under it are the service's files (and how many are still live), its number of stages, the
 dictionary lines it is sold with and what it has billed, in your company's base currency. Press a figure to open the tab behind it.
+
+The **Overview** tab shows its identity, its usual duration and what the website's quote form offers for it.
 
 A search moves the page to the first service it finds. A link to a service from anywhere else, such as
 Ctrl+K, opens this screen on it. On a phone, the list fills the screen: press a service to open its page, and
@@ -85,13 +93,14 @@ press back to return to the list.
    | **Reference Code** | Two letters or digits that go into the file references, such as `SM` | No |
    | **Quote Form Asks For** | What the website's quote form asks a visitor for this service | No |
    | **Quote Form Card** | The words on the service's card on the quote form | No |
-   | **Incoterms Offered** | The incoterms a visitor may pick for it | No |
+   | **Incoterms Offered** | The incoterms a visitor may pick for it, from the active ones in [Operating Standards](#mds-standards) | No |
 
 3. Press **Save**.
 
 A new service has no stages and no dictionary lines yet, so its readiness line says **No Milestones**.
 Give it both before the first file is opened ([Change the Milestones of a Service](#mds-st-chain),
-[The Dictionary Tab](#mds-st-dictionary)).
+[The Dictionary Tab](#mds-st-dictionary)). Its **Details** tab already has a short form, made from the way it
+travels: change it to suit the service ([The Details Tab](#mds-st-details)).
 
 ### Change, Archive or Restore a Service Type {#mds-st-edit needs="MOD-79 edit"}
 
@@ -145,6 +154,16 @@ On a file, each stage says where it stands:
 | **At Risk** | A stage before it is late, so its own date may slip |
 | **Late** | Its date has passed and it is not done |
 
+Press **Scheduling Policy**, tick **Give this service a policy of its own** and set what differs from the
+policy every service follows:
+
+| Setting | What it decides |
+|---|---|
+| **When a Stage Finishes Early** | **Hold the promise**: the date given to the client does not move. **Always pull the promise forward**: it moves earlier with the work |
+| **When a Promised Date Can No Longer Be Met** | **Hold the date and raise the breach**: the date stands, and the person in charge and the CEO are told. **Release the lock and move the date**: it moves with the work, and the same people are told |
+| **Due Soon Within (Working Hours)** | How long before its date a stage shows **Due Soon**: 19 working hours, about two days, from the start |
+| **Empty Container Back After (Days)** | How many days after the delivery an empty container is expected back: 1 from the start |
+
 When a stage is completed, the window names the next one with **Start the next one** already ticked. Untick
 it to start the next stage later.
 
@@ -156,8 +175,11 @@ what became late since the last time, by the bell and by email.
 | Who | What they are told |
 |---|---|
 | The person in charge of the file | Each stage of their files that became late, and a promised date that can no longer be met |
-| The roles ticked under **Also Tell** | The same, for every file |
-| The CEO | Only a promised date that can no longer be met |
+| The roles ticked under **Also Tell** | The same, for every file, and the day a container starts to cost extra at the port |
+| The CEO | Only a promised date that can no longer be met, and the day a container starts to cost extra at the port |
+
+The person in charge is also warned before a container starts to cost extra at the port, and reminded of an
+empty container that is due back.
 
 Each person gets one message at a time, with a list when several stages are late, and is told each thing
 once. Work completed in the meantime is not mentioned.
@@ -166,7 +188,11 @@ once. Work completed in the meantime is not mentioned.
    ![The scheduling policy of every service](shot:mds-st-late)
 2. Under **Also Tell**, tick your company's roles. Each one says how many people hold it. Operations and
    Sales are ticked from the start.
-3. Press **Save Policy**.
+3. Under **Remind of an Empty Container**, tick the days on which the person in charge is reminded: from
+   **3 Days Before** to **The Same Day**.
+4. Tick **Show the client our estimated dates too** if the client portal should show them beside the
+   promised dates. It is not ticked from the start.
+5. Press **Save Policy**.
 
 Each person chooses whether these messages also come by email: the row is **Files & Deadlines** in
 [Choose How Notifications Reach You](#ws-notifications-preferences).
@@ -211,19 +237,24 @@ is not touched.
 
 The Details tab sets what a file of this service records. It is changed in LIVE, and TEST follows by itself.
 
-- **Equipment on the File**: whether the service moves containers (**This service moves containers**),
-  and how much detail per container: **Counts by type**, or **Counts by type, plus each container
-  individually**.
+- **Equipment on the File**: tick **This service moves containers** when it does. Its files then count their
+  containers by type and have a place for each container's number.
 - The fields: each field a file of this service asks for, its label in French and English, its type,
-  whether it is required and whether the client sees it. Press a label to correct it in place.
+  what it **Means**, whether it is **Required** and whether the client sees it. Press a label to correct it in
+  place, and **Add a Field** to add one.
+- **Client Sees** prints the field on the client's papers once it is filled in, and shows the main ones in the
+  client portal. A paper already issued does not change.
+- The choices of a field such as the customs regime, the incoterm or the weight unit are the same for every
+  service. The field's window lists them, with a link to change them in
+  [Operating Standards](#mds-standards).
 - **Filled Automatically** marks a field nobody types: the file fills it. Marks and numbers comes from
   the containers, such as `02*40'HC`, or from the package count where there is no container, such as
   `24*PKG`.
 - **New Version from Live** starts a new version of the fields from the live one, so a change never
-  alters files already open.
+  alters files already open. Change it, then press **Publish**: the next files ask for the new version.
 
-A field the service shipped with can be retired but not deleted; a field you added can be deleted
-while no file has used it. Both ask first.
+A field the service shipped with can be retired (**Retire**) but not deleted; a field you added can be deleted
+(**Delete**) while no file has used it. Both ask first.
 
 ## The Dictionary Tab {#mds-st-dictionary screen=/master/service-types?tab=Dictionary}
 
@@ -258,23 +289,24 @@ no billed amount.
 
 **Commercial** gathers the money around the service, in your base currency: what was quoted, the win rate,
 the planned and actual cost, what was billed and the realised margin. Under it, **Sell**, **Bill** and
-**Spend** list the quotations, proforma invoices, extra charges, final invoices, costings
-and supplier invoices of its files, each opening its own screen.
+**Spend** list the quotations, proforma invoices, extra charges, final invoices, credit notes, collections,
+costings, payment requests and supplier invoices of its files, each opening its own screen. What was billed is
+counted after credit notes.
 
 ![A service's commercial figures](shot:mds-st-commercial)
 
-**Automation** says what happens on its own for this service: the chain a new file is given, what Praxis
+**Automation** says what happens on its own for this service: the milestones a new file opens with, what Praxis
 AI may do with service types, and who may change them.
 
 **Assumptions** holds the scheduling assumptions shown to a client beside the forecast dates, in French and
-English. **Website**, where your company has the website, holds the service's public page.
+English. It is shown, like **Milestones**, only to whoever may see milestones. **Website**, where your company has the website, holds the service's public page.
 
 [Watch: a service's commercial figures](video:mds1-services-costs-rates@02:19)
 
 ## Financial Dictionary {#mds-dictionary screen=/master/financial-dictionary}
 
 The Financial Dictionary lists every charge and cost you deal in, with the selected line's page beside the
-list. Every quotation, costing sheet, purchase order, cash request and invoice line comes from it.
+list. Every quotation, costing sheet, purchase order, payment request and invoice line comes from it.
 
 ![The Financial Dictionary and a line's page](shot:mds-dictionary)
 
@@ -283,7 +315,8 @@ list. Every quotation, costing sheet, purchase order, cash request and invoice l
 | The search box | Finds a line by its code or its name in either language. It searches every line, not only those shown |
 | **All**, **Revenue**, **Expense**, **Disbursement**, **Asset** | Shows one direction only |
 | **Show Inactive** | Lists the deactivated lines too, marked **Inactive** |
-| The list | Every line, by code, with its direction. More than a page of lines pages at the bottom |
+| **Sort by** | Sorts the list another way, such as by its last change |
+| The list | Every line, by code, with its direction and, in grey, the day it was last changed. More than a page of lines pages at the bottom |
 | **New Item** | Opens the form to add a line ([Add a Dictionary Line](#mds-dict-new)) |
 | The gear | Opens **Dictionary Settings** ([Dictionary Settings](#mds-dict-settings)) |
 | The ⋮ beside the gear | Holds **Import** ([Import Dictionary Lines](#mds-dict-import)) |
@@ -295,7 +328,7 @@ A service you buy and resell, such as ocean, inland or air freight, has two line
 Freight` (`#R`) is what the client is billed, with your margin and your VAT. `Ocean Freight (Own Cost)`
 (`#E`) is where the carrier's bill is posted. A carrier's rate can be set on either.
 
-The line's page shows its names, its pills (direction, **Active** or **Inactive**), how many costings, cash
+The line's page shows its names, its pills (direction, **Active** or **Inactive**), how many costings, payment
 requests, invoices, purchase orders and rates use it (press one to open them, if your role may), and its
 tabs:
 
@@ -325,7 +358,7 @@ On a phone, the list fills the screen: press a line to open its page, and press 
    | **Name (FR)** | The name in French, as an invoice prints it | Yes |
    | **Name (EN)** | The name in English | No |
    | **Category** | Service, disbursement, overhead, asset or other | Yes |
-   | **Sub-Category** | A finer group, from your list in Dictionary Settings | No |
+   | **Sub-Category** | A finer group, from your list in [Operating Standards](#mds-standards) | No |
    | **Client Heading** | The heading it is printed under on an invoice | No |
    | **Applicability** | **Service-Scoped** (offered with its services), **Any Operation**, or **Overhead / Admin** (never on a file) | Yes |
    | **Service Types**, or **Suggested On** for an **Any Operation** line | The services on which **Suggest Charges** offers it. Tick **Core** when almost every file of that service needs it. **Apply as Core** adds many at once: **All Services**, **All Sea**, **All Air** or **All Land** (road and rail) | For a **Service-Scoped** line |
@@ -363,8 +396,8 @@ costing sheet, a quotation or an invoice still names it, saving is refused and t
 | Add at least one posting rule. | The line has no rule at all | Press **+ Rule** |
 | Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. | The account is a heading | Pick an account under it |
 | Account <code> belongs to one client or supplier, and this line is used for all of them. Choose the general account: 4111 for clients, 4011 for suppliers. | A rule names one party's own account | Pick the general account: 4111 for clients, 4011 for suppliers |
-| That client heading is no longer in use. Pick another heading, or leave it empty. | The heading was retired in Dictionary Settings | Pick another heading |
-| That provider kind is not in your list. Add it in Dictionary Settings first. | The provider kind is not one of yours | Add it in **Dictionary Settings** › **Provider Kinds** |
+| That client heading is no longer in use. Pick another heading, or leave it empty. | The heading was deactivated in Operating Standards | Pick another heading |
+| That provider kind is not in your list. Add it in Operating Standards first. | The provider kind is not one of yours | Add it in [Operating Standards](#mds-standards), in the list **Provider Kinds** |
 | The line could not be given a code just now. Please save again. | Two lines were saved at the same moment | Press **Save Changes** again |
 
 ### Posting Rules {#mds-dict-posting needs="MOD-05 edit"}
@@ -395,7 +428,7 @@ of accounts still picks accounts from the list; **Create Account** is offered on
 ### The Spend Tab {#mds-dict-spend}
 
 Spend shows what was spent on a line over a period, in your base currency: what is **Estimated** on costing
-sheets, what is **Committed** on purchase orders and cash requests not yet posted, and what is **Actual**
+sheets, what is **Committed** on purchase orders and payment requests not yet posted, and what is **Actual**
 in the ledger.
 
 1. Choose the period: **This month**, **Quarter**, **12 months** or **Custom**.
@@ -403,7 +436,7 @@ in the ledger.
 3. Press a figure to list its documents under **Underlying Documents**.
 
 You see only the documents of screens you may open: costing sheets with Costing, purchase orders with
-Procurement, cash requests with Cash Requests, ledger figures with finance visibility. When something is
+Procurement, payment requests with Payment Requests, ledger figures with finance visibility. When something is
 left out, the tab says so. A document in a currency with no rate on its day is left out of the totals and
 counted apart.
 
@@ -422,13 +455,15 @@ says so.
 
 ### Dictionary Settings {#mds-dict-settings needs="MOD-05 edit"}
 
-The gear opens **Dictionary Settings**, the lists the dictionary's forms pick from: **Sub-Categories**,
-**Units**, **Proof Sources**, **Provider Kinds**, **Container Types**, **Load Modes**, **Document Types**
-and **Client Headings**. Add a value with **+ Add new**; a value the product shipped with can be
-deactivated but its code not changed.
+The gear opens **Dictionary Settings**, which has two tabs:
 
-**Lines to Pair** links the two lines of one service (the one billed to the client and your own cost), and
-**Posting Review** lists the lines whose rules need a look.
+| Tab | What it is for |
+|---|---|
+| **Lines to Pair** | Links the two lines of one service: the one billed to the client and your own cost. Pick the other line, or press **Stands alone** when there is none |
+| **Posting Review** | Compares the accounts of every line with the ones Praxis suggests. Press **Start the review**, then **Open in edit** on a line to correct it |
+
+The sub-categories, the units, the client headings and the other lists the dictionary's forms pick from are in
+[Operating Standards](#mds-standards). A link in the window opens them.
 
 ## Expense Rates {#mds-rates screen=/master/expense-rates}
 
@@ -440,13 +475,14 @@ day, and falls back to the line's standard rate.
 
 | Part | What it shows |
 |---|---|
-| The search box and the directions | Find a line, as in the dictionary. The list pages at the bottom |
+| The search box, the directions and **Sort by** | Find a line, as in the dictionary. The list pages at the bottom |
 | **Rate History** | Opens the line on the dictionary's **Cost & Evolution** tab |
 | **Standard Rate** | The rate when no carrier's rate applies |
 | **Sea Carriers**, **Air Carriers**, **Land**, **Authorities**, **Other** | One grid per kind of carrier: a row per carrier, a column per container type for a line that varies by container type |
 | A cell | The rate in force, or **Set** when there is none. A rate set for later shows under it, such as From 01 Jan 2027: 1,720,000 |
 | **Apply One Rate to All** | Sets one rate for many carriers at once ([Apply One Rate to Many Carriers](#mds-rate-apply)) |
-| The gear, **Carriers & Authorities** | The carriers and authorities the grids list ([Carriers and Authorities](#mds-carriers)) |
+| **Add Carrier** or **Add Authority** | Adds the one that is missing, under its kind, for whoever may add to Operating Standards |
+| The gear, **Carriers & Authorities** | Opens the carriers and authorities the grids list, in Operating Standards ([Carriers and Authorities](#mds-carriers)) |
 | The ⋮ | Holds **Import** ([Import Expense Rates](#mds-rate-import)) |
 
 A line marked **Varies by Container Type** has a column per container type, after **Any Type**. Only the
@@ -504,27 +540,6 @@ Each ticked carrier's current rate closes the day before.
 |---|---|---|
 | Tick at least one carrier. | No carrier is ticked | Tick one or more |
 
-### Carriers and Authorities {#mds-carriers needs="MOD-10 view"}
-
-The gear at the top of Expense Rates opens **Carriers & Authorities**, who a rate can be set for, by kind: **Sea Carriers**, **Air Carriers**,
-**Hauliers**, **Rail**, **Barge**, **Couriers**, **Port Authorities**, **Customs Authorities** and
-**Other**.
-
-1. {needs="MOD-10 create"} To add one, open its kind and press **Add New**, enter its code and name, and save.
-   Whoever opens operations files can also add a carrier from the file, by its name and kind. It then shows
-   here, ready for its rates.
-2. {needs="MOD-10 edit"} To stop using one, press **Deactivate** on its row and confirm.
-
-> **Important:** New costings stop using a deactivated carrier's rates. Costings already made keep their
-> figures.
-
-| Message | What it means | What to do |
-|---|---|---|
-| The code <code> is already used by another carrier or authority of this kind. | Two carriers of a kind cannot share a code | Choose another code |
-| The code of a carrier or authority Praxis ships cannot be changed. Deactivate it and add a new one instead. | The carrier shipped with the product | Deactivate it and add your own |
-
-[Watch: carriers and authorities](video:mds1-services-costs-rates@05:04)
-
 ### Import Expense Rates {#mds-rate-import needs="MOD-10 create"}
 
 1. Press the ⋮, then **Import**.
@@ -536,6 +551,97 @@ The gear at the top of Expense Rates opens **Carriers & Authorities**, who a rat
 
 The rows are loaded oldest first, through the same rule as the grid: each rate closes the one before it
 the day before it starts. A row without a currency takes your base currency.
+
+## Operating Standards {#mds-standards screen=/master/operating-standards}
+
+Operating Standards is one page for the lists every form picks from. A change here shows on every file,
+quotation and rate at once. Everyone can read them; only whoever holds the Operating Standards right can add to
+them and change them.
+
+![The customs regimes in Operating Standards](shot:mds-standards)
+
+The lists are on the left, in four groups. On a phone, pick one in **List** at the top.
+
+| Group | Its lists |
+|---|---|
+| **Customs & Shipping** | **Customs Regimes**, **Incoterms**, **Container Types**, **Load Modes**, **Weight Units** |
+| **Carriers** | **Carriers & Authorities**, **Provider Kinds** |
+| **Documents** | **Document Types** |
+| **Charges** | **Sub-Categories**, **Units**, **Proof Sources**, **Client Headings** |
+
+The ⓘ beside a list's name says what the list is for and where it is used. Each list shows:
+
+| Part | What it shows |
+|---|---|
+| The search box | Finds a value by its code or its name |
+| **Sort by** | Sorts the list another way, such as by its last change |
+| **All**, **Import**, **Export** | On **Customs Regimes** only: shows one direction |
+| **Code**, **Name** | The code, and the name in both languages. A customs regime has its **CAMCIS** code and its **Old Code** |
+| The other columns | What that list needs: **When to Use It** for a regime or an incoterm, **TEU** and **Size Key** for a container type, **Kilograms in One** for a weight unit |
+| **Status** | **Active** or **Inactive**. **System** marks a value that shipped with the product |
+| ↑ and ↓ | On **Client Headings** only: the order in which the headings are printed on quotations and invoices |
+
+### Add a Value to a List {#mds-standard-new needs="MOD-84 create"}
+
+1. Press the list on the left.
+2. Press the button at the top right, such as **New Customs Regime** or **New Container Type**.
+   ![The window of a new customs regime](shot:mds-standard-new)
+3. Fill in the window. **Name (FR)** is always needed, and **Name (EN)** is the name an English form shows.
+   The rest depends on the list:
+
+   | List | What it also asks |
+   |---|---|
+   | **Customs Regimes** | The **CAMCIS Code**, the **Old Code** or both, the **Direction**, and **When to Use It** in each language |
+   | **Incoterms** | The three letters, whether it is for **Sea and Inland Waterway Only**, and **When to Use It** |
+   | **Container Types** | The **TEU**, the **Size Key** its rates are looked up by, the **Family**, the other names it is known by and the **Marks Token** printed in the marks and numbers |
+   | **Weight Units** | The **Symbol** written after a figure, and the **Kilograms in One** |
+   | The other lists | A code. Leave it empty and it is made from the name |
+
+4. Press **Add to the List**. Every form offers the value at once.
+
+### Change or Deactivate a Value {#mds-standard-edit needs="MOD-84 edit"}
+
+1. Press **Edit** on its row, change what you need and press **Save Changes**. A code cannot be changed
+   later. Neither can the name of an incoterm, nor the weight of a unit, that shipped with the product.
+2. To stop offering a value, press **Deactivate** on its row and confirm. What already uses it keeps it.
+3. To offer it again, press **Activate**.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| The code <code> is already in this list. If it does not show, it was deactivated: activate it again. | The value exists already | Find it in the list and press **Activate** if it reads **Inactive** |
+| Enter the French name. | **Name (FR)** is empty | Type it |
+| Enter at least one of the two codes. | A customs regime has neither a CAMCIS code nor an old code | Type the one you have |
+| An Incoterm code has 3 letters, like FOB. | The code is not three letters | Correct it |
+| A container type needs a TEU greater than 0. | **TEU** is empty or zero | Enter it, such as `1` for a 20 feet container |
+| A container type needs a size: its rates are looked up by it. | **Size Key** is empty | Type it, such as `20` |
+| Say what one weighs in kilograms, more than 0. | **Kilograms in One** is empty or zero | Enter it, such as `1000` for a tonne |
+
+### Carriers and Authorities {#mds-carriers screen=/master/operating-standards?tab=carriers needs="MOD-84 view"}
+
+**Carriers & Authorities** lists who carries or handles the goods and who sets an official rate: these are
+the rows of the grids in [Expense Rates](#mds-rates). Choose a **Kind** to see one only: **Shipping Line**,
+**Airline**, **Haulier**, **Rail Operator**, **Barge Operator**, **Courier**, **Port Authority**, **Customs
+Authority** or **Other**.
+
+1. {needs="MOD-84 create"} To add one, press **New Carrier or Authority**, type its **Name**, choose its
+   **Kind** and press **Add to the List**. Leave **Code** empty and it is made from the name. **Carrier Code**
+   is its international code, such as the one a bill of lading or an air waybill starts with.
+2. {needs="MOD-84 edit"} To stop using one, press **Deactivate** on its row and confirm.
+
+Whoever opens operations files can also add a carrier from the file, by its name and kind. It then shows
+here, ready for its rates.
+
+> **Important:** New costings stop using a deactivated carrier's rates. Costings already made keep their
+> figures.
+
+| Message | What it means | What to do |
+|---|---|---|
+| The code <code> is already used by another carrier or authority of this kind. | Two carriers of a kind cannot share a code | Choose another code |
+| Type a name. | **Name** is empty | Type it |
+
+[Watch: carriers and authorities](video:mds1-services-costs-rates@05:04)
 
 #### Related
 
@@ -634,7 +740,7 @@ do:
 crop: viewport
 marks:
   1: button "Sell" | Its quotations and proformas
-  2: button "Spend" | Its costings, cash requests and supplier invoices
+  2: button "Spend" | Its costings, payment requests and supplier invoices
 ```
 
 ```shot mds-dictionary
@@ -712,4 +818,27 @@ marks:
   1: [role="dialog"] input[type="number"] | The new rate
   2: [role="dialog"] input[placeholder="dd/mm/yyyy"] | The day it starts
   3: button "Save Rate" | Saves it
+```
+
+```shot mds-standards
+open: /master/operating-standards
+as: serge
+device: desktop
+marks:
+  1: button "Container Types" | Another list
+  2: searchbox "Search Customs Regimes" | Find a code or a name
+  3: button "New Customs Regime" | Add one
+```
+
+```shot mds-standard-new
+open: /master/operating-standards
+as: serge
+device: desktop
+do:
+  - click: button "New Customs Regime"
+  - wait: dialog
+crop: modal
+marks:
+  1: textbox "CAMCIS Code" | The code of today, the old one, or both
+  2: button "Add to the List" | Every form offers it at once
 ```

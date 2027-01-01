@@ -98,13 +98,14 @@ Feedback** (« Assistance et suggestions »).
 | **Status** (« Statut ») | Où il en est ([Statuts](#sf-statuses)) |
 | **Raised By** (« Soumis par ») | Qui l'a envoyé |
 | **Raised** (« Soumis le ») | Le jour de l'envoi |
-| **Rating** (« Note ») | La note que votre entreprise a donnée à la résolution, en étoiles, ou **Rate the Fix** (« Noter la résolution ») une fois le ticket résolu |
+| **Rating** (« Note ») | La note que votre entreprise a donnée à la résolution, en étoiles. Vide tant que personne ne l'a notée |
 
 Les quatre chiffres au-dessus de la liste comptent les tickets : **Total Tickets** (« Total des tickets »),
 **Open** (« Ouverts », tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolus ») et **Declined**
 (« Refusés »). Appuyez sur un chiffre pour n'afficher que ces tickets, et appuyez à nouveau dessus pour les
 afficher tous. **Search tickets** (« Rechercher un ticket ») trouve un ticket par son résumé, ses détails,
-son type ou la personne qui l'a ouvert.
+son type ou la personne qui l'a ouvert. La liste affiche 25 tickets à la fois : appuyez sur **Next**
+(« Suivant ») et sur **Previous** (« Précédent ») en dessous pour voir les autres.
 
 Les tickets sont les vrais tickets de votre entreprise, dans LIVE comme dans TEST.
 
@@ -155,10 +156,12 @@ notifications. ») s'affiche jusqu'à la première réponse.
 Quand un ticket est **Resolved** (« Résolu ») ou **Declined** (« Refusé »), dites à l'équipe Praxis comment il a été traité. Cela prend
 deux secondes et lui indique ce qu'elle doit améliorer.
 
-1. Appuyez sur **Rate the Fix** (« Noter la résolution »), sur la ligne du ticket ou en bas du ticket.
+1. Appuyez sur le ticket dans la liste pour l'ouvrir, puis sur **Rate the Fix** (« Noter la résolution ») en bas du
+   ticket.
 2. **Rate This Resolution** (« Noter la résolution ») s'ouvre. Appuyez sur les étoiles, de une à cinq.
    ![Noter la résolution](shot:sf-rate)
-3. Appuyez sur **Submit Rating** (« Envoyer la note »). Les étoiles s'affichent dans **Rating** (« Note »).
+3. Appuyez sur **Submit Rating** (« Envoyer la note »). Le ticket s'affiche à nouveau, et les
+   étoiles sont dans **Rating** (« Note ») dans la liste.
 
 [Vidéo : noter la résolution](video:mt2-support@02:58)
 
@@ -171,7 +174,7 @@ deux secondes et lui indique ce qu'elle doit améliorer.
 | No replies yet. When the Praxis team answers, it appears here, and in your notifications. (« Aucune réponse pour le moment. Quand l'équipe Praxis répondra, sa réponse s'affichera ici et dans vos notifications. ») | L'équipe Praxis n'a pas encore répondu. | Rien. Vous recevrez une notification quand elle répondra. |
 | Praxis replied to your ticket (« Praxis a répondu à votre ticket ») | Une notification : l'équipe Praxis a répondu. | Appuyez dessus pour lire la réponse. |
 | Praxis is working on your ticket (« Praxis traite votre ticket ») | Une notification : le ticket est **In Progress** (« En cours »). | Rien. |
-| Your ticket is resolved (« Votre ticket est résolu ») | Une notification : il est corrigé ou une réponse a été donnée. | Vérifiez, puis appuyez sur **Rate the Fix** (« Noter la résolution »). |
+| Your ticket is resolved (« Votre ticket est résolu ») | Une notification : il est corrigé ou une réponse a été donnée. | Appuyez dessus pour ouvrir le ticket, vérifiez, puis appuyez sur **Rate the Fix** (« Noter la résolution »). |
 | Your ticket was declined (« Votre ticket n'est pas retenu ») | Une notification : Praxis ne le fera pas, et en donne la raison dans le ticket. | Lisez la raison. Répondez s'il manque quelque chose. |
 
 ## Questionnaires de Praxis {#sf-questionnaires screen=/support}
@@ -280,7 +283,7 @@ administrateur.
 2: Seulement ce qui est encore ouvert
 3: Trouve un ticket
 4: Qui a envoyé le ticket
-5: Noter un ticket résolu
+5: Les étoiles données à une résolution
 ```
 
 ```legend sf-thread

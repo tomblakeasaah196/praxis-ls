@@ -45,6 +45,7 @@ Press their picture at the top of the record to see it full size.
 | **New Employee** | Adds a person ([Add an Employee](#people-new)) |
 | **Import** | Adds or updates many people from an Excel file ([Import Employees](#people-import)) |
 | The gear | **Required Documents**: which papers each person must have on file ([Choose the Papers You Require](#people-papers-required)) |
+| **Sort by** | The order of the list: by name, or by the day each record was last changed, which is under the name |
 | A dot beside a name | This person has no login yet |
 
 Filters appear above the list when there is somebody to show:
@@ -90,6 +91,8 @@ nothing is missing, **Profile** says **Ready for a contract**.
 | **Attendance** | Their days at work |
 | **Sanctions** | Their queries and sanctions, and whether they are asked about lateness ([Stop Asking Someone About Lateness](#people-lateness)) |
 | **Appraisals** | Their ratings and rewards |
+
+{needs="MOD-02 approve"} At the end of **Profile**, **Record Details** says who created the record, who changed it last, and when.
 
 > **Tip:** In TEST, a colleague copied from your real company says so on their record: **A real employee,
 > copied from Live**. What you change stays in TEST, and the next change made to that person in LIVE
@@ -277,10 +280,12 @@ company requires or recommends, and where it stands. Every paper filed is under 
 ### Ask Someone for a Paper {#people-papers-request needs="MOD-02 edit"}
 
 1. Open the person, press **Documents**, then **Request Documents**.
-2. Tick each paper, choose the day under **Send By**, and write a **Message** if you want to say why.
-3. Send it. They get an email with a link that opens without an account, and the request is in their
+2. Tick each paper and choose the day under **Send By**.
+3. Check the email: **From**, **To** and **Subject** are filled in. Somebody under **Cc** opens the same link and
+   can send papers too. Write a **Message** if you want to say why.
+4. Press **Request Document**, or the button that counts them when you ask for several. They get an email with a link that opens without an account, and the request is in their
    **My HR** too.
-4. **Link Ready** shows the same link. Press **Copy** to send it by chat, for somebody with no email.
+5. **Link Ready** shows the same link. Press **Copy** to send it by chat, for somebody with no email.
 
 The link stops working 30 days after the date you gave. While something is waiting, **Copy Link** gives it
 again. To stop asking, press **Stop Asking** on the paper.
@@ -290,11 +295,15 @@ again. To stop asking, press **Stop Asking** on the paper.
 ### Check a Paper Someone Sent {#people-papers-check needs="MOD-02 edit"}
 
 1. Filter the list by Papers to Check, and open the person. On **Documents**, the paper reads **To Check**.
-2. Press **Open** to read it.
-3. Press **Accept**. Type its **Document Number**, and **Expires On** when it has an expiry date. It
-   becomes **On File**.
+2. Press **View** to read it.
+3. Press **Accept**. **View the File** shows it again. Type its **Document Number**, and **Expires On** when
+   it has an expiry date. It becomes **On File**.
 4. If it is not right, press **Reject**, write **What Is Wrong**, then **Send Back**. They are told why and
    asked again.
+
+If you had already recorded that paper without its file, accepting completes it: one line, with the scan, the
+number and the dates. Papers recorded in two lines before that show under **Listed Twice**: press **Merge**
+to make them one.
 
 [Watch: checking a paper somebody sent](video:emp1-your-people@02:51)
 
@@ -321,6 +330,7 @@ A picture somebody chose for themselves is always shown first inside Praxis.
 | Message | What it means | What to do |
 |---|---|---|
 | No email address on file. You will get a link to send them by chat. | There is nowhere to email the request | Send the request, then **Copy** the link |
+| Enter a valid email address. | The address under **To** is missing or mistyped | Correct it |
 | *Paper* has already been requested from this person | It is asked for already | Wait, or press **Copy Link** and remind them |
 | They have sent it. Accept or reject it instead | It arrived before you stopped asking | Check it |
 | That file is *x* MB and the limit is 6 MB. | The file is too large | Photograph it at a lower resolution, or attach a PDF |
@@ -378,9 +388,21 @@ the document from the person's record and your company's own wording.
 ![Contracts, with those that need attention first](shot:people-contracts)
 
 The strip at the top lists the contracts to look at in the next 60 days: probation that ends, fixed terms
-that end, and those **Past Its End** that nobody renewed or closed. Below is every contract, the latest
-first. An amendment has its own line. The earlier terms of a renewed contract, and a draft that is not
-finished, are folded under the name: press the line that counts them.
+that end, and those **Past Its End** that nobody renewed or closed. **Open** opens one. Below are the totals,
+**Contracts**, **Drafts**, **Issued**, **Signed** and **Ended**: press one to see only those. Then a search by
+name, title or number, and every contract, the latest first. An amendment has its own line. The earlier terms
+of a renewed contract, and a draft that is not finished, are folded under it: press the line that counts them.
+
+Press a contract to open it. Everything is done on its page: one main button, which is the next step for you,
+**View** for the printed paper, and the three dots for the rest.
+
+| Column | What it shows |
+|---|---|
+| **Employee** | Whose contract it is, and the day it was last changed |
+| **Contract** | Its kind and its number, and the earlier terms folded under it |
+| **Effective** | The day it starts |
+| **Ends** | The day it ends or ended, when it has one |
+| **Status** | Where it stands. **Signed on file** means the signed scan is attached |
 
 | Status | What it means |
 |---|---|
@@ -418,7 +440,7 @@ that day all the same.
    AI** writes the duties for you to correct.
 4. On **Clauses**, read the wording. Untick **Include in the Document** to leave a clause out, press
    **Add Clause** for one of your own, or **Restore Standard** to take back your changes.
-5. The document on the right is what will be printed. **Open PDF** opens it alone.
+5. The document on the right is what will be printed. **View** opens it alone.
 
 A clause marked **Statutory** follows the Labour Code. Praxis warns you when you change one.
 
@@ -427,16 +449,19 @@ A clause marked **Statutory** follows the Labour Code. Praxis warns you when you
 ### Issue, Sign and File It {#people-contract-sign needs="MOD-12 edit"}
 
 1. When the line reads **Ready to issue**, press **Issue Contract** and confirm. The words are fixed from
-   here, and the contract takes its number.
+   here, and the contract takes its number. Pressed too early, it names each empty box and opens the first.
 2. {needs="MOD-12 approve"} Press **Sign for the Company**. Praxis asks you to prove it is you, as for any
-   signature. The company signs before the person.
+   signature. The company signs before the person, and the contract carries your signature and the company
+   seal: a note tells you before you sign if you hold neither. **Open My Signature** is where you set yours up.
    ![The Signing tab of an issued contract](shot:people-contract-signing)
 3. The person signs in one of three ways:
    - In **My HR**, when they have a login ([Contracts](#ws-my-hr-contracts)).
-   - By email: press **Send for Signature** and choose the address. They read it and sign from a link, with
+   - By email: press **Send for Signature**, which becomes the main button once the company has signed. Pick
+     the address under **Send To**, check the email, and press **Send**. They read it and sign from a link, with
      a code sent to the same address. The link opens in any browser and never asks them to log in. It lasts
      7 days, and sending again replaces it.
-   - On paper: press **Print**, have it signed, then **Upload Signed Copy** and **Mark Signed**.
+   - On paper: on the **Signing** tab, press **Print**, have it signed, then **Upload Signed Copy** and **Mark
+     Signed**.
 4. When both have signed, the contract reads **Signed** and the signed copy is in the
    [Library](/library/documents).
 
@@ -447,11 +472,13 @@ copy later.
 
 ### Renew or Amend a Contract {#people-contract-renew needs="MOD-12 create"}
 
-1. Find the contract, in the list or in the strip at the top.
-2. To continue a fixed term, press **Renew**. A new draft opens, starting the day after the old one ends,
+1. Open the contract, from the list or from the strip at the top.
+2. To continue a fixed term, press the three dots, then **Renew**, and confirm with **Create the Renewal**.
+   Once the term has passed, **Renew** is the main button. A new draft opens, starting the day after the old one ends,
    for the same length and terms. Change what was agreed, then issue and sign it. The old contract ends
    when the new one is signed.
-3. To change a term of a contract still running, such as the post or the pay, open it and press **Amend**.
+3. To change a term of a contract still running, such as the post or the pay, press the three dots, then
+   **Amend**.
 
 > **Important:** After an amendment that changes the pay is signed, press **Update the Salary** on it.
 > Payroll reads the person's record, not the contract.
@@ -459,10 +486,10 @@ copy later.
 ### End a Contract {#people-contract-end needs="MOD-12 approve"}
 
 1. When somebody leaves, use [End Employment](#people-end): it ends the contract on the same day.
-2. To end a contract and keep the person, press **End** on its row (or **End Contract** in **More
-   Actions**), and give the day.
+2. To end a contract and keep the person, open it, press the three dots, then **End Contract**, and confirm. It
+   ends today.
 
-A draft made by mistake is deleted with **Delete Draft**. It leaves the list at once. An issued contract is
+A draft made by mistake is deleted the same way, with **Delete Draft**. It leaves the list at once. An issued contract is
 never deleted: it is ended.
 
 #### Messages You May See
@@ -476,6 +503,7 @@ never deleted: it is ended.
 | This contract has been issued: its wording is what the parties were given | The words are fixed | Amend it, or end it and prepare another |
 | Only a draft can be deleted. This contract was issued: end it instead. | It was given to somebody | End it |
 | Sign for the company first, then send it to the person. | The company signs first | Press **Sign for the Company** |
+| Ask an administrator to give you the company seal: this contract carries it. | You may sign, but you hold no seal of this company | Ask for the seal, or have a colleague who holds it sign |
 | Signing by emailed link is switched off for your company | Your company does not use it | Have them sign in **My HR**, or on paper |
 | Add an email address on the employee's file, then send it. | There is no address to send to | Add it on their record |
 | This contract already has a renewal. It is open now. | Somebody prepared it already | Complete that one |
@@ -492,7 +520,8 @@ English and in French.
 ### Set Your Company's Wording {#people-contract-wording needs="MOD-12 approve"}
 
 1. On [Contracts](/hr/employees?view=contracts), press **Configure**.
-2. On **Wording**, pick the kind of contract and the language. Change its clauses, their order and their
+2. On **Wording**, pick the kind of contract and the language. The language is not asked when your company's
+   staff papers are in one language only. Change its clauses, their order and their
    words, then press **Save Wording**. New contracts use it. Contracts already made keep theirs.
 3. To go back to the wording Praxis came with, press **Restore Standard**.
 4. On **Company Defaults**, give the hours per week, the leave days per month and your collective
@@ -511,13 +540,16 @@ be given to a department.
 | **Departments**, **Reporting Lines** | The chart by department, or by who reports to whom |
 | The search box | Finds a person, a post or a department, and goes to it |
 | **Expand All**, **Collapse All** | Opens or closes every branch |
-| **Download PDF** | The chart on one page, to print or send |
+| **Download PDF** | The chart on one page, to print or send. When your companies are kept apart, pick the company to print |
 | **Add Department** | Adds one. Only for people who may change departments |
 | A department's box | Its name, its head, and the people in it |
 | **No Department** | People whose record names no department |
 
 Press a person for a card with their status, manager, direct reports and whether they have a login. Press
 a department for its code, its head, what it sits under and its people.
+
+When your company group keeps its companies apart, each person sees their own company only, and the other
+company's CEO is at the top of the chart with the name of that company.
 
 [Watch: the organisation chart](video:emp1-your-people@05:34)
 
@@ -536,7 +568,7 @@ Their next leave request goes to the new manager. One already sent stays with th
 ### Add or Change a Department {#people-org-department needs="MOD-67 edit"}
 
 1. {needs="MOD-67 create"} Press **Add Department**. Give its name; the code is suggested. **Sits Under** is
-   the department above it.
+   the department above it. When your companies are kept apart, pick its **Company**, or **Every Company**.
 2. To change one, press it, then **Rename**, **Set Head** or **Move Department**. The window says what
    follows: who may see the department's records, and who approves for it.
 3. {needs="MOD-67 delete"} To take one away, press **Remove Department**. It must be empty first.
@@ -658,7 +690,8 @@ device: desktop
 crop: viewport
 marks:
   1: button "Issue Contract" | Fixes the words, once nothing is left to complete
-  2: button "Open PDF" | The document alone
+  2: button "View" | The printed paper alone
+  3: button "Contract actions" | Everything else
 ```
 
 ```shot people-contract-signing
@@ -671,7 +704,7 @@ do:
 crop: viewport
 marks:
   1: button "Sign for the Company" | The company signs first
-  2: button "Send for Signature" | Then the person, from a link by email
+  2: button "Contract actions" | Send it to the person after that, and everything else
   3: button "Print" | Or on paper: print it to sign
 ```
 

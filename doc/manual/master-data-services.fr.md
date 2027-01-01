@@ -1,18 +1,19 @@
 ---
 title: Données de base · Vos services, coûts et tarifs
-summary: Les services que vous vendez et leurs chaînes de jalons, le catalogue de chaque montant facturé et de chaque coût avec sa comptabilisation OHADA, et les tarifs que lit le chiffrage, par transporteur et par type de conteneur.
+summary: Les services que vous vendez et leurs chaînes de jalons, le catalogue de chaque montant facturé et de chaque coût avec sa comptabilisation OHADA, les tarifs que lit le chiffrage, par transporteur et par type de conteneur, et les référentiels d'exploitation, les listes dans lesquelles choisit chaque formulaire.
 ---
 
-Trois registres décrivent ce que votre entreprise vend et ce que cela lui coûte. Les **Service Types**
+Quatre écrans décrivent ce que votre entreprise vend et ce que cela lui coûte. Les **Service Types**
 (« Types de service ») sont les services que vous vendez (fret maritime à l'import, dédouanement,
 entreposage) : chaque dossier d'opérations est ouvert sur l'un d'eux, et chacun porte la chaîne de jalons
 avec laquelle démarre un nouveau dossier. Le **Financial Dictionary** (« Catalogue des frais ») réunit
 chaque montant que vous facturez et chaque coût que vous supportez, chacun avec les règles de
 comptabilisation OHADA qui disent comment il arrive au grand livre. **Expense Rates** (« Tarifs »)
 contient ce qu'une ligne vous coûte, par transporteur et par type de conteneur : c'est ce que lit une fiche
-de coût.
+de coût. **Operating Standards** (« Référentiels d'exploitation ») contient les listes dans lesquelles choisit
+chaque formulaire, comme les régimes douaniers, les types de conteneur et les transporteurs.
 
-Les trois s'alimentent mutuellement : un type de service liste les lignes du catalogue avec lesquelles il
+Ils s'alimentent mutuellement : un type de service liste les lignes du catalogue avec lesquelles il
 est vendu, un devis et un chiffrage choisissent leurs lignes dans le catalogue, et le calcul des
 coûts prend le prix de chaque ligne dans son tarif.
 
@@ -21,14 +22,14 @@ coûts prend le prix de chaque ligne dans son tarif.
 Ce que vous pouvez faire sur ces écrans dépend de votre rôle. Voici les rôles avec lesquels démarre une
 nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Roles](/control/roles).
 
-| Rôle | Types de service | Catalogue des frais | Tarifs |
-|---|---|---|---|
-| Super Admin | Voir, ajouter, modifier, archiver | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
-| Accountant | Voir | Voir, ajouter, modifier, désactiver | Voir, définir, importer, tenir les transporteurs |
-| Finance | Voir | Voir, ajouter, modifier | Voir, définir, importer, tenir les transporteurs |
-| Operations | Voir, et modifier les jalons | Voir | Voir |
-| Sales, Management (« Comité de direction ») et les autres rôles | Voir | Voir | Voir |
-| CEO | Tout | Tout | Tout |
+| Rôle | Types de service | Catalogue des frais | Tarifs | Référentiels d'exploitation |
+|---|---|---|---|---|
+| Super Admin | Voir, ajouter, modifier, archiver | Voir, ajouter, modifier, désactiver | Voir, définir, importer | Voir |
+| Accountant | Voir | Voir, ajouter, modifier, désactiver | Voir, définir, importer | Voir |
+| Finance | Voir | Voir, ajouter, modifier | Voir, définir, importer | Voir, ajouter, modifier, désactiver |
+| Operations | Voir, et modifier les jalons | Voir | Voir | Voir |
+| Sales, Management (« Comité de direction ») et les autres rôles | Voir | Voir | Voir | Voir |
+| CEO | Tout | Tout | Tout | Tout |
 
 Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Une personne qui peut seulement consulter un
 registre voit la liste et chaque page, sans **New Service Type** (« Nouveau type de service »), **New Item**
@@ -54,7 +55,8 @@ un dossier d'entraînement demande donc exactement ce que demande un vrai dossie
 |---|---|
 | Le champ de recherche | Trouve un service par son nom ou par sa clé |
 | **Show archived** (« Afficher les archivés ») | Liste aussi les services archivés, marqués **Archived** (« Archivé ») |
-| La liste | Tous les services, par nom, avec leur clé et leur statut |
+| **Sort by** (« Trier par ») | Trie la liste autrement, par exemple par dernière modification |
+| La liste | Tous les services, par nom, avec leur clé, leur statut et, en gris, le jour de leur dernière modification. **No Milestones** (« Aucun jalon ») signale un service sans étapes |
 | **Scheduling Policy** (« Politique de planification ») | Ouvre la politique que suivent tous les services, avec les personnes prévenues d'un retard ([Choisir qui est prévenu d'un retard](#mds-st-late)) |
 | **New Service Type** (« Nouveau type de service ») | Ouvre le formulaire pour ajouter un service ([Ajouter un type de service](#mds-st-new)) |
 | La page | Le service sélectionné : son nom, sa clé, ses pastilles, la ligne de préparation, les chiffres et les onglets |
@@ -68,9 +70,17 @@ premier dossier, une première facture définitive. Un service sans étapes affi
 (« Aucun jalon ») à la place, avec **Add the Stages** (« Ajouter les étapes ») pour la personne qui peut les
 ajouter. Une fois les étapes en place, elle indique **Ready** (« Prêt ») et coche le reste au fur et à mesure.
 
+Quand deux services actifs ont la même carte et le même territoire sur le formulaire de devis du site web, un
+avis au-dessus de la liste indique **Quote requests cannot tell these apart** (« Les demandes de devis ne
+peuvent pas les distinguer ») et les nomme. Changez la carte ou le territoire de l'un d'eux, ou appuyez sur
+**Dismiss** (« Fermer ») pour fermer l'avis.
+
 Les chiffres en dessous sont les dossiers du service (et combien sont encore en cours), son nombre d'étapes,
 les lignes du catalogue avec lesquelles il est vendu et ce qu'il a facturé,
 dans la devise de base de votre entreprise. Appuyez sur un chiffre pour ouvrir l'onglet correspondant.
+
+L'onglet **Overview** (« Vue d'ensemble ») montre son identité, sa durée habituelle et ce que le formulaire de
+devis du site web propose pour lui.
 
 Une recherche amène la page sur le premier service trouvé. Un lien vers un service depuis un autre endroit,
 par exemple Ctrl+K, ouvre cet écran sur ce service. Sur un téléphone, la liste occupe tout l'écran : appuyez sur
@@ -93,13 +103,15 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
    | **Reference Code** (« Code de référence ») | Deux lettres ou chiffres repris dans les références des dossiers, par exemple `SM` | Non |
    | **Quote Form Asks For** (« Le formulaire de devis demande ») | Ce que le formulaire de devis du site web demande à un visiteur pour ce service | Non |
    | **Quote Form Card** (« Carte du formulaire de devis ») | Le texte de la carte du service sur le formulaire de devis | Non |
-   | **Incoterms Offered** (« Incoterms proposés ») | Les incoterms qu'un visiteur peut choisir pour ce service | Non |
+   | **Incoterms Offered** (« Incoterms proposés ») | Les incoterms qu'un visiteur peut choisir pour ce service, parmi ceux qui sont actifs dans les [Référentiels d'exploitation](#mds-standards) | Non |
 
 3. Appuyez sur **Save** (« Enregistrer »).
 
 Un nouveau service n'a encore ni étapes ni lignes du catalogue : sa ligne de préparation indique donc
 **No Milestones** (« Aucun jalon »). Donnez-lui les deux avant l'ouverture du premier dossier
-([Modifier les jalons d'un service](#mds-st-chain), [L'onglet Dictionary](#mds-st-dictionary)).
+([Modifier les jalons d'un service](#mds-st-chain), [L'onglet Dictionary](#mds-st-dictionary)). Son onglet
+**Details** (« Détails ») contient déjà un court formulaire, établi d'après son mode de transport : adaptez-le au
+service ([L'onglet Details](#mds-st-details)).
 
 ### Modifier, archiver ou restaurer un type de service {#mds-st-edit needs="MOD-79 edit"}
 
@@ -159,6 +171,16 @@ Dans un dossier, chaque étape dit où elle en est :
 | **At Risk** (« À risque ») | Une étape avant elle est en retard : sa propre date peut glisser |
 | **Late** (« En retard ») | Sa date est passée et elle n'est pas terminée |
 
+Appuyez sur **Scheduling Policy**, cochez **Give this service a policy of its own** (« Donner à ce service sa
+propre politique ») et réglez ce qui diffère de la politique que suivent tous les services :
+
+| Réglage | Ce qu'il décide |
+|---|---|
+| **When a Stage Finishes Early** (« Quand une étape se termine en avance ») | **Hold the promise** (« Garder la date promise ») : la date donnée au client ne bouge pas. **Always pull the promise forward** (« Avancer aussi la date promise ») : elle avance avec le travail |
+| **When a Promised Date Can No Longer Be Met** (« Quand une date promise ne peut plus être tenue ») | **Hold the date and raise the breach** (« Garder la date et signaler le retard ») : la date reste, et le responsable et le CEO sont prévenus. **Release the lock and move the date** (« Lever le verrou et déplacer la date ») : elle bouge avec le travail, et les mêmes personnes sont prévenues |
+| **Due Soon Within (Working Hours)** (« Seuil « Échéance proche » (heures ouvrées) ») | Combien de temps avant sa date une étape s'affiche **Due Soon** : 19 heures ouvrées au départ, soit deux jours environ |
+| **Empty Container Back After (Days)** (« Retour du conteneur vide après (jours) ») | Combien de jours après la livraison un conteneur vide est attendu en retour : 1 au départ |
+
 Quand une étape est terminée, la fenêtre nomme la suivante, avec **Start the next one** (« Démarrer le jalon
 suivant ») déjà coché. Décochez pour démarrer l'étape suivante plus tard.
 
@@ -170,8 +192,11 @@ est devenu en retard depuis la fois précédente, par la cloche et par e-mail.
 | Qui | Ce dont la personne est prévenue |
 |---|---|
 | Le responsable du dossier | Chaque étape de ses dossiers devenue en retard, et une date promise qui ne peut plus être tenue |
-| Les rôles cochés sous **Also Tell** (« Informer aussi ») | La même chose, pour tous les dossiers |
-| Le CEO | Seulement une date promise qui ne peut plus être tenue |
+| Les rôles cochés sous **Also Tell** (« Informer aussi ») | La même chose, pour tous les dossiers, et le jour où un conteneur commence à coûter un supplément au port |
+| Le CEO | Seulement une date promise qui ne peut plus être tenue, et le jour où un conteneur commence à coûter un supplément au port |
+
+Le responsable du dossier est aussi averti avant qu'un conteneur commence à coûter un supplément au port, et
+reçoit un rappel pour un conteneur vide à rendre.
 
 Chaque personne reçoit un seul message à la fois, avec une liste quand plusieurs étapes sont en retard, et
 n'est prévenue qu'une fois de chaque chose. Un travail terminé entre-temps n'est pas mentionné.
@@ -181,7 +206,11 @@ n'est prévenue qu'une fois de chaque chose. Un travail terminé entre-temps n'e
    ![La politique de planification de tous les services](shot:mds-st-late)
 2. Sous **Also Tell** (« Informer aussi »), cochez les rôles de votre entreprise. Chacun indique combien de
    personnes le détiennent. Operations et Sales sont cochés dès le départ.
-3. Appuyez sur **Save Policy** (« Enregistrer la politique »).
+3. Sous **Remind of an Empty Container** (« Rappeler un conteneur vide »), cochez les jours où le responsable
+   reçoit un rappel : de **3 Days Before** (« 3 jours avant ») à **The Same Day** (« Le jour même »).
+4. Cochez **Show the client our estimated dates too** (« Montrer aussi au client nos dates estimées ») si le
+   portail client doit les montrer à côté des dates promises. La case n'est pas cochée au départ.
+5. Appuyez sur **Save Policy** (« Enregistrer la politique »).
 
 Chaque personne choisit si ces messages lui parviennent aussi par e-mail : la ligne est **Files & Deadlines**
 (« Dossiers et échéances ») dans
@@ -231,21 +260,29 @@ quels, et un dossier qui a déjà des jalons n'est pas touché.
 L'onglet Details définit ce qu'enregistre un dossier de ce service. Il se modifie en LIVE, et TEST suit
 tout seul.
 
-- **Equipment on the File** (« Équipement du dossier ») : si le service transporte des conteneurs
-  (**This service moves containers** (« Ce service transporte des conteneurs »)), et le niveau de détail
-  par conteneur : **Counts by type** (« Nombre par type »), ou **Counts by type, plus each container individually**
-  (« Nombre par type, et chaque conteneur individuellement »).
+- **Equipment on the File** (« Équipement du dossier ») : cochez **This service moves containers** (« Ce
+  service transporte des conteneurs ») si c'est le cas. Ses dossiers comptent alors leurs conteneurs par type
+  et ont une place pour le numéro de chaque conteneur.
 - Les champs : chaque champ que demande un dossier de ce service, son libellé en français et en anglais, son
-  type, s'il est obligatoire et si le client le voit. Appuyez sur un libellé pour le corriger sur place.
+  type, ce qu'il signifie (**Means** (« Signifie »)), s'il est **Required** (« Obligatoire ») et si le client le
+  voit. Appuyez sur un libellé pour le corriger sur place, et sur **Add a Field** (« Ajouter un champ ») pour en
+  ajouter un.
+- **Client Sees** (« Vu par le client ») imprime le champ sur les documents du client une fois qu'il est rempli,
+  et montre les principaux dans le portail client. Un document déjà émis ne change pas.
+- Les choix d'un champ comme le régime douanier, l'incoterm ou l'unité de poids sont les mêmes pour tous les
+  services. La fenêtre du champ les liste, avec un lien pour les modifier dans les
+  [Référentiels d'exploitation](#mds-standards).
 - **Filled Automatically** (« Rempli automatiquement ») signale un champ que personne ne saisit : le
   dossier le remplit. Les marques et numéros viennent des conteneurs, par exemple `02*40'HC`, ou du nombre
   de colis quand il n'y a pas de conteneur, par exemple `24*PKG`.
 - **New Version from Live** (« Nouvelle version depuis celle en vigueur ») démarre une nouvelle version des
   champs à partir de celle en vigueur, si bien qu'une modification ne touche jamais les dossiers déjà
-  ouverts.
+  ouverts. Modifiez-la, puis appuyez sur **Publish** (« Publier ») : les dossiers suivants demandent la nouvelle
+  version.
 
-Un champ livré avec le service peut être retiré mais pas supprimé ; un champ que vous avez ajouté peut être
-supprimé tant qu'aucun dossier ne l'a utilisé. Les deux demandent d'abord confirmation.
+Un champ livré avec le service peut être retiré (**Retire** (« Retirer »)) mais pas supprimé ; un champ que vous
+avez ajouté peut être supprimé (**Delete** (« Supprimer »)) tant qu'aucun dossier ne l'a utilisé. Les deux
+demandent d'abord confirmation.
 
 ## L'onglet Dictionary {#mds-st-dictionary screen=/master/service-types?tab=Dictionary}
 
@@ -281,16 +318,18 @@ ce service. Une personne qui ne voit pas les chiffres financiers ne voit aucun m
 **Commercial** rassemble l'argent autour du service, dans votre devise de base : ce qui a été proposé en
 devis, le taux de réussite, le coût prévu et le coût réel, ce qui a été facturé et la marge réalisée. En
 dessous, **Sell** (« Vente »), **Bill** (« Facturation ») et **Spend** (« Dépenses ») listent les devis,
-factures proforma, simulations de charges additionnelles, factures finales, chiffrages et factures
-fournisseurs de ses dossiers, chacun ouvrant son propre écran.
+factures proforma, simulations de charges additionnelles, factures finales, avoirs, encaissements, chiffrages,
+demandes de décaissement et factures fournisseurs de ses dossiers, chacun ouvrant son propre écran. Ce qui a
+été facturé est compté après les avoirs.
 
 ![Les chiffres commerciaux d'un service](shot:mds-st-commercial)
 
-**Automation** (« Automatisation ») indique ce qui se fait tout seul pour ce service : la chaîne que reçoit
-un nouveau dossier, ce que l'IA Praxis peut faire avec les types de service, et qui peut les modifier.
+**Automation** (« Automatisation ») indique ce qui se fait tout seul pour ce service : les jalons avec lesquels
+s'ouvre un nouveau dossier, ce que l'IA Praxis peut faire avec les types de service, et qui peut les modifier.
 
 **Assumptions** (« Réserves sur les délais ») contient les réserves sur les délais, montrées à un client à côté des
-dates prévisionnelles, en français et en anglais. **Website** (« Site web »), quand votre entreprise
+dates prévisionnelles, en français et en anglais. Comme **Milestones** (« Jalons »), il n'est montré qu'à la
+personne qui peut voir les jalons. **Website** (« Site web »), quand votre entreprise
 dispose du site web, contient la page publique du service.
 
 [Vidéo : les chiffres commerciaux d'un service](video:mds1-services-costs-rates@02:19)
@@ -308,7 +347,8 @@ commande, de demande de décaissement et de facture en provient.
 | Le champ de recherche | Trouve une ligne par son code ou par son nom dans l'une ou l'autre langue. Il cherche parmi toutes les lignes, pas seulement celles qui sont affichées |
 | **All** (« Tous »), **Revenue** (« Prestation »), **Expense** (« Dépense »), **Disbursement** (« Débours »), **Asset** (« Actif ») | N'affiche qu'un seul sens |
 | **Show Inactive** (« Afficher les inactives ») | Liste aussi les lignes désactivées, marquées **Inactive** (« Inactif ») |
-| La liste | Toutes les lignes, par code, avec leur sens. Au-delà d'une page de lignes, la pagination se trouve en bas |
+| **Sort by** (« Trier par ») | Trie la liste autrement, par exemple par dernière modification |
+| La liste | Toutes les lignes, par code, avec leur sens et, en gris, le jour de leur dernière modification. Au-delà d'une page de lignes, la pagination se trouve en bas |
 | **New Item** (« Nouvelle ligne ») | Ouvre le formulaire pour ajouter une ligne ([Ajouter une ligne au catalogue](#mds-dict-new)) |
 | La roue dentée | Ouvre **Dictionary Settings** (« Paramètres du catalogue ») ([Paramètres du catalogue](#mds-dict-settings)) |
 | Le ⋮ à côté de la roue dentée | Contient **Import** (« Importer ») ([Importer des lignes du catalogue](#mds-dict-import)) |
@@ -355,7 +395,7 @@ pour revenir à la liste.
    | **Name (FR)** (« Nom (FR) ») | Le nom en français, tel qu'une facture l'imprime | Oui |
    | **Name (EN)** (« Nom (EN) ») | Le nom en anglais | Non |
    | **Category** (« Catégorie ») | Service, débours, frais généraux, actif ou autre | Oui |
-   | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les paramètres du catalogue | Non |
+   | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les [Référentiels d'exploitation](#mds-standards) | Non |
    | **Client Heading** (« Rubrique client ») | La rubrique sous laquelle elle est imprimée sur une facture | Non |
    | **Applicability** (« Applicabilité ») | **Service-Scoped** (« Lié à des services ») (proposée avec ses services), **Any Operation** (« Toute opération »), ou **Overhead / Admin** (« Frais généraux / administration ») (jamais sur un dossier) | Oui |
    | **Service Types** (« Types de service »), ou **Suggested On** (« Proposée sur ») pour une ligne **Any Operation** | Les services sur lesquels **Suggest Charges** (« Suggérer des frais ») la propose. Cochez **Core** (« Habituel ») quand presque tous les dossiers de ce service en ont besoin. **Apply as Core** (« Ajouter aux frais habituels ») en ajoute plusieurs d'un coup : **All Services** (« Tous les services »), **All Sea** (« Tout le maritime »), **All Air** (« Tout l'aérien ») ou **All Land** (« Tout le terrestre », route et rail) | Pour une ligne **Service-Scoped** |
@@ -396,8 +436,8 @@ l'enregistrement est refusé et le message indique la ligne à utiliser à la pl
 | Add at least one posting rule. (« Ajoutez au moins une règle de comptabilisation. ») | La ligne n'a aucune règle | Appuyez sur **+ Rule** |
 | Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. (« Rien ne peut être imputé au compte <code> : c'est un compte de regroupement, ou il n'est pas dans votre plan comptable. Choisissez un de ses sous-comptes. ») | Le compte est un compte de regroupement | Choisissez un compte en dessous |
 | Account <code> belongs to one client or supplier, and this line is used for all of them. Choose the general account: 4111 for clients, 4011 for suppliers. (« Le compte <code> est celui d'un seul client ou fournisseur, alors que cette ligne sert pour tous. Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs. ») | Une règle nomme le compte propre à un seul tiers | Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs |
-| That client heading is no longer in use. Pick another heading, or leave it empty. (« Cette rubrique client n'est plus utilisée. Choisissez-en une autre, ou laissez le champ vide. ») | La rubrique a été retirée dans les paramètres du catalogue | Choisissez une autre rubrique |
-| That provider kind is not in your list. Add it in Dictionary Settings first. (« Ce type de prestataire n'est pas dans votre liste. Ajoutez-le d'abord dans “Paramètres du catalogue”. ») | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du catalogue ») › **Provider Kinds** (« Types de prestataire ») |
+| That client heading is no longer in use. Pick another heading, or leave it empty. (« Cette rubrique client n'est plus utilisée. Choisissez-en une autre, ou laissez le champ vide. ») | La rubrique a été désactivée dans les référentiels d'exploitation | Choisissez une autre rubrique |
+| That provider kind is not in your list. Add it in Operating Standards first. (« Ce type de prestataire n'est pas dans votre liste. Ajoutez-le d'abord dans les Référentiels d'exploitation. ») | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans les [Référentiels d'exploitation](#mds-standards), dans la liste **Provider Kinds** (« Types de prestataire ») |
 | The line could not be given a code just now. Please save again. (« La ligne n'a pas pu recevoir de code. Enregistrez à nouveau. ») | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** (« Enregistrer les modifications ») |
 
 ### Les règles de comptabilisation {#mds-dict-posting needs="MOD-05 edit"}
@@ -443,7 +483,7 @@ grand livre.
    sous-jacents »).
 
 Vous ne voyez que les documents des écrans que vous pouvez ouvrir : les chiffrages avec Costing, les
-bons de commande avec Procurement, les demandes de décaissement avec Cash Requests, les chiffres du grand livre
+bons de commande avec Procurement, les demandes de décaissement avec Payment Requests, les chiffres du grand livre
 avec la visibilité financière. Quand quelque chose est laissé de côté, l'onglet le signale. Un document dans
 une devise sans taux de change à sa date est exclu des totaux et compté à part.
 
@@ -463,17 +503,16 @@ sont importées sans lui, et l'aperçu le signale.
 
 ### Paramètres du catalogue {#mds-dict-settings needs="MOD-05 edit"}
 
-La roue dentée ouvre **Dictionary Settings** (« Paramètres du catalogue »), les listes dans lesquelles
-choisissent les formulaires du catalogue : **Sub-Categories** (« Sous-catégories »), **Units**
-(« Unités »), **Proof Sources** (« Sources de justificatif »), **Provider Kinds** (« Types de
-prestataire »), **Container Types** (« Types de conteneur »), **Load Modes** (« Modes de chargement »),
-**Document Types** (« Types de documents ») et **Client Headings** (« Rubriques client »). Ajoutez une
-valeur avec **+ Add new** (« + Ajouter ») ; une valeur livrée avec le produit peut être désactivée, mais son
-code ne peut pas être modifié.
+La roue dentée ouvre **Dictionary Settings** (« Paramètres du catalogue »), qui a deux onglets :
 
-**Lines to Pair** (« Lignes à apparier ») relie les deux lignes d'un même service (celle facturée au client
-et votre propre coût), et **Posting Review** (« Revue des imputations ») liste les lignes dont les règles
-méritent un examen.
+| Onglet | À quoi il sert |
+|---|---|
+| **Lines to Pair** (« Lignes à apparier ») | Relie les deux lignes d'un même service : celle facturée au client et votre propre coût. Choisissez l'autre ligne, ou appuyez sur **Stands alone** (« Ligne autonome ») quand il n'y en a pas |
+| **Posting Review** (« Revue des imputations ») | Compare les comptes de chaque ligne avec ceux que propose Praxis. Appuyez sur **Start the review** (« Lancer la revue »), puis sur **Open in edit** (« Ouvrir en modification ») sur une ligne pour la corriger |
+
+Les sous-catégories, les unités, les rubriques client et les autres listes dans lesquelles choisissent les
+formulaires du catalogue sont dans les [Référentiels d'exploitation](#mds-standards). Un lien dans la fenêtre
+les ouvre.
 
 ## Tarifs {#mds-rates screen=/master/expense-rates}
 
@@ -485,13 +524,14 @@ le tarif le plus récent en vigueur à sa date, et à défaut le tarif standard 
 
 | Élément | Ce qu'il montre |
 |---|---|
-| Le champ de recherche et les sens | Trouvent une ligne, comme dans le catalogue. La pagination de la liste se trouve en bas |
+| Le champ de recherche, les sens et **Sort by** (« Trier par ») | Trouvent une ligne, comme dans le catalogue. La pagination de la liste se trouve en bas |
 | **Rate History** (« Historique des tarifs ») | Ouvre la ligne sur l'onglet **Cost & Evolution** (« Coût et évolution ») du catalogue |
 | **Standard Rate** (« Tarif standard ») | Le tarif appliqué quand aucun tarif de transporteur ne s'applique |
 | **Sea Carriers** (« Transporteurs maritimes »), **Air Carriers** (« Transporteurs aériens »), **Land** (« Transporteurs terrestres »), **Authorities** (« Douane et port »), **Other** (« Autre ») | Une grille par type de transporteur : une rangée par transporteur, une colonne par type de conteneur pour une ligne qui varie selon le type de conteneur |
 | Une cellule | Le tarif en vigueur, ou **Set** (« Définir ») quand il n'y en a pas. Un tarif prévu pour plus tard s'affiche en dessous, par exemple *From 01 Jan 2027: 1,720,000* |
 | **Apply One Rate to All** (« Appliquer un tarif à tous ») | Définit un même tarif pour plusieurs transporteurs à la fois ([Appliquer un tarif à plusieurs transporteurs](#mds-rate-apply)) |
-| La roue dentée, **Carriers & Authorities** (« Transporteurs et autorités ») | Les transporteurs et les autorités que listent les grilles ([Les transporteurs et les autorités](#mds-carriers)) |
+| **Add Carrier** (« Ajouter un transporteur ») ou **Add Authority** (« Ajouter une autorité ») | Ajoute celui qui manque, sous son type, pour la personne qui peut ajouter aux référentiels d'exploitation |
+| La roue dentée, **Carriers & Authorities** (« Transporteurs et autorités ») | Ouvre les transporteurs et les autorités que listent les grilles, dans les référentiels d'exploitation ([Les transporteurs et les autorités](#mds-carriers)) |
 | Le ⋮ | Contient **Import** (« Importer ») ([Importer des tarifs](#mds-rate-import)) |
 
 Une ligne marquée **Varies by Container Type** (« Varie selon le type de conteneur ») a une colonne par type
@@ -555,31 +595,6 @@ Le tarif actuel de chaque transporteur coché est clos la veille.
 |---|---|---|
 | Tick at least one carrier. (« Cochez au moins un transporteur. ») | Aucun transporteur n'est coché | Cochez-en un ou plusieurs |
 
-### Les transporteurs et les autorités {#mds-carriers needs="MOD-10 view"}
-
-La roue dentée en haut d'Expense Rates ouvre **Carriers & Authorities** (« Transporteurs et autorités »),
-ceux pour qui un tarif peut être défini, par type : **Sea Carriers** (« Transporteurs maritimes »), **Air
-Carriers** (« Transporteurs aériens »), **Hauliers** (« Transporteurs routiers »), **Rail**
-(« Ferroviaire »), **Barge**, **Couriers** (« Messageries »), **Port Authorities** (« Autorités
-portuaires »), **Customs Authorities** (« Autorités douanières ») et **Other** (« Autre »).
-
-1. {needs="MOD-10 create"} Pour en ajouter un, ouvrez son type et appuyez sur **Add New** (« Ajouter »),
-   saisissez son code et son nom, et enregistrez. Qui ouvre des dossiers d'opérations peut aussi ajouter un
-   transporteur depuis le dossier, avec son nom et son type. Il s'affiche ensuite ici, prêt à recevoir ses
-   tarifs.
-2. {needs="MOD-10 edit"} Pour cesser d'en utiliser un, appuyez sur **Deactivate** (« Désactiver ») sur sa
-   rangée et confirmez.
-
-> **Important:** Les nouveaux chiffrages cessent d'utiliser les tarifs d'un transporteur désactivé.
-> Les chiffrages déjà établis conservent leurs montants.
-
-| Message | Ce qu'il signifie | Que faire |
-|---|---|---|
-| The code <code> is already used by another carrier or authority of this kind. (« Le code <code> est déjà utilisé par un autre transporteur ou une autre autorité de ce type. ») | Deux transporteurs d'un même type ne peuvent pas partager un code | Choisissez un autre code |
-| The code of a carrier or authority Praxis ships cannot be changed. Deactivate it and add a new one instead. (« Le code d'un transporteur ou d'une autorité fournis par Praxis ne peut pas être modifié. Désactivez cette ligne et ajoutez-en une nouvelle. ») | Le transporteur est livré avec le produit | Désactivez-le et ajoutez le vôtre |
-
-[Vidéo : les transporteurs et les autorités](video:mds1-services-costs-rates@05:04)
-
 ### Importer des tarifs {#mds-rate-import needs="MOD-10 create"}
 
 1. Appuyez sur le ⋮, puis sur **Import** (« Importer »).
@@ -593,6 +608,107 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 
 Les rangées sont chargées de la plus ancienne à la plus récente, selon la même règle que la grille : chaque
 tarif clôt le précédent la veille de son début. Une rangée sans devise prend votre devise de base.
+
+## Référentiels d'exploitation {#mds-standards screen=/master/operating-standards}
+
+**Operating Standards** (« Référentiels d'exploitation ») réunit sur une page les listes dans lesquelles
+choisit chaque formulaire. Une modification ici s'affiche aussitôt sur chaque dossier, chaque devis et chaque
+tarif. Tout le monde peut les lire ; seule la personne qui détient le droit sur les référentiels
+d'exploitation peut y ajouter et les modifier.
+
+![Les régimes douaniers dans les référentiels d'exploitation](shot:mds-standards)
+
+Les listes sont à gauche, en quatre groupes. Sur un téléphone, choisissez-en une dans **List** (« Liste »), en
+haut.
+
+| Groupe | Ses listes |
+|---|---|
+| **Customs & Shipping** (« Douane et transport ») | **Customs Regimes** (« Régimes douaniers »), **Incoterms**, **Container Types** (« Types de conteneur »), **Load Modes** (« Modes de chargement »), **Weight Units** (« Unités de poids ») |
+| **Carriers** (« Transporteurs ») | **Carriers & Authorities** (« Transporteurs et autorités »), **Provider Kinds** (« Types de prestataire ») |
+| **Documents** | **Document Types** (« Types de documents ») |
+| **Charges** (« Frais ») | **Sub-Categories** (« Sous-catégories »), **Units** (« Unités »), **Proof Sources** (« Sources de justificatif »), **Client Headings** (« Rubriques client ») |
+
+L'ⓘ à côté du nom d'une liste dit à quoi elle sert et où elle est utilisée. Chaque liste montre :
+
+| Élément | Ce qu'il montre |
+|---|---|
+| Le champ de recherche | Trouve une valeur par son code ou par son nom |
+| **Sort by** (« Trier par ») | Trie la liste autrement, par exemple par dernière modification |
+| **All** (« Tous »), **Import**, **Export** | Sur **Customs Regimes** seulement : n'affiche qu'un sens |
+| **Code**, **Name** (« Nom ») | Le code, et le nom dans les deux langues. Un régime douanier a son code **CAMCIS** et son **Old Code** (« Ancien code ») |
+| Les autres colonnes | Ce dont cette liste a besoin : **When to Use It** (« Quand l'utiliser ») pour un régime ou un incoterm, **TEU** (« EVP ») et **Size Key** (« Taille ») pour un type de conteneur, **Kilograms in One** (« Kilogrammes par unité ») pour une unité de poids |
+| **Status** (« Statut ») | **Active** (« Actif ») ou **Inactive** (« Inactif »). **System** (« Système ») signale une valeur livrée avec le produit |
+| ↑ et ↓ | Sur **Client Headings** seulement : l'ordre dans lequel les rubriques sont imprimées sur les devis et les factures |
+
+### Ajouter une valeur à une liste {#mds-standard-new needs="MOD-84 create"}
+
+1. Appuyez sur la liste, à gauche.
+2. Appuyez sur le bouton en haut à droite, par exemple **New Customs Regime** (« Nouveau régime douanier ») ou
+   **New Container Type** (« Nouveau type de conteneur »).
+   ![La fenêtre d'un nouveau régime douanier](shot:mds-standard-new)
+3. Remplissez la fenêtre. **Name (FR)** (« Nom (FR) ») est toujours nécessaire, et **Name (EN)**
+   (« Nom (EN) ») est le nom qu'affiche un formulaire en anglais. Le reste dépend de la liste :
+
+   | Liste | Ce qu'elle demande aussi |
+   |---|---|
+   | **Customs Regimes** | Le **CAMCIS Code** (« Code CAMCIS »), l'**Old Code** ou les deux, la **Direction** (« Sens »), et **When to Use It** dans chaque langue |
+   | **Incoterms** | Les trois lettres, s'il vaut pour **Sea and Inland Waterway Only** (« Mer et voies navigables uniquement »), et **When to Use It** |
+   | **Container Types** | Le **TEU**, la **Size Key** qui sert à trouver ses tarifs, la **Family** (« Famille »), les autres noms sous lesquels on le connaît et le **Marks Token** (« Marque imprimée ») imprimé dans les marques et numéros |
+   | **Weight Units** | Le **Symbol** (« Symbole ») écrit après un chiffre, et les **Kilograms in One** |
+   | Les autres listes | Un code. Laissez-le vide : il est formé à partir du nom |
+
+4. Appuyez sur **Add to the List** (« Ajouter à la liste »). Chaque formulaire propose la valeur aussitôt.
+
+### Modifier ou désactiver une valeur {#mds-standard-edit needs="MOD-84 edit"}
+
+1. Appuyez sur **Edit** (« Modifier ») sur sa rangée, modifiez ce qu'il faut et appuyez sur **Save Changes**
+   (« Enregistrer les modifications »). Un code ne peut pas être modifié plus tard. Le nom d'un incoterm et le
+   poids d'une unité livrés avec le produit non plus.
+2. Pour cesser de proposer une valeur, appuyez sur **Deactivate** (« Désactiver ») sur sa rangée et confirmez.
+   Ce qui l'utilise déjà la conserve.
+3. Pour la proposer de nouveau, appuyez sur **Activate** (« Activer »).
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| The code <code> is already in this list. If it does not show, it was deactivated: activate it again. (« Le code <code> est déjà dans cette liste. S'il n'apparaît pas, il a été désactivé : réactivez-le. ») | La valeur existe déjà | Trouvez-la dans la liste et appuyez sur **Activate** si elle affiche **Inactive** |
+| Enter the French name. (« Saisissez le nom en français. ») | **Name (FR)** est vide | Saisissez-le |
+| Enter at least one of the two codes. (« Saisissez au moins l'un des deux codes. ») | Un régime douanier n'a ni code CAMCIS ni ancien code | Saisissez celui que vous avez |
+| An Incoterm code has 3 letters, like FOB. (« Un code Incoterm compte 3 lettres, comme FOB. ») | Le code ne compte pas trois lettres | Corrigez-le |
+| A container type needs a TEU greater than 0. (« Un type de conteneur doit avoir un EVP supérieur à 0. ») | **TEU** est vide ou à zéro | Saisissez-le, par exemple `1` pour un conteneur de 20 pieds |
+| A container type needs a size: its rates are looked up by it. (« Un type de conteneur doit avoir une taille : elle sert à trouver ses tarifs. ») | **Size Key** est vide | Saisissez-la, par exemple `20` |
+| Say what one weighs in kilograms, more than 0. (« Indiquez ce qu'une unité pèse en kilogrammes, plus de 0. ») | **Kilograms in One** est vide ou à zéro | Saisissez-le, par exemple `1000` pour une tonne |
+
+### Les transporteurs et les autorités {#mds-carriers screen=/master/operating-standards?tab=carriers needs="MOD-84 view"}
+
+**Carriers & Authorities** (« Transporteurs et autorités ») liste ceux qui transportent ou manutentionnent la
+marchandise et ceux qui fixent un tarif officiel : ce sont les rangées des grilles de
+[Tarifs](#mds-rates). Choisissez un **Kind** (« Type ») pour n'en voir qu'un : **Shipping Line** (« Compagnie
+maritime »), **Airline** (« Compagnie aérienne »), **Haulier** (« Transporteur routier »), **Rail Operator** (« Opérateur ferroviaire »),
+**Barge Operator** (« Opérateur fluvial »), **Courier** (« Messagerie »), **Port Authority** (« Autorité portuaire »), **Customs
+Authority** (« Autorité douanière ») ou **Other** (« Autre »).
+
+1. {needs="MOD-84 create"} Pour en ajouter un, appuyez sur **New Carrier or Authority** (« Nouveau transporteur
+   ou autorité »), saisissez son **Name** (« Nom »), choisissez son **Kind** et appuyez sur **Add to the List**
+   (« Ajouter à la liste »). Laissez **Code** vide : il est formé à partir du nom. **Carrier Code** (« Code
+   transporteur ») est son code international, par exemple celui par lequel commence un connaissement ou une
+   lettre de transport aérien.
+2. {needs="MOD-84 edit"} Pour cesser d'en utiliser un, appuyez sur **Deactivate** (« Désactiver ») sur sa
+   rangée et confirmez.
+
+La personne qui ouvre des dossiers d'opérations peut aussi ajouter un transporteur depuis le dossier, avec son
+nom et son type. Il s'affiche ensuite ici, prêt à recevoir ses tarifs.
+
+> **Important:** Les nouveaux chiffrages cessent d'utiliser les tarifs d'un transporteur désactivé.
+> Les chiffrages déjà établis conservent leurs montants.
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| The code <code> is already used by another carrier or authority of this kind. (« Le code <code> est déjà utilisé par un autre transporteur ou une autre autorité de ce type. ») | Deux transporteurs d'un même type ne peuvent pas partager un code | Choisissez un autre code |
+| Type a name. (« Saisissez un nom. ») | **Name** est vide | Saisissez-le |
+
+[Vidéo : les transporteurs et les autorités](video:mds1-services-costs-rates@05:04)
 
 #### Voir aussi
 
@@ -659,4 +775,15 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 1: Le nouveau tarif
 2: Le jour où il commence
 3: L'enregistre
+```
+
+```legend mds-standards
+1: Une autre liste
+2: Trouve un code ou un nom
+3: En ajoute un
+```
+
+```legend mds-standard-new
+1: Le code actuel, l'ancien, ou les deux
+2: Chaque formulaire le propose aussitôt
 ```

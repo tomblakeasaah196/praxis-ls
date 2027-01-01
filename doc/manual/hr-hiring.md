@@ -2,7 +2,7 @@
 title: People & HR · Hiring and Training
 area: hr
 summary: Finding people and helping them do the job well: vacancies and the careers page, candidates, interviews and hiring, the talent pool, training sessions, written procedures, the first weeks of a new colleague, and who could take over a key role.
-covers: client/src/features/hr/vacancy.tsx, client/src/features/hr/vacancy-wizard.tsx, client/src/features/hr/vacancy-editor.tsx, client/src/features/hr/candidates-list.tsx, client/src/features/hr/candidate-page.tsx, client/src/features/hr/candidate, client/src/features/hr/applicant-drawer.tsx, client/src/features/hr/talent-pool.tsx, client/src/features/hr/consider-dialog.tsx, client/src/features/hr/trainings.tsx, client/src/features/hr/training-session-page.tsx, client/src/features/hr/sops.tsx, client/src/features/hr/onboarding.tsx, client/src/features/hr/succession.tsx, src/modules/hr/vacancy, src/modules/hr/candidate, src/modules/hr/careers, src/modules/hr/talent_pool, src/modules/hr/training, src/modules/hr/sop_onboarding, src/modules/hr/onboarding, src/modules/hr/succession
+covers: client/src/features/hr/vacancy.tsx, client/src/features/hr/vacancy-wizard.tsx, client/src/features/hr/vacancy-editor.tsx, client/src/features/hr/candidates-list.tsx, client/src/features/hr/candidate-page.tsx, client/src/features/hr/candidate, client/src/features/hr/applicant-drawer.tsx, client/src/features/hr/talent-pool.tsx, client/src/features/hr/consider-dialog.tsx, client/src/features/hr/trainings.tsx, client/src/features/hr/training-session-page.tsx, client/src/features/hr/sops.tsx, client/src/features/hr/procedure-page.tsx, client/src/features/hr/procedure-forms.tsx, client/src/features/hr/procedure-words.ts, client/src/features/hr/onboarding.tsx, client/src/features/hr/succession.tsx, src/modules/hr/vacancy, src/modules/hr/candidate, src/modules/hr/careers, src/modules/hr/talent_pool, src/modules/hr/training, src/modules/hr/sop_onboarding, src/modules/hr/onboarding, src/modules/hr/succession
 ---
 
 This chapter follows a person from the advert they answer to the day they know the job. **Recruitment**
@@ -24,6 +24,9 @@ These are the roles a new company starts with. Your company can change them in
 | Super Admin, Management, Finance | Everything on these pages | Nothing here: they see |
 | Every other role | Only their own training, in **My HR** | Nothing here. A colleague can be shown one candidate for 14 days ([Ask a Colleague](#hiring-candidate-note)) |
 
+Whoever may approve on a page also sees **Record Details** at the end of each role, candidate, session,
+procedure and checklist: who created it, who changed it last, and when.
+
 > **Important:** Writing to a candidate also needs the right to send mail, which is given apart. The
 > Human Resources role has it, with the [Mail](/comms/mail) screen. HR still reads only the mailboxes it is given
 > access to. For a role without it, under **Mail** in [Control · Roles](/control/roles), the **Email** and
@@ -42,6 +45,7 @@ with one column for each stage and a card for each candidate.
 | **New Vacancy** | Starts a role ([Create a Vacancy](#hiring-vacancy-new)) |
 | **Email Templates** | The wording your emails to candidates start from ([Change the Email Templates](#hiring-templates)) |
 | The filters above the list | **All**, **Drafts**, **Open**, **Published**, **Paused**, **Closed**, each with its number |
+| **Sort by** | The order of the roles: the newest first, by title, or by the day each was last changed |
 
 A role is always in one of these states:
 
@@ -234,7 +238,8 @@ when you do not remember the role, or to sort many applications at once.
 
 - **Role**, **Stage** and the search box narrow the list. The search looks in the name, the email, the
   phone and the skills.
-- **Sort** puts first the newest, the best **AI Match**, the best **Scorecard**, or goes by name.
+- **Sort by** opens on the newest. It can also put first the best **AI Match**, the best **Scorecard** or the
+  next interview, or go by name. Pressing the heading of a column does the same.
 - Pressing a line opens the candidate's page.
 
 ### Move Several Candidates at Once {#hiring-candidates-bulk needs="MOD-11 edit"}
@@ -316,7 +321,8 @@ The candidate gets a private link, and sends their papers without an account.
 2. Tick what you need. Under **Anything Else**, type what is not in the list, separated by commas.
 3. Set **Due By**, and the language of the email. It is not asked when your company's staff papers are in
    one language only.
-4. Press **Continue to Email**, read the email and send it.
+4. Press **Continue to Email**, read the email and send it. Somebody you put under **Cc** opens the same link,
+   and can send the papers too.
 
 If you cannot send mail, the button reads **Create Link**. Press it, then **Copy**, and send the link to
 the candidate yourself, by WhatsApp for example. It is shown only once, so copy it before you press **Done**.
@@ -334,7 +340,8 @@ You can also bring papers in yourself, with **Add a Document** in the same tab.
 1. On the candidate's page, press **Email**. The candidate must have an email address: add it with
    **Edit Contact Details** if it is missing.
 2. Under **Start From**, choose the kind of email, such as an interview invitation or a job offer, and its
-   **Language**.
+   **Language**. It opens on the language they applied in, and is not asked when your company's staff papers
+   are in one language only.
 3. Press **Open Composer**. The email is written, with their name, the role and the company.
 4. Read it, change what you want, choose the mailbox, and send it.
 
@@ -424,6 +431,8 @@ those you met another way.
   who sent a CV with no role from your careers page. Somebody hired since is no longer in it.
 - **Added by Hand** holds the people you add yourself.
 
+Each list has its own search and its own **Sort by**.
+
 [Watch: the talent pool](video:emp2-hiring-and-training@03:30)
 
 ### Add Somebody to the Pool {#hiring-pool-add needs="MOD-19 create"}
@@ -434,8 +443,8 @@ those you met another way.
    you will search by.
 4. Press **Add**.
 
-**Edit** corrects an entry. **Remove** takes it off this list; a role they were already put forward for
-keeps them.
+The three dots on a line hold **Edit**, which corrects the entry, and **Remove**, which takes it off this
+list. A role they were already put forward for keeps them.
 
 ### Put Somebody Forward for a Role {#hiring-consider needs="MOD-11 edit"}
 
@@ -452,8 +461,10 @@ already, Praxis says so and adds nothing.
 ## Trainings {#hiring-trainings screen=/hr/training}
 
 Training & SOPs has four views: **Trainings**, **Procedures**, **Onboarding** and **House Rules**.
-**Trainings** opens first. **Sessions** lists every session, past and to come. **Who Is Current** says who
-holds a qualification today, and who is about to lose it.
+**Trainings** opens first. **Sessions** lists every session, past and to come. The totals above the list,
+**Scheduled**, **Live**, **Done** and **Cancelled**, show only those when you press them. Press a session to
+open it: everything is done on its page. **Who Is Current** says who holds a qualification today, and who is
+about to lose it.
 
 ![The training sessions](shot:hiring-trainings)
 
@@ -504,9 +515,11 @@ Do this once for each qualification, before you schedule the training that gives
 2. Under **Participants**, find a person by name or job title and add them. To book many at once, choose
    a **Department** or a **Role** under **Book a Department or Role**, then press **Book**.
 
-Each person is told, and the session is in their calendar and in **My HR**. If you move the session or
-cancel it, they are told again and their calendar follows. **Remove** frees a place while the session has
-not ended.
+Each person is told, and the session is in their calendar and in **My HR**. **Remove** frees a place while the
+session has not ended.
+
+To move a session that is still **Scheduled**, press the pencil, **Edit**. To call one off, press the three
+dots, then **Cancel Session**. Either way the people booked are told again and their calendar follows.
 
 ### Say Who Came {#hiring-attendance needs="MOD-18 edit"}
 
@@ -515,7 +528,8 @@ The person who gives the training ticks who came. Nothing is counted by itself.
 1. Open the session.
 2. Press **Start Session** when it begins. This is optional.
 3. Beside each person who came, press **Mark Attended**. **Undo** corrects a mistake. ![A session, and who came](shot:hiring-session)
-4. Press **End Session**. If you never started it here, Praxis asks when it took place.
+4. Press **End Session**. If you never started it here, **End Session** is behind the three dots until its time
+   has passed, and Praxis asks when it took place.
 
 What this changes:
 
@@ -570,7 +584,9 @@ If Praxis AI cannot be reached, your notes are filed as they are.
 ## Procedures {#hiring-procedures screen=/hr/training?view=procedures}
 
 A procedure says how your company does something: receiving a container, handing over a vehicle. Praxis
-keeps every one of them in one list, with its version, its PDF and the date it took effect.
+keeps every one of them in one list, with its number, its category and its version. The totals above the list,
+**Active**, **Not Written Yet** and **Archived**, show only those when you press them. Press a procedure to open
+its page: its text, its earlier versions, and everything you can do to it.
 
 ![A procedure in force, and its earlier version](shot:hiring-procedure)
 
@@ -586,33 +602,38 @@ keeps every one of them in one list, with its version, its PDF and the date it t
    has an owner when somebody leaves.
 5. Under **Purpose**, say what it is for. Under **Steps You Already Know**, write the steps, one on each
    line.
-6. Press **Save and Draft with AI**, or **Save Without Drafting** to write it yourself.
+6. Press **Save and Draft with AI**, or **Save Without Drafting** to write it yourself. The procedure opens.
 
 Praxis AI writes the document around what you gave it. Where something is missing it says so, and it never
-adds a rule your company did not agree. Read it before you use it.
+adds a rule your company did not agree. Read it before you use it. A procedure with no text yet offers **Draft
+with AI**, and **Write Text** behind the three dots.
 
 ### Change a Procedure {#hiring-procedure-edit needs="MOD-16 edit"}
 
 1. Open the procedure from the list.
-2. Press what you need:
+2. Press what you need. The pencil is **Edit Details**, **Edit Text** is beside the text, and the rest is behind
+   the three dots when it is not the main button:
 
    | Button | What it does |
    |---|---|
    | **Edit Text** | Changes the words yourself. **Save Text** keeps them |
    | **Edit Details** | Changes the title, the category, the department or the owner |
-   | **Redraft with AI** | Replaces the text with a new draft. Praxis asks first when somebody has changed it by hand |
+   | **Redraft with AI** | Writes a new draft in place of the text, from what you type under **Purpose** and **Steps You Already Know**. Praxis asks first, and **Keep My Text** changes nothing |
    | **New Version** | Starts the next version ([Start a New Version](#hiring-procedure-version)) |
-   | **Make PDF** | Makes the document and files it. After a change, the page says **The filed PDF is out of date**: press **Make It Again** |
+   | **Make PDF** | Makes the document and files it. **View** then opens it. After a change, the page says **The filed PDF is out of date**: press **Make It Again** |
    | **Archive** | It is no longer in force, and stays in the list marked **Archived**. **Restore** brings it back |
 
 Making the PDF takes the right to approve, which the CEO and Human Resources have.
+
+A procedure marked **Signed** keeps its words: **Edit Text** and **Redraft with AI** are gone, and the change is
+made in a new version.
 
 ### Start a New Version {#hiring-procedure-version needs="MOD-16 edit"}
 
 Use a new version when the rule itself changes, so that what was in force before can still be read.
 
 1. Open the procedure that is in force.
-2. Press **New Version**.
+2. Press the three dots, then **New Version**.
 3. Enter the day it takes effect.
 4. Press the button that starts it, such as `Start Version 3`.
 
@@ -628,6 +649,7 @@ version by themselves.
 | This procedure has no text yet, so there is nothing to print. Write it, or have it drafted, first. | A PDF needs words | Press **Write Text** or **Draft with AI** |
 | Only the version in force can be replaced. Open that one, or restore this one first. | You are looking at an archived version | Open the one marked **In Force** |
 | Another version is in force. Archive it first, then restore this one. | Only one version can be in force | Archive the other one |
+| This paper is signed, so it cannot be changed. Use New Version to write the next one. | The procedure is signed | Press **New Version** |
 
 ## Onboarding {#hiring-onboarding screen=/hr/training?view=onboarding}
 
@@ -635,6 +657,8 @@ Onboarding is the list of things to do for a new colleague: before their first d
 weeks after. You write a **template** once. Each hire then gets their own **checklist** from it.
 
 ![The checklist of a colleague about to start](shot:hiring-checklist)
+
+**Checklists** opens with the most overdue first. **Sort by** can go by start date instead.
 
 ### Write a Template {#hiring-onboarding-template needs="MOD-16 approve"}
 
@@ -762,7 +786,7 @@ device: desktop
 crop: viewport
 marks:
   1: textbox "Search candidates" | By name, email, phone or skill
-  2: combobox "Sort" | Which come first
+  2: combobox "Sort by" | Which come first
 ```
 
 ```shot hiring-candidate
@@ -923,14 +947,13 @@ as: clarisse
 env: test
 device: desktop
 do:
-  - click: button "Container Receiving"
-  - wait: dialog
-  - wait: 800
-crop: modal
+  - click: text "Container Receiving"
+  - wait: 1500
+crop: viewport
 marks:
   1: button "Edit Text" | Change the words
-  2: button "New Version" | Start the next version
-  3: button "Make PDF" | Make the document and file it
+  2: button "View" | The PDF
+  3: button "Procedure actions" | A new version, a new draft, archive
 ```
 
 ```shot hiring-checklist

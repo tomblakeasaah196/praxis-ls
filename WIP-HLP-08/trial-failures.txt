@@ -1,0 +1,21 @@
+control.log:  FAILED: shot ctl-approvals: mark 3 (text "Stage") is not on screen
+control.log:  FAILED: shot ctl-users: mark 2 (button "Archived") is not on screen
+control.log:  FAILED: shot ctl-user-access (desktop), line 773: click tr:has-text("Nadège Tchouameni") button:has-text("Access"): locator.waitFor: Timeout 15000ms exceeded.
+control.log:  FAILED: shot ctl-roles: mark 3 (button "Open") is not on screen
+control.log:  FAILED: shot ctl-role-page (desktop), line 796: click button "Open" 8: locator.waitFor: Timeout 15000ms exceeded.
+control.log:  FAILED: shot ctl-portal: mark 3 (button "Edit") is not on screen
+control.log:  FAILED: shot ctl-users: mark 2 (button "Archived") is not on screen
+hr-time.log:  FAILED: shot time-worksite: mark 1 (textbox "Search for the worksite address") is not on screen
+hr-time.log:  FAILED: shot time-leave: mark 3 (button "All") is not on screen
+hr-time.log:  FAILED: shot time-leave-cancel (desktop), line 876: click button "All": locator.waitFor: Timeout 15000ms exceeded.
+hr-time.log:  FAILED: shot time-discipline: mark 3 (button "Show cases: To Decide") is not on screen
+hr-time.log:  FAILED: shot time-case (desktop), line 934: wait dialog: locator.waitFor: Timeout 20000ms exceeded.
+hr-time.log:  FAILED: shot time-sanction-approve (desktop), line 966: wait dialog: locator.waitFor: Timeout 20000ms exceeded.
+hr-time.log:  FAILED: shot time-prepared (desktop), line 981: wait dialog: locator.waitFor: Timeout 20000ms exceeded.
+my-workspace.log:  FAILED: shot ws-task-dependency (desktop), line 2778: wait textbox "Search a task to wait for": locator.waitFor: Timeout 20000ms exceeded.
+prep-tro.log:  FAILED: shot ops-transit-list: mark 2 (button "Awaiting Signature") is not on screen
+prep-tro.log:  FAILED: shot ops-transit-new: mark 1 (label "Operations File") is not on screen
+prep-tro.log:  FAILED: shot ops-transit-send: mark 1 (label "To") is not on screen
+prep-tro.log:  FAILED: shot ops-transit-unlock: mark 1 (label "Reason") is not on screen
+smart-comms.log:  FAILED: shot sc-signature: mark 1 (heading "Your Details") is not on screen
+support-feedback.log:  FAILED: shot sf-rate (phone), line 305: click text "The proforma PDF prints the wrong due date": locator.waitFor: Timeout 15000ms exceeded.

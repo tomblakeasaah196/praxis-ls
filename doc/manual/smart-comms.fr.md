@@ -28,7 +28,7 @@ appeler un collègue depuis votre conversation directe avec lui.
 | **New** (« Nouvelle ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
 | **Search conversations** (« Rechercher des conversations ») | Trouve une conversation par le nom d'une personne, le nom du groupe ou un mot de ses messages |
 | Une conversation | La personne ou le groupe, l'heure du dernier message, ses premiers mots, et le nombre de messages que vous n'avez pas lus. Une épingle marque une conversation que vous avez épinglée. Un point devant le nom d'un collègue signifie qu'il est en ligne en ce moment |
-| **Missed voice call** (« Appel vocal manqué ») | Le dernier élément de cette conversation est un appel resté sans réponse. Un appel que vous avez passé affiche **Outgoing voice call** (« Appel vocal sortant ») avec sa durée, par exemple 4 min |
+| **Missed voice call** (« Appel vocal manqué ») | Le dernier élément de cette conversation est un appel auquel vous n'avez pas répondu. Un appel que vous avez passé affiche **Outgoing voice call** (« Appel vocal sortant ») avec sa durée, par exemple 4 min, ou **Voice call, no answer** (« Appel vocal, sans réponse ») |
 
 Sur un téléphone, la liste occupe tout l'écran ; appuyer sur une conversation l'ouvre, et **Back to chats**
 (« Retour aux discussions ») ramène à la liste.
@@ -60,7 +60,8 @@ attend d'être envoyé ou que vous écrivez un e-mail, un clic ailleurs le laiss
 Il reste tel que vous l'avez laissé quand vous passez à un autre écran. Un lien dans un message, par exemple
 une fiche ou un appel, s'ouvre sur l'écran lui-même et le panneau se réduit à sa barre, sauf s'il est épinglé. **Open Full Page**
 (« Ouvrir en pleine page ») ouvre la page complète des discussions ou de la messagerie. Sur un téléphone, il occupe tout
-l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se place au-dessus.
+l'écran. Pendant un appel que vous avez réduit, l'appel garde son propre bouton, et la barre du panneau lui
+laisse la place.
 
 L'adresse d'une page de Praxis, copiée depuis votre navigateur et envoyée dans un message, s'affiche sous le
 nom de la page et s'ouvre de la même façon. Une personne dont le rôle n'ouvre pas cette page n'en lit que le nom.
@@ -158,7 +159,7 @@ de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la per
    | Choix | Ce qu'il fait |
    |---|---|
    | **Attach File** (« Joindre un fichier ») | Un document ou une image de votre appareil. Une image affiche un aperçu avant l'envoi |
-   | **Attach Record** (« Joindre une fiche ») | Une carte pour une fiche de Praxis, par exemple une facture ou un dossier d'opérations. Tapez au moins deux caractères de son numéro, de sa référence ou de son client pour la chercher, puis appuyez dessus. La carte ouvre la fiche pour toute personne autorisée à la voir |
+   | **Attach Record** (« Joindre une fiche ») | Une carte pour une fiche de Praxis, par exemple une facture ou un dossier d'opérations. Tapez au moins deux caractères de son numéro, de son client ou de son nom, puis appuyez dessus. **Kind of Record** (« Type de fiche ») cherche dans un seul type, par exemple les clients, les demandes de paiement ou les véhicules : la liste montre les types que votre rôle peut ouvrir. La carte montre la fiche telle qu'elle est maintenant, avec son statut, et l'ouvre pour toute personne autorisée à la voir |
    | **Insert Emoji** (« Insérer un émoji ») | Un émoji dans votre texte |
 
 3. Ajoutez du texte si vous le souhaitez, et envoyez.
@@ -178,7 +179,7 @@ appuyez longuement sur le message :
 | Action | Ce qu'elle fait |
 |---|---|
 | **Reply** (« Répondre ») | Répond à ce message ([Lire une conversation et y répondre](#sc-chat-read)) |
-| **Forward** (« Transférer ») | L'envoie dans une autre conversation. Choisissez la conversation et appuyez sur **Forward** |
+| **Forward** (« Transférer ») | L'envoie dans d'autres conversations. Choisissez-en une ou plusieurs et appuyez sur **Forward** |
 | **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde parmi vos messages marqués d'une étoile, pour vous seul |
 | **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
 | {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
@@ -387,9 +388,10 @@ conversation reste dans votre liste, en lecture seule.
 
 ## Appels {#sc-calls screen=/comms/calls}
 
-Vous pouvez appeler un collègue par internet depuis votre conversation directe avec lui. Les appels sont
-enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puisse être rédigé pour vous.
-**Calls** (« Appels ») liste tous les appels que vous avez passés ou reçus.
+Vous pouvez appeler un collègue par internet depuis votre conversation directe avec lui. Votre entreprise
+peut faire enregistrer les appels, pour qu'un résumé soit rédigé pour vous : la personne qui appelle décide,
+et vous lisez toujours tous les deux si l'appel est enregistré. **Calls** (« Appels ») liste tous les appels
+que vous avez passés ou reçus.
 
 ### Appeler un collègue {#sc-calls-start needs="MOD-64V create"}
 
@@ -398,20 +400,88 @@ enregistrés quand les deux interlocuteurs l'acceptent, pour qu'un résumé puis
    affiche **Calling…** (« Appel… ») et vous entendez une sonnerie douce jusqu'à ce qu'il réponde,
    refuse ou ne réponde pas.
    ![Une conversation directe avec un appel et son résumé](shot:sc-chat-call)
-3. Pendant l'appel : **Mute** (« Couper le micro ») ou **Unmute** (« Réactiver le micro ») pour couper ou rétablir votre
-   micro, **Yard noise filter** (« Filtre anti-bruit ») pour atténuer un environnement bruyant,
-   **Minimise Call** (« Réduire l'appel ») pour continuer à utiliser Praxis, et **End Call** (« Raccrocher »)
-   pour y mettre fin. Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left**
-   (« 1 minute restante ») s'affiche avant.
-4. À la fin, l'appel apparaît dans la conversation, par exemple **Outgoing voice call** (« Appel vocal
-   sortant ») avec sa durée.
+3. Pendant que ça sonne, **Record This Call** (« Enregistrer cet appel ») est coché quand votre entreprise
+   enregistre les appels. Décochez-le si cet appel ne doit pas être enregistré. Vous pouvez encore activer
+   l'enregistrement pendant l'appel, avec les mêmes mots, mais jamais l'arrêter.
+4. Parlez, avec les boutons ci-dessous.
+5. Appuyez sur **End Call** (« Raccrocher ») pour terminer. L'appel apparaît dans la conversation, par
+   exemple **Outgoing voice call** (« Appel vocal sortant ») avec sa durée.
 
-Quand quelqu'un vous appelle, l'appel sonne avec **Answer** (« Répondre »), **Answer Without Recording**
-(« Répondre sans enregistrer ») et **Decline** (« Refuser »). Si votre navigateur a bloqué le son, appuyez
-sur **Tap to Enable Ring Sound** (« Touchez pour activer la sonnerie »). **Call Settings** (« Paramètres des
-appels »), sur la page Calls, permet à votre appareil de sonner même quand Praxis n'est pas ouvert à l'écran.
+| Sur l'écran d'appel | Ce qu'il fait |
+|---|---|
+| **Mute** (« Couper le micro ») / **Unmute** (« Réactiver le micro ») | Coupe votre micro, ou le rouvre. Votre interlocuteur lit qu'il est coupé |
+| **Noise Filter** (« Antibruit ») | Atténue un endroit bruyant, par exemple un parc à conteneurs |
+| **Sound** (« Son ») | Sur un téléphone, envoie le son vers le haut-parleur, l'écouteur ou un casque. Sur un ordinateur, choisit le haut-parleur. Affiché seulement quand il y a un choix |
+| **Minimise Call** (« Réduire l'appel ») | Met l'appel de côté, pour que vous puissiez utiliser Praxis en parlant |
+| **This call is recorded.** (« Cet appel est enregistré. ») / **This call is not recorded.** (« Cet appel n'est pas enregistré. ») | Toujours à l'écran, pour vous deux |
+
+Votre entreprise choisit l'aspect de l'écran d'appel : une ligne qui vous relie tous les deux, ou une grande
+photo de votre interlocuteur. Les boutons sont les mêmes.
+
+Un appel réduit est un bouton rond. Appuyez dessus pour **Mute**, **Open the Call** (« Ouvrir l'appel ») et
+**End Call**, et sur **Make Smaller** (« Réduire ») pour revenir au bouton. Sur un ordinateur, vous pouvez le
+faire glisser là où il ne cache rien. Sur un téléphone que vous ne touchez pas, l'écran d'appel devient noir
+pour que votre joue n'appuie sur rien : faites glisser pour retrouver les boutons.
+
+Un appel se termine de lui-même au bout de 30 minutes ; **1 minute left** (« 1 minute restante ») s'affiche
+avant. Quand la connexion est coupée, l'appel affiche **Reconnecting…** (« Reconnexion… ») et revient de
+lui-même s'il le peut. Il continue aussi quand vous actualisez la page.
 
 [Vidéo : appeler un collègue](video:sc1-chat-and-calls@02:58)
+
+### Répondre à un appel {#sc-calls-answer}
+
+La sonnerie montre qui appelle et si l'appel sera enregistré. Appuyez sur **Answer** (« Répondre ») ou sur
+**Decline** (« Refuser »). Quand votre conversation avec cette personne est ouverte, les deux mêmes boutons
+sont en haut de celle-ci. Si votre navigateur a bloqué le son, appuyez sur **Tap to Enable Ring Sound**
+(« Touchez pour activer la sonnerie »). **Call Settings** (« Paramètres des appels »), sur la page Calls,
+permet à votre appareil de sonner même quand Praxis n'est pas ouvert à l'écran.
+
+| Quand | Ce que vous voyez et faites |
+|---|---|
+| Vous avez manqué un appel | **Call Back** (« Rappeler ») à côté de l'appel, dans la conversation et dans [Smart Comms · Calls](/comms/calls). Le bouton est là aussi quand la connexion a été perdue |
+| Un deuxième collègue appelle pendant que vous êtes en appel | Appuyez sur **Hold and Answer** (« Mettre en attente et répondre ») pour répondre. La première personne patiente, avec une musique douce. Appuyez sur **Switch Calls** (« Changer d'appel ») pour revenir à elle |
+| Votre téléphone donne le micro à un autre appel | Vous êtes en attente, et votre interlocuteur lit que vous êtes occupé. Appuyez sur **Turn the Microphone On** (« Réactiver le microphone ») s'il ne revient pas de lui-même |
+| Vous êtes en appel sur un autre appareil, ou dans un autre onglet | Une ligne le dit, avec **Continue Here** (« Continuer ici ») et **End Call** (« Raccrocher ») |
+
+Rien n'est entendu ni enregistré pendant qu'un appel est en attente. Il se termine après 5 minutes
+d'attente.
+
+### Les appels de groupe et le partage d'écran {#sc-calls-group}
+
+Ces deux possibilités sont désactivées tant que le support Praxis ne les active pas pour votre entreprise.
+D'ici là, aucun téléphone ne s'affiche en haut d'un groupe, et un appel n'a ni **Add Someone** (« Ajouter une
+personne ») ni **Share Screen** (« Partager l'écran »).
+
+Quand elles sont activées, un appel réunit jusqu'à huit personnes :
+
+1. Ouvrez le groupe dans [Smart Comms · Chat](/comms) et appuyez sur **Start a group call** (« Lancer un
+   appel de groupe ») en haut.
+2. Dans **Start a Group Call** (« Démarrer un appel de groupe »), cochez les personnes à faire sonner. Les
+   autres membres ne sont pas sonnés, mais ils peuvent rejoindre l'appel.
+3. Laissez **Record This Call** (« Enregistrer cet appel ») coché ou non, et appuyez sur **Start Call**
+   (« Démarrer l'appel »).
+
+Pour rejoindre un appel déjà en cours, appuyez sur **Join** (« Rejoindre ») à côté du groupe dans **Chats**
+(« Discussions »), ou dans la conversation. Pour faire entrer un collègue dans un appel à deux, appuyez sur
+**Add Someone** : il continue comme appel de groupe. Appuyez sur **Leave** (« Quitter ») pour partir ; les
+autres continuent de parler.
+
+La personne qui lance l'appel en est l'organisateur, **Host** (« Organisateur »). **Host Options** (« Options de
+l'organisateur ») propose **Mute Everyone** (« Couper tous les micros »), **Lock Microphones** (« Verrouiller
+les micros »), **Stop the Shared Screen** (« Arrêter le partage ») et **End for Everyone** (« Terminer pour
+tous »). Appuyez sur une personne pour couper son micro, pour en faire l'organisateur ou pour la retirer de
+l'appel.
+
+Sur un ordinateur, **Share Screen** montre aux autres l'un de ces choix :
+
+| Choix | Ce que les autres voient |
+|---|---|
+| **This Praxis Page** (« Cette page Praxis ») | La page de Praxis où vous êtes, pendant que vous y travaillez. L'appel et les messages que vous recevez ne sont jamais montrés |
+| **Another Window** (« Une autre fenêtre ») | Tout ce qui est dans la fenêtre que vous choisissez |
+
+Une ligne dit ce que vous partagez, avec **Stop Sharing** (« Ne plus partager »). Ce qui est montré n'est
+jamais enregistré.
 
 ### Relire et envoyer un résumé d'appel {#sc-calls-summary}
 
@@ -450,7 +520,7 @@ Pour vérifier un résumé et l'envoyer :
    `16/12/2026, 23:11 · 17 min 33 s`. **Discard** (« Abandonner ») l'abandonne à la place, après confirmation avec
    **Discard Summary** (« Abandonner le résumé »).
 
-**Show Transcript** (« Afficher la transcription ») affiche chaque mot de l'appel, côte à côte. Quand la
+**Show Transcript** (« Afficher la transcription ») affiche chaque mot de l'appel, avec qui l'a dit. Quand la
 transcription certifiée arrive après l'envoi d'un résumé, **Post Updated Summary** (« Publier le résumé mis à
 jour ») en envoie un nouveau.
 
@@ -462,13 +532,15 @@ jour ») en envoie un nouveau.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **With** (« Interlocuteur ») | Le collègue. Appuyez sur son nom pour ouvrir la fiche de l'appel |
+| **With** (« Interlocuteur ») | Le collègue, ou le groupe, avec la mention **Group** (« Groupe »). Appuyez sur la ligne pour ouvrir la fiche de l'appel |
 | **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` (« 01 déc. 2026, 09:12 ») |
 | **Duration** (« Durée ») | La durée de l'appel, par exemple `4 min 12 s`. Vide pour un appel resté sans réponse |
-| **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Sans réponse »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Ligne occupée »), **Connection failed** (« Échec de la connexion ») ou **Ended at the time limit** (« Terminé à la limite de durée ») |
+| **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Sans réponse »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Ligne occupée »), **Connection lost** (« Connexion perdue »), **Connection failed** (« Échec de la connexion »), **Could not connect** (« Connexion impossible »), **Ended at the time limit** (« Terminé à la limite de durée »), **Ended on hold** (« Terminé en attente ») ou **Became a group call** (« Devenu un appel de groupe ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
 
-**Call Settings** (« Paramètres des appels ») ouvre les réglages de sonnerie de cet appareil.
+**Call Back** (« Rappeler »), au bout de la ligne d'un appel manqué, appelle ce collègue. **Call Settings**
+(« Paramètres des appels ») ouvre vos réglages d'appel ([Appels](#set-calls)), par exemple la sonnerie sur cet
+appareil.
 
 #### Messages que vous pouvez voir
 
@@ -477,12 +549,16 @@ jour ») en envoie un nouveau.
 | No calls yet (« Aucun appel pour l'instant ») | Vous n'avez passé ni reçu aucun appel. | Lancez-en un depuis une conversation directe. |
 | No answer (« Sans réponse ») | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
 | Call declined (« Appel refusé ») | Votre collègue a refusé l'appel. | Écrivez-lui. |
-| That person is already on a call (« Cette personne est déjà en appel ») | Sa ligne est occupée. | Réessayez plus tard. |
+| That person is on another call (« Cette personne est sur un autre appel ») | Sa ligne est occupée. | Réessayez plus tard. Votre collègue lira que vous avez appelé. |
+| That person is not taking calls right now. Send them a message instead. (« Cette personne ne prend pas d'appels en ce moment. Envoyez-lui plutôt un message. ») | Elle a activé « ne pas déranger », ou ce sont ses heures calmes. | Écrivez-lui. |
+| You are already on a call (« Vous êtes déjà en appel ») | Vous avez un appel en cours, peut-être sur un autre appareil. | Terminez-le d'abord. |
 | Could not connect the call (« Impossible d'établir l'appel ») | L'appel n'a pas pu être établi. | Vérifiez votre connexion et réessayez. |
-| The call was lost: the connection ended (« La communication a été perdue : la connexion s'est interrompue ») | La connexion internet a été coupée. | Rappelez. |
+| Call ended: the connection was lost (« Appel terminé : la connexion a été perdue ») | La connexion internet a été coupée. | Appuyez sur **Call Back** (« Rappeler ») dans la conversation. |
+| Call ended after 5 minutes on hold (« Appel terminé après 5 minutes en attente ») | L'un de vous est resté trop longtemps sur un autre appel. | Rappelez. |
+| Microphone blocked. Allow it for this site to make and take calls (« Micro bloqué. Autorisez-le pour ce site pour passer et recevoir des appels ») | Votre navigateur ne laisse pas Praxis utiliser le micro. | Autorisez le micro pour ce site dans les réglages de votre navigateur. |
+| No microphone found on this device (« Aucun micro trouvé sur cet appareil ») | Praxis n'a trouvé aucun micro. | Branchez-en un, ou utilisez votre téléphone. |
 | Answered on another device (« Appel pris sur un autre appareil ») | Vous avez répondu sur un autre téléphone ou un autre ordinateur. | Rien. |
-| Their device looks offline: it may not ring until they open the app (« Son appareil semble hors ligne : il risque de ne pas sonner tant que l'application n'est pas ouverte ») | Son téléphone ou son ordinateur n'a pas été vu récemment. | Patientez, ou écrivez-lui. |
-| This call was not recorded, so there is no summary. (« Cet appel n'a pas été enregistré, il n'y a donc pas de résumé. ») | Quelqu'un a répondu sans enregistrer. | Rien. |
+| This call was not recorded, so there is no summary. (« Cet appel n'a pas été enregistré, il n'y a donc pas de résumé. ») | La personne qui a appelé a choisi de ne pas l'enregistrer, ou votre entreprise n'enregistre pas les appels. | Rien. |
 | The transcript could not be produced, so there is no summary. (« La transcription n'a pas pu être produite, il n'y a donc pas de résumé. ») | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
 | Summary sent to the conversation (« Résumé envoyé dans la conversation ») | Votre résumé est publié. | Rien. |
 | Put away. The summary is waiting for you in Calls. (« Mis de côté. Le résumé vous attend dans Appels. ») | Vous avez appuyé sur **Later**. | Ouvrez l'appel dans **Calls** au moment voulu. |
@@ -505,7 +581,7 @@ Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 | **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage`. Le nom d'un client, un numéro de demande, de devis ou de dossier, ou un numéro de conteneur trouvent aussi le courrier qui les concerne |
 | **All Unread** (« Tous les non lus ») | Affiché quand vous avez au moins deux boîtes aux lettres : tous les e-mails écrits par des personnes que vous n'avez pas encore lus, quelle que soit celle de vos adresses qui les a reçus ([Lire tout ce qui est nouveau](#sc-mail-all-unread)) |
 | Vos boîtes aux lettres | Chaque adresse que vous pouvez ouvrir, avec le nombre d'e-mails non lus écrits par des personnes. Appuyez sur une adresse pour ouvrir ou replier ses dossiers : Praxis s'en souvient pour vous. Avec une seule boîte, vous voyez directement ses dossiers. Sur un téléphone, choisissez la boîte dans **Mailbox** (« Boîte aux lettres ») |
-| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi, et ce qui n'a pas pu partir, avec la raison. Un e-mail dont le fichier joint est introuvable y reste : il n'est pas envoyé sans lui |
+| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. À côté de **Drafts** et d'**Outbox**, le nombre est celui des e-mails qui s'y trouvent. **Outbox** contient ce qui est en cours d'envoi, et ce qui n'a pas pu partir, avec la raison. Un e-mail dont le fichier joint est introuvable y reste : il n'est pas envoyé sans lui |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
 | **Arrange By** (« Trier par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
@@ -585,11 +661,38 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
    choisie, et la montre.
 3. Remplissez **To** (« À »), l'objet et votre message. Votre signature est ajoutée pour vous. Dans
    une réponse, gardez l'objet pour rester dans la conversation ; un nouvel objet en ouvre une
-   nouvelle, pour vous et pour vos destinataires.
+   nouvelle, pour vous et pour vos destinataires. Pour écrire dans une conversation que vous avez déjà
+   avec eux, cochez **Attach to an Existing Conversation** (« Rattacher à une conversation existante ») dans
+   un nouvel e-mail et choisissez-la : l'e-mail part comme une réponse dans celle-ci, aux mêmes personnes et
+   sous le même objet.
 4. Pour laisser l'IA l'écrire, saisissez ou dictez ce que vous voulez dire, puis appuyez sur **Write With
    AI** (« Écrire avec l'IA ») : elle transforme vos mots en e-mail. Relisez-le avant l'envoi.
 5. Joignez des fichiers si besoin.
-6. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
+6. Appuyez sur **Send** (« Envoyer »). Pendant quelques secondes, vous pouvez encore annuler l'envoi ;
+   ensuite, l'e-mail part. **More send options** (« Autres options d'envoi ») propose **Send Later** (« Envoyer
+   plus tard ») : l'e-mail attend dans **Outbox** (« Boîte d'envoi ») jusqu'à l'heure choisie, et **Cancel**
+   (« Annuler ») l'y arrête.
+
+La fenêtre qui envoie un document, un relevé ou une relance par e-mail, partout dans Praxis, a le même
+**From** et le même **Attach to an Existing Conversation**.
+
+#### Terminer un brouillon
+
+Ce que vous commencez et fermez est gardé dans **Drafts** (« Brouillons »). Les brouillons écrits dans Outlook
+ou sur votre téléphone y sont aussi, et disent où ils ont été écrits. Appuyez sur **Open** (« Ouvrir ») pour
+votre propre brouillon, ou sur **Continue** (« Continuer ») pour un brouillon écrit ailleurs, terminez-le et
+envoyez-le.
+
+Si un collègue a ouvert ou envoyé le même brouillon d'une boîte d'équipe, Praxis dit qui, et vous demande
+avant de l'ouvrir : **Open Anyway** (« Ouvrir quand même ») ou **Leave It** (« Laisser tel quel »). Quand le
+brouillon a été enregistré de nouveau dans Outlook après que vous l'avez ouvert ici, appuyez sur **Open Newer
+Version** (« Ouvrir la version récente »). Une fois l'e-mail envoyé, le brouillon passe dans **Trash**
+(« Corbeille »), sous **Old Drafts** (« Anciens brouillons »).
+
+#### Quand un e-mail n'est pas parti
+
+Il reste dans **Outbox**, avec la mention **Did Not Send** (« Non envoyé ») et la raison derrière le ⓘ.
+Corrigez la raison et appuyez sur **Send Again** (« Renvoyer »).
 
 [Vidéo : écrire un nouvel e-mail et chercher](video:sc2-mail-and-setup@01:39)
 

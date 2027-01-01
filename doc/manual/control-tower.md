@@ -53,7 +53,7 @@ count at the top, which is always every file in motion.
 | **Date Field** | Which date **From** and **To** look at: **Created Date**, **Updated Date**, **Planned Arrival** or **Planned Delivery** |
 | **From** and **To** | The window of dates, day first, such as `01/12/2026` |
 | **Layer** | **Everything**, **On the Move** (files with a route to draw) or **At a Facility** (work done in one place) |
-| **Location** | **Any Location**, **Verified Only**, or **Needs a Location** for files whose place is not verified yet |
+| **Location** | **Any Location**, **Verified Only**, or **Needs a Location** for files whose place is missing or not verified yet |
 | **Completion** | **Open Only**, or **Include Completed** to bring back finished files |
 | **Page Size** | How many files one page shows: 25, 50 or 100 rows |
 
@@ -116,7 +116,7 @@ not drawn on the map." Fix the place in the file.
 ## Not on the Map {#ct-not-on-map screen=/}
 
 Some open files cannot be drawn: work done in one place, such as warehousing, customs brokerage or
-business representation, and files whose place is not verified yet. They are listed under the map
+business representation, and files whose place is missing or not verified yet. They are listed under the map
 instead, so nothing open is missed.
 
 ![Files that are not on the map](shot:ct-not-on-map)
@@ -124,9 +124,10 @@ instead, so nothing open is missed.
 | Part | What it shows |
 |---|---|
 | A file | Its reference, its service, the facility and the stage it is at |
-| **Needs a Location** | The file names a place that is not verified, so it cannot be drawn. These come first |
+| **Needs a Location** | The file has no place of loading although its service needs one, or its place is not verified, so it cannot be drawn. These come first |
+| A line in orange, such as **Port of loading missing** | What to add to the file. It can also be the departure airport or the departure station |
 | A count, such as "3 to fix" | How many files need a location |
-| **Fix locations in Operations** | Opens [Operations · Files](/operations/files) to verify them |
+| **Fix locations in Operations** | Opens [Operations · Files](/operations/files) to add or verify them |
 
 Press a file to select it on the map, as in [Follow One File](#ct-itinerary). When every open file can be
 drawn, the panel is not shown.

@@ -44,6 +44,7 @@ Appuyez sur sa photo, en haut de la fiche, pour la voir en grand.
 | **New Employee** (« Nouvel employé ») | Ajoute une personne ([Ajouter un employé](#people-new)) |
 | **Import** (« Importer ») | Ajoute ou met à jour plusieurs personnes à partir d'un fichier Excel ([Importer des employés](#people-import)) |
 | L'engrenage | **Required Documents** (« Documents requis ») : les documents que chacun doit avoir dans son dossier ([Choisir les documents exigés](#people-papers-required)) |
+| **Sort by** (« Trier par ») | L'ordre de la liste : par nom, ou par jour de la dernière modification de la fiche, qui figure sous le nom |
 | Un point à côté d'un nom | Cette personne n'a pas encore d'accès |
 
 Des filtres apparaissent au-dessus de la liste quand ils ont quelqu'un à montrer :
@@ -90,6 +91,8 @@ manque. **Fill Them In** (« Les compléter ») ouvre le formulaire. Quand il ne
 | **Attendance** (« Présences ») | Ses journées de travail |
 | **Sanctions** | Ses demandes d'explication et ses sanctions, et si on l'interroge sur ses retards ([Ne plus interroger quelqu'un sur ses retards](#people-lateness)) |
 | **Appraisals** (« Évaluations ») | Ses notes et ses primes |
+
+{needs="MOD-02 approve"} À la fin de **Profile**, **Record Details** (« Détails de la fiche ») dit qui a créé la fiche, qui l'a modifiée en dernier, et quand.
 
 > **Tip:** Dans TEST, un collègue copié de votre vraie entreprise l'indique sur sa fiche : **A real
 > employee, copied from Live**. Ce que vous modifiez reste dans TEST, et la prochaine modification de cette
@@ -296,11 +299,14 @@ classé se trouve en dessous, avec sa copie.
 ### Demander un document à quelqu'un {#people-papers-request needs="MOD-02 edit"}
 
 1. Ouvrez la fiche, appuyez sur **Documents**, puis sur **Request Documents** (« Demander les documents »).
-2. Cochez chaque document, choisissez le jour sous **Send By** (« À envoyer avant le »), et écrivez un
-   **Message** si vous voulez dire pourquoi.
-3. Envoyez la demande. La personne reçoit un e-mail avec un lien qui s'ouvre sans compte, et la demande
+2. Cochez chaque document et choisissez le jour sous **Send By** (« À envoyer avant le »).
+3. Vérifiez l'e-mail : **From** (« De »), **To** (« À ») et **Subject** (« Objet ») sont déjà remplis. Une
+   personne mise en **Cc** ouvre le même lien et peut aussi envoyer des documents. Écrivez un **Message** si
+   vous voulez dire pourquoi.
+4. Appuyez sur **Request Document** (« Demander le document »), ou sur le bouton qui les compte si vous en
+   demandez plusieurs. La personne reçoit un e-mail avec un lien qui s'ouvre sans compte, et la demande
    figure aussi dans **My HR** (« Mon dossier RH »).
-4. **Link Ready** (« Lien prêt ») montre le même lien. Appuyez sur **Copy** (« Copier ») pour l'envoyer par
+5. **Link Ready** (« Lien prêt ») montre le même lien. Appuyez sur **Copy** (« Copier ») pour l'envoyer par
    messagerie à quelqu'un qui n'a pas d'e-mail.
 
 Le lien cesse de fonctionner 30 jours après la date que vous avez donnée. Tant qu'un document est attendu,
@@ -313,11 +319,15 @@ Asking** (« Ne plus demander ») sur sa ligne.
 
 1. Filtrez la liste par Papers to Check, et ouvrez la fiche. Dans **Documents**, le document indique **To
    Check**.
-2. Appuyez sur **Open** (« Ouvrir ») pour le lire.
-3. Appuyez sur **Accept** (« Accepter »). Saisissez son **Document Number** (« Numéro du document »), et
+2. Appuyez sur **View** (« Voir ») pour le lire.
+3. Appuyez sur **Accept** (« Accepter »). **View the File** (« Voir le fichier ») le montre encore. Saisissez son **Document Number** (« Numéro du document »), et
    **Expires On** (« Expire le ») s'il a une date d'expiration. Il passe à **On File**.
 4. S'il ne convient pas, appuyez sur **Reject** (« Rejeter »), écrivez **What Is Wrong** (« Ce qui ne va
    pas »), puis **Send Back** (« Renvoyer »). La personne sait pourquoi et le document lui est redemandé.
+
+Si vous aviez déjà enregistré ce document sans son fichier, l'accepter le complète : une seule ligne, avec la
+copie, le numéro et les dates. Les documents enregistrés auparavant sur deux lignes sont signalés sous
+**Listed Twice** (« Enregistré en double ») : appuyez sur **Merge** (« Fusionner ») pour n'en faire qu'un.
 
 [Vidéo : contrôler un papier reçu](video:emp1-your-people@02:51)
 
@@ -347,6 +357,7 @@ Une image que la personne a choisie elle-même passe toujours en premier à l'in
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | No email address on file. You will get a link to send them by chat. | Il n'y a pas d'adresse où envoyer la demande | Envoyez la demande, puis **Copy** le lien |
+| Enter a valid email address. « Saisissez une adresse e-mail valide. » | L'adresse sous **To** manque ou est mal saisie | Corrigez-la |
 | *Paper* has already been requested from this person | Il est déjà demandé | Attendez, ou appuyez sur **Copy Link** et relancez la personne |
 | They have sent it. Accept or reject it instead | Il est arrivé avant que vous arrêtiez la demande | Vérifiez-le |
 | That file is *x* MB and the limit is 6 MB. | Le fichier est trop lourd | Photographiez-le dans une résolution plus basse, ou joignez un PDF |
@@ -408,9 +419,23 @@ rédige le document à partir de la fiche de la personne et de vos propres texte
 
 La bande du haut liste les contrats à regarder dans les 60 prochains jours : les périodes d'essai et les
 durées déterminées qui se terminent, et ceux dont l'échéance est passée, **Past Its End** (« Terme
-dépassé »), que personne n'a renouvelés ni clos. En dessous se trouvent tous les contrats, le plus récent en
-premier. Un avenant a sa propre ligne. Les anciennes périodes d'un contrat renouvelé, et un brouillon
-inachevé, sont repliés sous le nom : appuyez sur la ligne qui les compte.
+dépassé »), que personne n'a renouvelés ni clos. **Open** (« Ouvrir ») en ouvre un. En dessous se trouvent les
+totaux, **Contracts** (« Contrats »), **Drafts** (« Brouillons »), **Issued** (« Émis »), **Signed**
+(« Signés ») et **Ended** (« Terminés ») : appuyez sur l'un d'eux pour ne voir que ceux-là. Puis une recherche par
+nom, titre ou numéro, et tous les contrats, le plus récent en premier. Un avenant a sa propre ligne. Les
+anciennes périodes d'un contrat renouvelé, et un brouillon inachevé, sont repliés dessous : appuyez sur la
+ligne qui les compte.
+
+Appuyez sur un contrat pour l'ouvrir. Tout se fait sur sa page : un bouton principal, qui est votre prochaine
+étape, **View** (« Voir ») pour le document imprimé, et les trois points pour le reste.
+
+| Colonne | Ce qu'elle montre |
+|---|---|
+| **Employee** (« Employé ») | La personne concernée, et le jour de la dernière modification |
+| **Contract** (« Contrat ») | Son type et son numéro, et les anciennes périodes repliées dessous |
+| **Effective** (« En vigueur ») | Le jour où il commence |
+| **Ends** (« Fin ») | Le jour où il se termine ou s'est terminé, quand il en a un |
+| **Status** (« Statut ») | Où il en est. **Signed on file** (« Signé, au dossier ») : la copie signée est jointe |
 
 | Statut | Ce qu'il signifie |
 |---|---|
@@ -454,7 +479,7 @@ Un contrat peut être préparé, envoyé et signé avant le premier jour de la p
 4. Dans **Clauses**, lisez le texte. Décochez **Include in the Document** (« Inclure dans le document ») pour
    laisser une clause de côté, appuyez sur **Add Clause** (« Ajouter une clause ») pour en écrire une, ou sur
    **Restore Standard** (« Rétablir le standard ») pour annuler vos changements.
-5. Le document à droite est celui qui sera imprimé. **Open PDF** (« Ouvrir le PDF ») l'ouvre seul.
+5. Le document à droite est celui qui sera imprimé. **View** l'ouvre seul.
 
 Une clause marquée **Statutory** (« Prévue par la loi ») suit le Code du travail. Praxis vous avertit quand vous en modifiez une.
 
@@ -463,17 +488,23 @@ Une clause marquée **Statutory** (« Prévue par la loi ») suit le Code du tra
 ### L'émettre, le signer et le classer {#people-contract-sign needs="MOD-12 edit"}
 
 1. Quand la ligne indique **Ready to issue** (« Prêt à émettre »), appuyez sur **Issue Contract** (« Émettre
-   le contrat ») et confirmez. Le texte est fixé à partir de là, et le contrat prend son numéro.
+   le contrat ») et confirmez. Le texte est fixé à partir de là, et le contrat prend son numéro. Si
+   vous appuyez trop tôt, chaque case vide est nommée et la première s'ouvre.
 2. {needs="MOD-12 approve"} Appuyez sur **Sign for the Company** (« Signer pour la société »). Praxis vous
-   demande de prouver que c'est bien vous, comme pour toute signature. L'entreprise signe avant la personne.
+   demande de prouver que c'est bien vous, comme pour toute signature. L'entreprise signe avant la
+   personne, et le contrat porte votre signature et le cachet de la société : une note vous prévient avant de
+   signer s'il vous manque l'un ou l'autre. **Open My Signature** (« Ouvrir Ma signature ») est l'endroit où
+   préparer la vôtre.
    ![L'onglet Signing d'un contrat émis](shot:people-contract-signing)
 3. La personne signe de l'une de ces trois façons :
    - Dans **My HR**, quand elle a un accès ([Contrats](#ws-my-hr-contracts)).
-   - Par e-mail : appuyez sur **Send for Signature** (« Envoyer pour signature ») et choisissez l'adresse.
+   - Par e-mail : appuyez sur **Send for Signature** (« Envoyer pour signature »), qui devient le bouton
+     principal une fois que l'entreprise a signé. Choisissez l'adresse sous **Send To** (« Envoyer à »), vérifiez
+     l'e-mail et appuyez sur **Send** (« Envoyer »).
      Elle lit et signe à partir d'un lien, avec un code envoyé à la même adresse. Le lien s'ouvre dans
      n'importe quel navigateur et ne demande jamais de se connecter. Il dure 7 jours, et un nouvel envoi le
      remplace.
-   - Sur papier : appuyez sur **Print** (« Imprimer »), faites signer, puis **Upload Signed Copy** (« Joindre
+   - Sur papier : dans l'onglet **Signing** (« Signature »), appuyez sur **Print** (« Imprimer »), faites signer, puis **Upload Signed Copy** (« Joindre
      l'exemplaire signé ») et **Mark Signed** (« Marquer comme signé »).
 4. Quand les deux ont signé, le contrat indique **Signed** et l'exemplaire signé se trouve dans la
    [Bibliothèque](/library/documents).
@@ -485,13 +516,15 @@ et joignez la copie plus tard.
 
 ### Renouveler ou modifier un contrat {#people-contract-renew needs="MOD-12 create"}
 
-1. Trouvez le contrat, dans la liste ou dans la bande du haut.
-2. Pour prolonger une durée déterminée, appuyez sur **Renew** (« Renouveler »). Un nouveau brouillon s'ouvre :
+1. Ouvrez le contrat, depuis la liste ou la bande du haut.
+2. Pour prolonger une durée déterminée, appuyez sur les trois points, puis sur **Renew** (« Renouveler »), et
+   confirmez avec **Create the Renewal** (« Créer le renouvellement »). Une fois l'échéance passée, **Renew**
+   est le bouton principal. Un nouveau brouillon s'ouvre :
    il commence le lendemain de la fin de l'ancien, pour la même durée et les mêmes conditions. Modifiez ce
    qui a été convenu, puis émettez-le et faites-le signer. L'ancien contrat se termine quand le nouveau est
    signé.
-3. Pour changer une condition d'un contrat en cours, par exemple le poste ou la rémunération, ouvrez-le et
-   appuyez sur **Amend** (« Modifier par avenant »).
+3. Pour changer une condition d'un contrat en cours, par exemple le poste ou la rémunération, appuyez sur les
+   trois points, puis sur **Amend** (« Modifier par avenant »).
 
 > **Important:** Une fois signé un avenant qui change la rémunération, appuyez dessus sur **Update the
 > Salary** (« Mettre à jour le salaire »). La paie lit la fiche de la personne, pas le contrat.
@@ -499,10 +532,10 @@ et joignez la copie plus tard.
 ### Mettre fin à un contrat {#people-contract-end needs="MOD-12 approve"}
 
 1. Quand quelqu'un part, utilisez [la fin de l'emploi](#people-end) : elle termine le contrat le même jour.
-2. Pour terminer un contrat et garder la personne, appuyez sur **End** (« Fin ») sur sa ligne, ou sur **End
-   Contract** (« Mettre fin au contrat ») dans **More Actions**, et donnez le jour.
+2. Pour terminer un contrat et garder la personne, ouvrez-le, appuyez sur les trois points, puis sur **End
+   Contract** (« Mettre fin au contrat »), et confirmez. Il se termine aujourd'hui.
 
-Un brouillon créé par erreur se supprime avec **Delete Draft** (« Supprimer le brouillon »). Il quitte la
+Un brouillon créé par erreur se supprime de la même façon, avec **Delete Draft** (« Supprimer le brouillon »). Il quitte la
 liste aussitôt. Un contrat émis n'est jamais supprimé : on y met fin.
 
 #### Messages que vous pouvez voir
@@ -516,6 +549,7 @@ liste aussitôt. Un contrat émis n'est jamais supprimé : on y met fin.
 | This contract has been issued: its wording is what the parties were given | Le texte est fixé | Faites un avenant, ou terminez-le et préparez-en un autre |
 | Only a draft can be deleted. This contract was issued: end it instead. | Il a été remis à quelqu'un | Mettez-y fin |
 | Sign for the company first, then send it to the person. | L'entreprise signe en premier | Appuyez sur **Sign for the Company** |
+| Ask an administrator to give you the company seal: this contract carries it. « Demandez à un administrateur de vous confier le cachet de la société : ce contrat le porte. » | Vous pouvez signer, mais vous n'avez pas le cachet de cette société | Demandez le cachet, ou faites signer un collègue qui l'a |
 | Signing by emailed link is switched off for your company | Votre entreprise ne l'utilise pas | Faites signer dans **My HR**, ou sur papier |
 | Add an email address on the employee's file, then send it. | Il n'y a pas d'adresse où l'envoyer | Ajoutez-la sur la fiche |
 | This contract already has a renewal. It is open now. | Quelqu'un l'a déjà préparé | Complétez celui-là |
@@ -532,7 +566,8 @@ contrat, en anglais et en français.
 ### Rédiger les textes de votre entreprise {#people-contract-wording needs="MOD-12 approve"}
 
 1. Dans [Contrats](/hr/employees?view=contracts), appuyez sur **Configure**.
-2. Dans **Wording** (« Textes »), choisissez le type de contrat et la langue. Modifiez les clauses, leur ordre
+2. Dans **Wording** (« Textes »), choisissez le type de contrat et la langue. La langue n'est pas demandée quand
+   les documents du personnel de votre entreprise sont dans une seule langue. Modifiez les clauses, leur ordre
    et leurs mots, puis appuyez sur **Save Wording** (« Enregistrer le texte »). Les nouveaux contrats
    l'utilisent. Les contrats déjà faits gardent le leur.
 3. Pour revenir au texte livré avec Praxis, appuyez sur **Restore Standard** (« Rétablir le standard »).
@@ -553,7 +588,7 @@ une étape d'approbation peut être confiée à un département.
 | **Departments** (« Départements »), **Reporting Lines** (« Liens hiérarchiques ») | L'organigramme par département, ou selon qui rend compte à qui |
 | Le champ de recherche | Trouve une personne, un poste ou un département, et y va |
 | **Expand All** (« Tout déplier »), **Collapse All** (« Tout replier ») | Ouvre ou ferme toutes les branches |
-| **Download PDF** (« Télécharger le PDF ») | L'organigramme sur une page, à imprimer ou à envoyer |
+| **Download PDF** (« Télécharger le PDF ») | L'organigramme sur une page, à imprimer ou à envoyer. Quand vos sociétés sont tenues séparées, choisissez la société à imprimer |
 | **Add Department** (« Ajouter un département ») | En ajoute un. Seulement pour ceux qui peuvent modifier les départements |
 | La case d'un département | Son nom, son responsable et les personnes qui s'y trouvent |
 | **No Department** (« Sans département ») | Les personnes dont la fiche ne nomme aucun département |
@@ -561,6 +596,9 @@ une étape d'approbation peut être confiée à un département.
 Appuyez sur une personne pour voir son statut, son responsable, ceux qui lui rendent compte et si elle a un
 accès. Appuyez sur un département pour voir son code, son responsable, ce à quoi il est rattaché et ses
 membres.
+
+Quand votre groupe tient ses sociétés séparées, chacun ne voit que la sienne, et le CEO de l'autre société est en
+haut de l'organigramme, avec le nom de cette société.
 
 [Vidéo : l'organigramme](video:emp1-your-people@05:34)
 
@@ -581,7 +619,8 @@ responsable qui l'a reçue.
 ### Ajouter ou modifier un département {#people-org-department needs="MOD-67 edit"}
 
 1. {needs="MOD-67 create"} Appuyez sur **Add Department**. Donnez son nom ; le code est proposé. **Sits
-   Under** (« Rattaché à ») est le département au-dessus.
+   Under** (« Rattaché à ») est le département au-dessus. Quand vos sociétés sont tenues séparées, choisissez la
+   sienne sous **Company** (« Société »), ou **Every Company** (« Toutes les entreprises »).
 2. Pour en modifier un, appuyez dessus, puis sur **Rename** (« Renommer »), **Set Head** (« Définir le
    responsable ») ou **Move Department** (« Déplacer le département »). La fenêtre dit ce qui suit : qui peut
    voir les dossiers du département, et qui approuve pour lui.
@@ -647,12 +686,13 @@ Dans TEST, seul l'organigramme change. Ce que chacun peut voir et approuver se d
 
 ```legend people-contract-draft
 1: Fixe le texte, une fois tout complété
-2: Le document seul
+2: Le document imprimé seul
+3: Tout le reste
 ```
 
 ```legend people-contract-signing
 1: L'entreprise signe en premier
-2: Puis la personne, à partir d'un lien reçu par e-mail
+2: L'envoie ensuite à la personne, et tout le reste
 3: Ou sur papier : imprime le contrat à signer
 ```
 

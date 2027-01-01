@@ -2,7 +2,7 @@
 title: People & HR · Pay and Performance
 area: hr
 summary: The monthly payroll step by step, the Pay List, what to do when a payroll is wrong, deductions and salary advances. Then performance reviews: rounds, ratings, disagreements, rewards and the KPI templates.
-covers: client/src/features/hr/payroll.tsx, client/src/features/hr/payroll-run.tsx, client/src/features/hr/payroll-left-off.tsx, client/src/features/hr/payroll-payment.tsx, client/src/features/hr/payroll-pay-list.tsx, client/src/features/hr/payroll-correction.tsx, client/src/features/hr/payroll-deductions.tsx, client/src/features/hr/payroll-shared.ts, client/src/features/hr/appraisal.tsx, client/src/features/hr/appraisal-round.tsx, client/src/features/hr/appraisal-review.tsx, client/src/features/hr/appraisal-dispute.tsx, client/src/features/hr/appraisal-kpi-line.tsx, client/src/features/hr/appraisal-sources.ts, client/src/features/hr/appraisal-evidence.ts, src/modules/hr/payroll, src/modules/hr/appraisal
+covers: client/src/features/hr/payroll.tsx, client/src/features/hr/payroll-run.tsx, client/src/features/hr/payroll-run-actions.tsx, client/src/features/hr/use-payroll-approval.ts, client/src/features/hr/payroll-left-off.tsx, client/src/features/hr/payroll-payment.tsx, client/src/features/hr/payroll-pay-list.tsx, client/src/features/hr/payroll-correction.tsx, client/src/features/hr/payroll-deductions.tsx, client/src/features/hr/payroll-shared.ts, client/src/features/hr/appraisal.tsx, client/src/features/hr/appraisal-round.tsx, client/src/features/hr/appraisal-review.tsx, client/src/features/hr/appraisal-reward.tsx, client/src/features/hr/appraisal-dispute.tsx, client/src/features/hr/appraisal-kpi-line.tsx, client/src/features/hr/appraisal-sources.ts, client/src/features/hr/appraisal-evidence.ts, src/modules/hr/payroll, src/modules/hr/appraisal
 ---
 
 This chapter holds the two pages where work turns into money and into a mark. **Payroll** prepares the
@@ -26,6 +26,9 @@ These are the roles a new company starts with. Your company can change them in
 | Every other role | Only their own payslips and reviews, in **My HR** | Their own ratings and answers |
 | Whoever is somebody's line manager | The reviews of the people who report to them, in **My HR** | They rate those people ([Rate Your Team](#ws-rate-team)) |
 
+Whoever may approve on a page also sees **Record Details** at the end of each payroll and each review: who
+created it, who changed it last, and when.
+
 Nobody decides about their own pay. You cannot record an advance for yourself, correct your own payslip,
 rate yourself or give yourself a reward: a colleague with the same right must do it.
 
@@ -44,7 +47,7 @@ that opens or starts the next one. A company with a single unfinished payroll sh
 | Part | What it is for |
 |---|---|
 | **Current Run** | The month each company is working on |
-| **Run History** | Every payroll, with its status, its totals and whether it is in the ledger. Press a line to open it |
+| **Run History** | Every payroll, with its status, its totals and whether it is in the ledger. **Sort by** puts them in another order. Press a line to open it |
 | **Deductions** | Advances, loans and everything else taken from pay ([Deductions](#pay-deductions)) |
 | **Rates** | The CNPS and tax rates in force ([Updating Rates for a New Finance Law](#rates-where)) |
 | **New Run** | Starts a month |
@@ -59,9 +62,11 @@ A payroll moves through these steps, shown at the top of its page:
 | **Computed** | Everybody has a payslip. It can be computed again as often as you like | Check it, then submit it |
 | **Submitted** | It waits for approval. The figures are fixed | Approve or reject |
 | **Approved** | The figures are agreed | Validate it |
-| **Validated** | It is in the ledger, the payslips are sealed, and people see them in My HR | Ask Finance to pay |
+| **Validated** | It is in the ledger, the payslips are sealed, and people see them in My HR. Its payment request is made | Finance approves it and pays |
 | **Paid** | The money has gone out | Send the payslips |
 | **Rejected** | It was turned down. Nothing was posted | Start the month again |
+
+The payroll's page has one main button, which is the next step for you. The rest is behind the three dots.
 
 [Watch: the Payroll page and its rates](video:emp4-pay-and-performance@00:23)
 
@@ -91,7 +96,8 @@ the month. If the first payroll took too much, the line gives it back.
    **New Run**, pick the **Entity** and the **Month**, then press **Create Run**.
 3. Press **Compute Payslips**. Everybody employed that month gets a payslip.
 4. Read the checks, then the payslips ([Check a Payroll](#pay-check)).
-5. If you change something, a salary or a day of attendance, come back and press **Recompute**.
+5. If you change something, a salary or a day of attendance, come back and press **Recompute**. It is the
+   main button when the change touches this payroll, and behind the three dots the rest of the time.
 6. Press **Submit for Approval**.
 
 Started the wrong month? While it is **Open** or **Computed**, press the three dots, then **Discard
@@ -160,11 +166,18 @@ Employee** their record.
 1. Open the payroll. It reads **Submitted**.
 2. Press **Approve**, or press **Reject** and then **Reject Run**.
 
-If your company has an approval chain for payroll ([Approval Chains](#ctl-chains)), the page says
-**Waiting for Approval** and with whom. The answer is then given in [Approvals](#ctl-approvals), and the
-payroll moves on by itself.
+Only the person whose turn it is sees the two buttons. Everybody else reads who the payroll waits for. The
+payroll is in [Approvals](#ctl-approvals) too, and can be answered from there.
 
-A rejected payroll is not lost: open it and press the button that starts the month again.
+- With no approval chain, anybody who may approve payroll can answer, except whoever submitted it. Only the
+  CEO may do both.
+- With an approval chain for payroll ([Approval Chains](#ctl-chains)), each person answers in turn.
+
+A rejected payroll is not lost. With no chain it reads **Rejected**: open it and press the button that starts
+the month again. With a chain it goes back to **Computed**, and **Sent Back by the Approver** gives the reason:
+correct what was wrong, then submit it again.
+
+To reject a payroll already **Approved**, press the three dots, then **Reject**.
 
 ### Validate and Post {#pay-validate needs="MOD-17 approve"}
 
@@ -175,6 +188,8 @@ part of every advance, and puts your name on every payslip.
 2. Press **Validate and Post**, read the total, and confirm.
 3. Confirm that it is you, with your fingerprint or your password.
 
+Its payment request is made at the same moment, and waits for approval ([Follow the Payment](#pay-pay)).
+
 People can now read their payslip in My HR.
 
 A month before your company's accounts start in Praxis is not written in the ledger, and the page says
@@ -182,16 +197,19 @@ A month before your company's accounts start in Praxis is not written in the led
 
 [Watch: approving, then validating](video:emp4-pay-and-performance@01:51)
 
-### Ask Finance to Pay {#pay-pay needs="MOD-17 approve"}
+### Follow the Payment {#pay-pay needs="MOD-17 approve"}
 
-Nobody is paid from this page. You ask, and Finance pays.
+Nobody is paid from this page. Validating the payroll asks Finance for its money, and Finance pays.
 
 ![A payroll validated, waiting to be paid](shot:pay-validated)
 
 1. Open the validated payroll.
-2. Press **Request Payment**. Finance receives a payment request for the total.
-3. Press **Pay List** and give the list to whoever makes the transfers ([The Pay List](#pay-list)).
-4. Follow it under **Payment**: what is to pay, what was asked, what is paid.
+2. Read **Payment**: **To Pay**, **Asked of Finance**, **Paid** and **Not Asked Yet**, then each payment
+   request with its number and where it stands.
+3. If an amount is **Not Asked Yet**, press **Request Payment**, then **Request Payment** again to confirm. It
+   happens when the request could not be made, or was rejected.
+4. Press the three dots, then **Pay List**, and give the list to whoever makes the transfers
+   ([The Pay List](#pay-list)).
 
 The payroll becomes **Paid** by itself when Finance has paid the request in full.
 
@@ -203,7 +221,7 @@ The Pay List says how to pay each person: the bank and the account, the mobile m
 
 ![The Pay List](shot:pay-list)
 
-1. Open a payroll that is **Validated** or **Paid**, and press **Pay List**.
+1. Open a payroll that is **Validated** or **Paid**, press the three dots, then **Pay List**.
 2. Look for **Not on the employee page**. That person has no account on file: add it on the **Pay** tab of
    their record, then open the list again.
 3. Press **Download Excel** or **Download PDF**.
@@ -230,6 +248,8 @@ receive it. In TEST nobody receives anything.
 | Message | What it means | What to do |
 |---|---|---|
 | A deduction in this payroll was paused or cancelled after it was computed: *names*. | The figures were approved with that deduction in them | Resume the deduction, or reject the payroll and start it again |
+| You submitted this payroll, so someone else must approve it. | Nobody approves a payroll they sent | Ask another person who approves payroll |
+| Validated, but its payment is not requested yet: *reason* | The payroll is valid, and its payment request could not be made | Put the reason right, then press **Request Payment** on the payroll |
 | The payroll was not posted | The ledger refused it, for the reason given. Nothing changed | Give the reason to your accountant, then validate again |
 | Validated. The payslips are not sealed: you have not been given this company's seal. | The payroll is valid. The payslips carry no seal | Ask whoever manages signatures to give you the seal ([Company Seals](#ws-company-seals)) |
 | The Pay List is ready once the payroll is validated. | The figures can still change | Validate first |
@@ -295,9 +315,14 @@ employees send from My HR are at the top.
 | **Advance Requests** | What colleagues have asked for. **To Decide** waits for you. **Not Signed Yet** waits for them |
 | **Outstanding** | All that is still owed |
 | **Next Payroll Takes** | What the next payroll takes back |
-| **Not Paid Out** | Advances agreed whose money the person has not received |
+| **All Deductions**, **Active** | Every deduction, and those payroll is taking |
 | **On Hold** | Deductions paused |
+| **Not Paid Out** | Advances agreed whose money the person has not received |
 | **Without Authority** | Deductions with no signed agreement or court order |
+| **Settled**, **Cancelled** | Those taken back in full, and those stopped for good |
+
+From **All Deductions** on, each total filters the list when you press it. You can also search for a name, or
+choose a **Kind**. Press a deduction to open it: everything about it is done in its window.
 
 There are seven kinds:
 
@@ -348,8 +373,8 @@ Use it when the agreement was made on paper.
 3. Say **Over How Many Months**, and the month it starts. An acompte has no months: it comes back at once.
 4. If the person already has the money, tick **The money was already handed over** and give the date.
 5. Add the scan under **Signed Agreement**. An acompte does not need one.
-6. Press **Record Advance**.
-7. If they do not have the money yet, press **Request Payment** on the new line. Finance is asked to pay.
+6. Press **Record Advance**. The advance opens.
+7. If they do not have the money yet, press **Request Payment** in its window. Finance is asked to pay.
 
 [Watch: an advance agreed on paper](video:emp4-pay-and-performance@03:13)
 
@@ -364,13 +389,16 @@ Use it when the agreement was made on paper.
 
 ### Change, Pause or Cancel a Deduction {#pay-deduction-change needs="MOD-17 approve"}
 
-- To change the months, the amount taken each month or the start, press the person's name, change it, then
-  press **Save**.
-- To stop it for a time, press **Pause**. Press **Resume** when it should go on.
+Press the deduction in the list to open it.
+
+- To change the months, the amount taken each month or the start, change it in the window, then press
+  **Save**.
+- To stop it for a time, press the three dots, then **Pause**. Press **Resume** there when it should go on.
 - To stop it for good, press the three dots, then **Cancel Deduction**, and write the reason. What was
   taken stays taken. If the person already had the money, they keep what is left.
-- To add the signed agreement or the court order later, press the three dots, then **Attach the Paper**.
-- If you gave the money yourself, outside Praxis, press the three dots, then **Mark as Paid Out**.
+- To add the signed agreement or the court order later, add the scan under **Evidence**, then press **Save**.
+- If you gave the money yourself, outside Praxis, press the three dots, then **Mark as Paid Out**, and give the
+  day.
 
 A change after the payroll was computed asks for a **Recompute**.
 
@@ -378,7 +406,7 @@ A change after the payroll was computed asks for a **Recompute**.
 
 | Message | What it means | What to do |
 |---|---|---|
-| No signed instrument on file | The deduction has no agreement and no court order | **Attach the Paper**, or go on knowing it can be challenged |
+| No signed instrument on file | The deduction has no agreement and no court order | Open the deduction and add the paper under **Evidence**, or go on knowing it can be challenged |
 | These instalments never clear the deduction. | The amount each month is too small for the months given | Raise one of them |
 | The employee has not signed this request yet | Their signature is missing, so it cannot be approved | Ask them to sign it in My HR |
 | A payment request *number* already covers this advance. Marking it as paid outside would pay it twice. | Finance has been asked | Let Finance pay it |
@@ -399,7 +427,7 @@ can follow, paid with the next payroll.
 | **New Round** | Starts a round ([Start a Round](#hr-appraisal-new-round)) |
 | **Appraisals**, **Succession Plans** | The two views of the page. The second is explained in [Succession Plans](#hiring-succession) |
 | **Rounds** | The six latest rounds: the stage, the period, and how many people have rated themselves or been settled. A button shows the older ones |
-| **Ratings** | Every KPI that has a rating: the person, the rating out of 5, its weighted score and any reward |
+| **Ratings** | Every KPI that has a rating: the person, the rating out of 5, its weighted score and any reward. The totals **No Reward**, **Reward to Be Paid** and **Reward Paid** filter the list. Press a line to open the review |
 
 A round moves through four stages, in this order, and never back:
 
@@ -448,7 +476,7 @@ template afterwards does not change a round already started.
 Only while the round is **Open**.
 
 1. On the round, press **Reviews**, then press the person's name.
-2. Press **Add KPI** to give them one more, the cross beside a KPI to remove it, or type another weight.
+2. On the page that opens, press **Add KPI** to give them one more, the cross beside a KPI to remove it, or type another weight.
 3. Bring the weights back to 100%. Scoring does not start until everybody's do.
 
 ### Move a Round to Its Next Stage {#hr-appraisal-stage needs="MOD-13 approve"}
@@ -478,7 +506,8 @@ never replaced, and a submitted review is not touched, so it is safe to press it
 
 ### Rate a Person's Review {#hr-appraisal-review needs="MOD-13 edit"}
 
-1. On a round in **Scoring**, press **Reviews**, then press the person's name.
+1. On a round in **Scoring**, press **Reviews**, then press the person's name. Their review opens on its own
+   page.
    ![A review being scored](shot:pay-review)
 2. For each KPI, read **Self** (their own rating) and **Evidence** (what the records say).
 3. Type your rating in **Rating**. If you leave it empty, the evidence is used.
@@ -492,8 +521,8 @@ never replaced, and a submitted review is not touched, so it is safe to press it
 When some KPIs score low, the review names them, with the [training sessions](#hiring-trainings) coming up.
 
 The person sees nothing until the round is released. Until then, somebody who can approve appraisals can
-open the review and press **Send Back to Draft** to correct it, or **Take Out of the Round** for a person
-who should not be in it.
+open the review, press the three dots, then **Send Back to Draft** to correct it, or **Take Out of the Round**
+for a person who should not be in it.
 
 [Watch: rating somebody's work](video:emp4-pay-and-performance@04:10)
 
@@ -516,16 +545,18 @@ with them before you write.
 ### Recommend a Reward {#hr-appraisal-reward needs="MOD-13 approve"}
 
 1. Open [People & HR · Appraisals](/hr/appraisals).
-2. Under **Ratings**, press **Recommend Reward** on the KPI.
-3. Type the **Reward Amount (XAF)**, and a **Label** to print on the payslip if you want one.
+2. Under **Ratings**, press the person's line. Their review opens.
+3. In the **Reward** column, press **Recommend Reward** on the KPI.
+4. Type the **Reward Amount (XAF)**, and a **Label** to print on the payslip if you want one.
    Left empty, the payslip prints the words shown in grey, with the name of the round.
-4. Press **Recommend Reward**. The rating shows the amount and the month that will pay it.
+5. Press **Recommend Reward**. The rating shows the amount and the month that will pay it.
 
 It is added to the person's gross pay and taxed. If that month is already computed, open the payroll and
 press **Recompute**.
 
 To change it before it is paid, press **Adjust Reward**, then change the amount or press **Withdraw
-Reward**. Once a validated payroll has paid it, it reads **Locked**.
+Reward**. Once a validated payroll has paid it, it reads **Paid**, with the amount and the month, and it can no
+longer be changed.
 
 [Watch: recommending a reward](video:emp4-pay-and-performance@05:01)
 
@@ -664,7 +695,7 @@ do:
 crop: viewport
 marks:
   1: button "Submit for Approval" | Sends it for approval
-  2: button "Recompute" | Works everything out again
+  2: button "Payroll actions" | Recompute it, or discard it
   3: heading "Pre-flight Checks" | What to look at first
   4: heading "Who Is Owed What" | CNPS, the tax office and the staff
   5: heading "Against Last Month" | What changed since the month before
@@ -702,10 +733,9 @@ do:
   - wait: 1500
 crop: viewport
 marks:
-  1: button "Request Payment" | Asks Finance to pay the total
-  2: button "Pay List" | How to pay each person
-  3: heading "Payment" | What was asked and what is paid
-  4: button "Payroll actions" | Cancel this payroll
+  1: button "Request Payment" | Asks Finance for what is not asked yet
+  2: heading "Payment" | What was asked and what is paid
+  3: button "Payroll actions" | The Pay List, or cancel this payroll
 ```
 
 ```shot pay-list
@@ -717,7 +747,8 @@ do:
   - click: button "Open October 2026 Run"
   - wait: text "Pre-flight Checks"
   - wait: 1500
-  - click: button "Pay List"
+  - click: button "Payroll actions"
+  - click: text "Pay List"
   - wait: dialog
   - wait: 1500
 crop: modal
@@ -831,7 +862,7 @@ marks:
   2: button "New Round" | Starts a round
   3: button "Reviews" | The people in the round
   4: button "Release" | Moves the round on
-  5: button "Recommend Reward" | Paid with the next payroll
+  5: css=button[aria-label^="Reward to Be Paid"] | Paid with the next payroll
 ```
 
 ```shot hr-appraisal-new-round
@@ -859,10 +890,10 @@ device: desktop
 do:
   - click: button "Reviews"
   - wait: 1000
-  - click: button:has-text("Carine Fokou")
-  - wait: dialog
-  - wait: 1200
-crop: modal
+  - click: a:has-text("Carine Fokou")
+  - wait: button "Submit Review"
+  - wait: 1500
+crop: viewport
 marks:
   1: th:has-text("Self") | Their own rating
   2: th:has-text("Evidence") | What the records say
@@ -879,10 +910,10 @@ device: desktop
 do:
   - click: button "Reviews" 3
   - wait: 1000
-  - click: button:has-text("Lydie Abena")
-  - wait: dialog
-  - wait: 1200
-crop: modal
+  - click: a:has-text("Lydie Abena")
+  - wait: button "Answer and Finalise"
+  - wait: 1500
+crop: viewport
 marks:
   1: text "The employee disputes this review" | What they wrote
   2: form textarea | They read it in My HR
