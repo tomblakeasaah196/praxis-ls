@@ -10,6 +10,7 @@ import { RequestPaymentDialog } from "@/components/request-payment-dialog";
 import { StateTiles } from "@/components/state-tiles";
 import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { DateField } from "@/components/ui/date-field";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -63,6 +64,10 @@ function FileDeclarationForm({
   const [dueOn, setDueOn] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** Refused, because a payment request asks for it: what was said, and that request. */
+  const [paying, setPaying] = React.useState<{ said: string; request: string } | null>(null);
+  const navigate = useNavigate();
+  const canOpen = useCanOpenRoute();
   const [confirm, overDialog] = useConfirm();
 
   React.useEffect(() => {
@@ -74,6 +79,7 @@ function FileDeclarationForm({
     setTo("");
     setDueOn("");
     setError(null);
+    setPaying(null);
   }, [open]);
 
   const validPeriod = /^\d{4}(-\d{2})?$/.test(periodCode);
@@ -82,6 +88,7 @@ function FileDeclarationForm({
   async function submit(loseApproval = false): Promise<void> {
     setBusy(true);
     setError(null);
+    setPaying(null);
     try {
       await fin.fileDeclaration({
         entity_id: entityId || undefined,
@@ -95,6 +102,7 @@ function FileDeclarationForm({
       onFiled();
       onClose();
     } catch (e) {
+      const request = e instanceof ApiError && e.code === "RETURN_BEING_PAID" && (e.details as { cash_request_id?: string } | undefined)?.cash_request_id;
       // Approved already: what was approved is its amount, so its approval goes with it.
       if (e instanceof ApiError && e.code === "APPROVAL_LOST" && !loseApproval) {
         const due = Number((e.details as { amount_due?: string | number | null } | undefined)?.amount_due) || 0;
@@ -109,7 +117,8 @@ function FileDeclarationForm({
           cancelLabel: tr("Keep the Approved One"),
         });
         if (sure) return submit(true);
-      } else setError(errMsg(e));
+      } else if (request) setPaying({ said: errMsg(e), request: `${CASH_REQUEST_BASE}/${request}` });
+      else setError(errMsg(e));
     }
     setBusy(false);
   }
@@ -185,6 +194,16 @@ function FileDeclarationForm({
           </Field>
         </div>
         {error && <ErrorState message={error} />}
+        {paying && (
+          <Callout tone="warn" title={tr("Stop Its Payment First")}>
+            <p>{paying.said}</p>
+            {canOpen(paying.request) && (
+              <Button type="button" size="sm" className="mt-2" onClick={() => navigate(paying.request)}>
+                {tr("Open the Payment Request")}
+              </Button>
+            )}
+          </Callout>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
