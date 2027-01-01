@@ -1458,7 +1458,7 @@ export declare namespace officeRegion {
 export declare namespace paperSubjects {
   type Style = "SLASHES" | "SENTENCE" | "ACTION_FIRST";
   type Ask =
-    | "SIGN" | "SIGN_REMINDER" | "SIGNING_CODE" | "SIGNED_COPY"
+    | "SIGN" | "SIGN_REMINDER" | "SIGN_AGAIN" | "SIGNING_CODE" | "SIGNED_COPY"
     | "ANSWER" | "ACCEPTED" | "RECEIVED" | "CONFIRM_RECEIPT";
   type Input = { paper: string; number?: string | null; ask?: Ask | null; language?: string | null; style?: string | null };
   const SUBJECT_STYLES: readonly Style[];

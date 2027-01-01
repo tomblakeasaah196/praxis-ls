@@ -7,8 +7,7 @@ import { Stepper, type Step } from "@/components/ui/stepper";
 import { cn } from "@/lib/cn";
 import { ErrorState, SuccessState } from "@/components/state";
 import { ArrowRightIcon } from "@/components/ui/icons";
-import type { QuoteRequest } from "@/lib/intake-api";
-import { sendQuoteRequest } from "@/lib/quote-intake";
+import { quoteRequests, type QuoteRequest } from "@/lib/intake-api";
 import type { HumanState } from "@/components/site/human-check";
 
 /** The bot check (website v2, PR 2), loaded apart so the quote page's first
@@ -20,7 +19,7 @@ const HumanCheck = React.lazy(
 );
 import type { PlacePick } from "@/lib/places-api";
 import type { PlaceKind, PortChoice } from "@/lib/port-search";
-import { useIntake } from "@/lib/use-intake";
+import { sendIntake, useIntake } from "@/lib/use-intake";
 import { useWizardDraft } from "@/lib/use-wizard-draft";
 import { getLang } from "@/lib/i18n";
 import { pickText, type QuoteFormService } from "@/lib/services-api";
@@ -325,7 +324,7 @@ export function QuoteWizard({
     send: (body, startedAt) => {
       if (door) return door.send(body);
       const q = body as QuoteRequest;
-      return sendQuoteRequest(q, startedAt, (pct) => docs.setAllProgress(pct));
+      return sendIntake(quoteRequests, q, startedAt, (pct) => docs.setAllProgress(pct));
     },
     onRateLimited: t("site.quote.limited"),
     onFailed: t("site.quote.err"),

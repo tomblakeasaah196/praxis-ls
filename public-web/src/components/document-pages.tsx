@@ -86,7 +86,7 @@ export function DocumentPages({
   );
 }
 
-/** The usual words, from a page's own dictionary section (`<section>.pages.*` and `<section>.download`). */
+/** The usual words, from a page's own dictionary section (`<section>.pages.*`), with the button both links share. */
 export function useDocumentPagesWords(section: string): DocumentPagesWords {
   const { t } = useTranslation();
   return {
@@ -95,6 +95,6 @@ export function useDocumentPagesWords(section: string): DocumentPagesWords {
     failed: t(`${section}.pages.failed`),
     more: t(`${section}.pages.more`),
     retry: t("common.retry"),
-    download: t(`${section}.download`),
+    download: t("site.signing.download"),
   };
 }

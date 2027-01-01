@@ -1,8 +1,31 @@
 import * as React from "react";
-import { PublicApiError } from "./api";
-import { tStatic } from "./i18n";
-import { fieldErrorsOf, type Trap } from "./intake-api";
-import { isHumanCheckCode } from "./human-check";
+import { buildUrl, PublicApiError } from "./api";
+import { getLang, tStatic } from "./i18n";
+import { cleanIntake, fieldErrorsOf, HUMAN_ACTION_FOR, type IntakeReceipt, type Trap } from "./intake-api";
+import { HUMAN_HEADER, isHumanCheckCode, takeHumanToken } from "./human-check";
+import { postWithProgress } from "./post-with-progress";
+
+/**
+ * Send one of the site's forms, with its documents when it carries some: that
+ * body is megabytes of base64 on a phone, so `onProgress` says how far it is.
+ * Without documents it is the form's own `send`. The bot check and the language
+ * the visitor reads in travel the same way in both.
+ */
+export function sendIntake<B extends { documents?: unknown[] }>(
+  form: { path: keyof typeof HUMAN_ACTION_FOR; send: (body: B, startedAt?: number) => Promise<IntakeReceipt> },
+  body: B,
+  startedAt: number | undefined,
+  onProgress: (pct: number) => void,
+): Promise<IntakeReceipt> {
+  if (!body.documents?.length) return form.send(body, startedAt);
+  const human = takeHumanToken(HUMAN_ACTION_FOR[form.path]);
+  return postWithProgress<IntakeReceipt>(
+    buildUrl(form.path, { lang: getLang() }),
+    cleanIntake(body, startedAt),
+    onProgress,
+    human ? { [HUMAN_HEADER]: human } : {},
+  );
+}
 
 /**
  * The state every intake form shares: a busy flag, one error line, per-field

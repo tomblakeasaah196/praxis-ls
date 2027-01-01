@@ -31,6 +31,7 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { SendForSignatureModal, SignatureChainOnRecord, SignDocumentModal, SignaturesOnRecord } from "./sign-document";
+import { ReturnedCopyOnRecord } from "./returned-copy";
 
 const REF = "transit_order:to-1";
 
@@ -101,6 +102,61 @@ describe("a request sent to several people", () => {
     show(<SignatureChainOnRecord entityRef={REF} />, undefined, [{ request_id: "r-1", status: "PARTIALLY_SIGNED", signed_count, party_count: 2, expires_at: null, waiting_for }]);
     expect(await screen.findByText(line as string)).toBeInTheDocument();
     expect(Boolean(screen.queryByRole("button", { name: "Send Next Link" }))).toBe(canSend);
+  });
+
+  describe("the signed copy a client sent back (SIG-27)", () => {
+    const back = (over = {}) => [{
+      request_id: "r-1", status: "SENT", signed_count: 0, party_count: 1, expires_at: null,
+      waiting_for: { full_name: "Peter Example", party_kind: "COUNTERPARTY", status: "VIEWED" },
+      returned_copy: { ingest_id: "in-1", name: "Peter Example", files: [{ doc_id: "d-1", name: "page-1.pdf", at: "2026-12-31T09:00:00Z" }, { doc_id: "d-2", name: null, at: "2026-12-31T09:00:00Z" }] },
+      ...over,
+    }];
+
+    it("is opened, then confirmed after the question", async () => {
+      const user = userEvent.setup();
+      const onChanged = vi.fn();
+      show(<SignatureChainOnRecord entityRef={REF} onChanged={onChanged} />, undefined, back());
+      expect(await screen.findByText("Peter Example sent back the signed copy.")).toBeInTheDocument();
+      // It is our turn: nothing says we wait for them.
+      expect(screen.queryByText("Waiting for Peter Example to sign.")).toBeNull();
+      expect(screen.getByRole("button", { name: "View page-1.pdf" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "View Page 2" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Confirm the Signed Copy" }));
+      expect(h.sent).toEqual([]);
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm the Signed Copy" }));
+      await waitFor(() => expect(h.sent).toEqual(["/signatures/copies/in-1/confirm"]));
+      expect(h.bodies["/signatures/copies/in-1/confirm"]).toEqual({});
+      await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    });
+
+    it("a delivery note takes what they wrote on it", async () => {
+      const user = userEvent.setup();
+      show(<ReturnedCopyOnRecord entityRef="delivery_note:dn-1" asked onChanged={() => {}} />, undefined, back());
+      await user.click(await screen.findByRole("button", { name: "Confirm the Signed Copy" }));
+      const asked = await screen.findByRole("dialog");
+      await user.type(within(asked).getByLabelText(/Comments Written on It/), "Two boxes wet.");
+      await user.click(within(asked).getByRole("button", { name: "Confirm the Signed Copy" }));
+      await waitFor(() => expect(h.bodies["/signatures/copies/in-1/confirm"]).toEqual({ comments: "Two boxes wet." }));
+    });
+
+    it("is refused only with a reason, which the client reads", async () => {
+      const user = userEvent.setup();
+      show(<ReturnedCopyOnRecord entityRef={REF} asked onChanged={() => {}} />, undefined, back());
+      await user.click(await screen.findByRole("button", { name: "Refuse the Copy" }));
+      const asked = await screen.findByRole("dialog");
+      await user.click(within(asked).getByRole("button", { name: "Refuse the Copy" }));
+      expect(h.sent).toEqual([]);
+      await user.type(within(asked).getByLabelText(/What Is Wrong With It/), "The stamp is missing.");
+      await user.click(within(asked).getByRole("button", { name: "Refuse the Copy" }));
+      await waitFor(() => expect(h.bodies["/signatures/copies/in-1/refuse"]).toEqual({ reason: "The stamp is missing." }));
+    });
+
+    it("is read, and not answered, by whoever may not send for signature", async () => {
+      show(<ReturnedCopyOnRecord entityRef={REF} asked onChanged={() => {}} />, ["read"], back());
+      await screen.findByText("Peter Example sent back the signed copy.");
+      expect(screen.queryByRole("button", { name: "Confirm the Signed Copy" })).toBeNull();
+      expect(screen.getByRole("button", { name: "View page-1.pdf" })).toBeInTheDocument();
+    });
   });
 
   it("is cancelled only after the question", async () => {

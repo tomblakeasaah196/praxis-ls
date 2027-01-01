@@ -3,7 +3,8 @@
  * nothing else. The token is the signer's credential; every call carries it in
  * the path, and `e=sandbox` from the link when the paper is a test.
  */
-import { publicApi, publicGet } from "@/lib/api";
+import { buildUrl, publicApi, publicGet } from "@/lib/api";
+import { postWithProgress } from "@/lib/post-with-progress";
 import type { DocumentPictures } from "@/components/document-pages";
 
 export type SignLang = "fr" | "en";
@@ -38,6 +39,8 @@ export type SignPayload = {
   takes_comments?: boolean;
   /** They chose to sign on paper, and the signed copy is not back yet. */
   paper?: boolean;
+  /** The copy they sent back (SIG-27): we are checking it, or we could not use it and why. */
+  copy?: { state: "RECEIVED" | "REFUSED"; at: string; reason?: string | null } | null;
   decline_reasons: { reason_code: string; label: string }[];
   otp: SignCode | null;
 };
@@ -70,3 +73,9 @@ export const completeSigning = (
   body: { preset_code: string; full_name: string; party_role: string; comments?: string; mark_image_b64?: string; mark_source?: "UPLOADED"; lang: SignLang },
 ) => post<SignDone>(l, "complete", body);
 export const declineSigning = (l: SignLink, body: { reason_code: string; note?: string; lang: SignLang }) => post<unknown>(l, "decline", body);
+/** The copy they signed by hand: one file at a time, a scan or a photo (SIG-27). */
+export function sendSignedCopy(l: SignLink, file: File, onProgress: (pct: number) => void) {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  return postWithProgress<{ received: boolean }>(buildUrl(`${base(l)}/scan`, from(l).query), body, onProgress);
+}
