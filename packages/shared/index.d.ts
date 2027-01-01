@@ -457,7 +457,7 @@ export declare namespace clientPortal {
     document: Partial<Record<"issued_on" | "expires_on" | "issuing_authority", string | null>> | null | undefined,
   ): Array<"expires_on" | "issuing_authority">;
   const messageEmail: z.ZodType<
-    { recipients: string[]; request_key: string }, { recipients: string[]; request_key: string }
+    { recipients: string[]; request_key: string; mail?: EmailChoice }, { recipients: string[]; request_key: string; mail?: EmailChoice }
   >;
 }
 

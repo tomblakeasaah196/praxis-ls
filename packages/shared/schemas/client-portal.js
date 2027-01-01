@@ -20,6 +20,7 @@
  */
 const { z } = require("zod");
 const { uuid, optionalDate, blankToUndefined } = require("./common");
+const emailWindow = require("./email-window");
 
 const boundedText = (max) => blankToUndefined(z.string().trim().max(max));
 
@@ -103,6 +104,8 @@ const messageEmail = z
       .min(1, "Choose who receives it.")
       .max(30),
     request_key: uuid,
+    // The mailbox, the people in copy and the conversation (MAI-40).
+    mail: emailWindow.choice.optional(),
   })
   .strict();
 

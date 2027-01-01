@@ -22,6 +22,8 @@ const { certificateHandlers } = require("../smartcomm/smartcomm.certificate.cont
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { readPermissions } = require("../../middleware/rbac");
+const { sendContext } = require("../operations/_shared/paper-request");
+const { windowOf } = require("../mail/mail/email-window.http");
 const { logger } = require("../../config/logger");
 
 const clientId = (req) => {
@@ -575,10 +577,12 @@ module.exports = {
   }),
   // "Send by email" on a team message (D8): who may receive it, and the send.
   staffChatRecipients: asyncHandler(async (req, res) => {
-    const out = await req.tenantDb((c) => notify.recipientsFor(c, { messageId: uuidOf(req.params.messageId, "messageId") }));
-    res.json({ data: { recipients: out.recipients, thread: out.thread } });
+    const messageId = uuidOf(req.params.messageId, "messageId");
+    const send = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => notify.messageWindow(c, { messageId, tenant: req.tenant, send })) });
   }),
   staffChatEmail: asyncHandler(async (req, res) => {
+    const window = await windowOf(req);
     res.json({
       data: await req.tenantDb((c) =>
         notify.emailTeamMessage(c, {
@@ -588,6 +592,7 @@ module.exports = {
           actor: staff(req),
           tenant: req.tenant,
           env: req.env || "live",
+          window,
         })),
     });
   }),
@@ -719,7 +724,7 @@ module.exports = {
   staffPeopleAdd: asyncHandler(async (req, res) => {
     const cid = staffClientId(req);
     const b = req.body;
-    const window = b.send_invite === false ? null : await authController.inviteWindow(req);
+    const window = b.send_invite === false ? null : await windowOf(req);
     const grant = await req.tenantDb((c) =>
       admin.addPerson(c, {
         clientId: cid, email: b.email, accessScope: b.access_scope, isClientAdmin: b.is_client_admin,
@@ -742,7 +747,7 @@ module.exports = {
       const [current] = await peopleWithLogins(req, [grant]);
       if (!current.full_name) throw new AppError("NAME_REQUIRED", "Enter their name.", 422);
     }
-    const window = await authController.inviteWindow(req);
+    const window = await windowOf(req);
     const { moved_from: movedFrom, ...row } = await req.tenantDb((c) =>
       admin.updatePerson(c, {
         clientId: cid, grantId: req.params.id, email: b.email, accessScope: b.access_scope, isClientAdmin: b.is_client_admin,

@@ -61,6 +61,17 @@ jest.mock("../../src/services/email.service", () => ({
     return { messageId: "m" };
   },
 }));
+// The sender's own mailboxes (MAI-40).
+const mockPosted = [];
+jest.mock("../../src/modules/mail/mail/record-conversations", () => ({
+  suggested: async () => null,
+  send: async (m, a) => {
+    if (a.into.refuses) throw a.into.refuses;
+    mockPosted.push(a);
+    return { suppressed: false };
+  },
+}));
+jest.mock("../../src/modules/mail/mail/send-from", () => ({ choices: async () => ({ mailboxes: [], company: "hello@acme.cm", selected: null }) }));
 // A team message's files, read once for every recipient (Send by email, B4).
 jest.mock("../../src/services/storage.service", () => ({
   get: async () => Buffer.from("%PDF-1.4"),
@@ -826,6 +837,48 @@ describe("Send by email (B4)", () => {
     await expect(notify.emailTeamMessage(conn("live"), { messageId: MSG, recipients: ["fails@acme.cm"], requestKey: "k", actor: {}, tenant: TENANT }))
       .rejects.toMatchObject({ code: "EMAIL_FAILED" });
     expect(released).toEqual([5]);
+  });
+
+  const FIRST = { ...ELISHA, email: "first@client.example", full_name: "First Person" };
+  const SECOND = { ...ELISHA, email: "second@client.example", full_name: "Second Person", portal_user_id: "pu-10", language: "fr" };
+  const send = { actor: { user_id: "u-tom" }, mail: (fn) => fn({}), env: "live", slug: "acme" };
+  const both = { messageId: MSG, recipients: ["first@client.example", "second@client.example"], requestKey: "k-1", actor: send.actor, tenant: TENANT };
+
+  test("the window opens on who may receive it, the client's subject and the company's address (MAI-40)", async () => {
+    sendDb({ people: [FIRST, SECOND] });
+    const w = await notify.messageWindow(conn("live"), { messageId: MSG, tenant: TENANT, send });
+    expect(w.recipients.map((r) => r.email)).toEqual(["first@client.example", "second@client.example"]);
+    expect(w.email).toMatchObject({ subject: `${TEAM_MSG.client_name} · ${TEAM_MSG.dossier_ref}`, from: { company: "hello@acme.cm" }, conversation: { suggested: null } });
+    expect(w.email.refs).toEqual([`dossier:${TEAM_MSG.dossier_id}`, `client:${TEAM_MSG.client_id}`]);
+  });
+
+  test("one email each, in each one's language, until somebody is in copy; then one to them all", async () => {
+    sendDb({ people: [FIRST, SECOND] });
+    await notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: {}, into: null } });
+    expect(mockEmails.map((m) => [m.to, m.language])).toEqual([["first@client.example", "en"], ["second@client.example", "fr"]]);
+    mockEmails.length = 0;
+    const out = await notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: { cc: ["boss@client.example"] }, into: null } });
+    expect(mockEmails).toHaveLength(1);
+    expect(mockEmails[0]).toMatchObject({ to: ["first@client.example", "second@client.example"], cc: ["boss@client.example"], language: "en" });
+    expect(mockEmails[0].text).not.toContain("First");
+    expect(out.emailed).toEqual(["first@client.example", "second@client.example"]);
+  });
+
+  test("into a conversation: one email, signed, in that mailbox; a refusal is the mailbox's own, and gives the claims back", async () => {
+    let n = 0;
+    const { released } = sendDb({ people: [FIRST, SECOND], claimed: () => (n += 1) });
+    const into = { thread: { email_thread_id: "th-1" }, subject: "Re: Your container" };
+    await notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: {}, into } });
+    expect(mockEmails).toEqual([]);
+    expect(mockPosted).toHaveLength(1);
+    expect(mockPosted[0]).toMatchObject({
+      signed: true, entityRef: `client:${TEAM_MSG.client_id}`,
+      message: { to: ["first@client.example", "second@client.example"], subject: "Re: Your container", files: [expect.objectContaining({ filename: "BL.pdf" })] },
+    });
+    const { AppError } = require("../../src/utils/errors");
+    const refuses = new AppError("MAILBOX_SIGN_IN", "Connect this mailbox again.", 422);
+    await expect(notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: {}, into: { ...into, refuses } } })).rejects.toBe(refuses);
+    expect(released).toEqual([3, 4]);
   });
 
   test("the shared body is strict: who, and the key that makes it once", () => {

@@ -21,7 +21,7 @@ const aiReviewRequest = clientPortal.reviewRequest.extend({ client_request_id: z
 const aiRequestDocuments = clientPortal.documentRequests.extend({ client_id: z.string().guid() });
 // "Send by email" (D8): the key that makes a retry send once is the
 // assistant's to pass, or minted for this one call.
-const aiMessageEmail = clientPortal.messageEmail.extend({ message_id: z.string().guid(), request_key: z.string().guid().optional() });
+const aiMessageEmail = clientPortal.messageEmail.omit({ mail: true }).extend({ message_id: z.string().guid(), request_key: z.string().guid().optional() });
 module.exports = {
   entity: "portal_access", module_key: "MOD-67", screens: [],
   reads: [
