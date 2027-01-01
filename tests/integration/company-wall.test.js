@@ -343,6 +343,33 @@ d("The company wall", () => {
     expect(await live.list(w.sue, "SELECT employee_id FROM entity_person WHERE employee_id = ANY($1::uuid[])", [[w.ann.staff, w.sue.staff]])).toEqual([w.sue.staff]);
   });
 
+  /** The queue opens for every approver (APP-52): what it lists, what the home page counts, and what its window opens. */
+  it("keeps the other company's leave out of an approver's queue, its count and its window", async () => {
+    const queue = require("../../src/modules/workflow/workflow.repo");
+    const raised = {};
+    for (const p of [w.abe, w.sam]) {
+      const leave = await one("INSERT INTO live.leave_request (employee_id, kind) VALUES ($1, 'leave') RETURNING leave_request_id AS id", [p.staff]);
+      raised[p.user] = await one("INSERT INTO live.approval_task (entity_ref, module_key, status) VALUES ($1, 'MOD-16', 'PENDING') RETURNING approval_task_id AS id", [`leave_request:${leave.id}`]);
+    }
+    const north = raised[w.abe.user].id;
+    const south = raised[w.sam.user].id;
+    // The same right in both companies: only the wall can tell them apart.
+    const seen = (p) => live.as(p, async () => {
+      const viewer = { userId: p.user, roleIds: [], moduleKeys: ["MOD-16"], grants: [], isCeo: p === w.ceo };
+      const rows = await queue.listApprovals(su, { status: "PENDING", limit: 200 }, viewer);
+      const { sql, params } = queue.pendingCount(viewer);
+      const opens = async (id) => (await queue.listApprovals(su, { approval_task_id: id, limit: 1 }, viewer)).length;
+      return {
+        listed: rows.map((r) => r.approval_task_id).filter((id) => [north, south].includes(id)).sort(),
+        counted: (await su.query(sql, params)).rows[0].awaiting - rows.length,
+        opens: [await opens(north), await opens(south)],
+      };
+    });
+    expect(await seen(w.ann)).toEqual({ listed: [north], counted: 0, opens: [1, 0] });
+    expect(await seen(w.sue)).toEqual({ listed: [south], counted: 0, opens: [0, 1] });
+    expect(await seen(w.ceo)).toEqual({ listed: [north, south].sort(), counted: 0, opens: [1, 1] });
+  });
+
   describe("chat, calls, tasks and the audit log", () => {
     const group = async (kind, ...people) => {
       const g = await one("INSERT INTO live.comms_group (name, kind) VALUES ('wall', $1) RETURNING group_id AS id", [kind]);
