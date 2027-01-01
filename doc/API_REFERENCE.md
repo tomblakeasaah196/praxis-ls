@@ -797,6 +797,13 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/compliance/parties/:kind/:partyId/request-options` | — |
 | POST | `/api/tenant/compliance/parties/:kind/:partyId/requests` | — |
 | POST | `/api/tenant/compliance/parties/:kind/:partyId/sync` | — |
+| GET | `/api/tenant/compliance/parties/client/:partyId/email-papers` | — |
+| POST | `/api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/dismiss` | — |
+| GET | `/api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/download` | — |
+| POST | `/api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/match` | — |
+| GET | `/api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/preview` | — |
+| GET | `/api/tenant/compliance/parties/client/:partyId/request-options` | — |
+| POST | `/api/tenant/compliance/parties/client/:partyId/requests` | — |
 | POST | `/api/tenant/compliance/received/:id/approve` | — |
 | POST | `/api/tenant/compliance/received/:id/send-back` | — |
 | POST | `/api/tenant/compliance/requests/:id/chase` | — |
@@ -985,6 +992,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
 | GET | `/api/tenant/delivery-notes/:id/history` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
+| POST | `/api/tenant/delivery-notes/:id/let-through` | — |
 | POST | `/api/tenant/delivery-notes/:id/send` | — |
 | GET | `/api/tenant/delivery-notes/:id/send-defaults` | — |
 | POST | `/api/tenant/delivery-notes/:id/signed-copy` | — |
@@ -1096,6 +1104,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/employees/:id/managers` | — |
 | GET | `/api/tenant/employees/:id/papers` | — |
 | POST | `/api/tenant/employees/:id/papers/link` | — |
+| POST | `/api/tenant/employees/:id/papers/merge` | — |
 | POST | `/api/tenant/employees/:id/papers/requests` | — |
 | POST | `/api/tenant/employees/:id/papers/requests/:requestId/cancel` | — |
 | GET | `/api/tenant/employees/:id/pay` | — |
@@ -1268,6 +1277,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/final-invoices/by-file/totals` | — |
 | GET | `/api/tenant/final-invoices/real-costs` | — |
 | GET | `/api/tenant/final-invoices/sales-vat` | — |
+| GET | `/api/tenant/final-invoices/to-bill` | — |
 
 ### `tenant/financial-dictionary`
 
@@ -2365,10 +2375,12 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/purchase-requests/` | — |
 | POST | `/api/tenant/purchase-requests/` | — |
 | GET | `/api/tenant/purchase-requests/:id` | — |
+| PATCH | `/api/tenant/purchase-requests/:id` | — |
 | POST | `/api/tenant/purchase-requests/:id/transition` | — |
 | GET | `/api/tenant/purchase-requests/mine` | — |
 | POST | `/api/tenant/purchase-requests/mine` | — |
 | GET | `/api/tenant/purchase-requests/mine/:id` | — |
+| PATCH | `/api/tenant/purchase-requests/mine/:id` | — |
 | POST | `/api/tenant/purchase-requests/mine/:id/submit` | — |
 
 ### `tenant/q-tickets`
@@ -2838,6 +2850,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/calls/:id/recording/complete` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/rejoin` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/resume` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/screen` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/show` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/summary` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/discard` | — |
@@ -2906,6 +2919,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/diagnostics/runs/:id/signal` | — |
 | PUT | `/api/tenant/smartcomm/diagnostics/runs/:id/steps/:key` | — |
 | GET | `/api/tenant/smartcomm/erp/:kind/:id` | — |
+| GET | `/api/tenant/smartcomm/erp/kinds` | — |
 | GET | `/api/tenant/smartcomm/erp/search` | — |
 | GET | `/api/tenant/smartcomm/files/:vaultId` | — |
 | GET | `/api/tenant/smartcomm/held-call/` | — |
@@ -2919,6 +2933,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/held-call/recording/complete` | — |
 | POST | `/api/tenant/smartcomm/held-call/rejoin` | — |
 | POST | `/api/tenant/smartcomm/held-call/resume` | — |
+| POST | `/api/tenant/smartcomm/held-call/screen` | — |
 | POST | `/api/tenant/smartcomm/held-call/show` | — |
 | POST | `/api/tenant/smartcomm/held-call/view` | — |
 | GET | `/api/tenant/smartcomm/links/image` | — |
@@ -3012,6 +3027,7 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/supplier-invoices/:id` | — |
 | POST | `/api/tenant/supplier-invoices/:id/match` | — |
 | POST | `/api/tenant/supplier-invoices/:id/post` | — |
+| POST | `/api/tenant/supplier-invoices/:id/refuse` | — |
 | POST | `/api/tenant/supplier-invoices/:id/reverse` | — |
 | POST | `/api/tenant/supplier-invoices/:id/submit` | — |
 | GET | `/api/tenant/supplier-invoices/charges/:id` | — |

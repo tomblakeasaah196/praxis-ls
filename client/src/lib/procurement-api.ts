@@ -26,11 +26,13 @@ export type PurchaseRequest = {
   /** The purchase orders made from it, and how much of it they cover (BIL-13). */
   orders?: { po_id: string; ref: string | null; status: string }[];
   order_state?: CoverState;
+  /** Refused, and not sent again yet: it is a draft to correct. */
+  sent_back?: boolean;
 };
 /** One request as its own page reads it. */
 export type PurchaseRequestRecord = PurchaseRequest & {
   lines: { dictionary_item_id: string | null; label: string | null; qty: number; unit_price: number; ordered: number; to_order: number }[];
-  /** Why it was refused, once it was. */
+  /** Why it came back, until it is sent again. */
   refusal: Refusal | null;
   /** The answer it waits for, and whether it is this reader's. */
   approval: PendingApproval | null;
@@ -39,7 +41,7 @@ export type PurchaseRequestRecord = PurchaseRequest & {
 export type CoverState = "NONE" | "PART" | "ALL";
 export type PurchaseRequestInput = {
   requested_by?: string;
-  scope_id?: string;
+  scope_id?: string | null;
   department?: string;
   justification?: string;
   lines?: {
@@ -51,13 +53,16 @@ export type PurchaseRequestInput = {
 };
 export const createPurchaseRequest = (body: PurchaseRequestInput) =>
   tenant<PurchaseRequest>("/purchase-requests", { method: "POST", body });
+/** Write a draft again, before it is sent or after it came back. The lines given replace the ones it had. */
+export const updatePurchaseRequest = (id: string, body: Omit<PurchaseRequestInput, "requested_by">) =>
+  tenant<PurchaseRequest>(`/purchase-requests/${id}`, { method: "PATCH", body });
 export const getPurchaseRequest = (id: string) => tenant<PurchaseRequestRecord>(`/purchase-requests/${id}`);
 /** The longest reason a refusal keeps (purchase_request.validator.js). */
 export const REQUEST_REASON_MAX = 500;
-/** Refusing needs a `reason`. Approving signs: `proof` is who is approving, confirmed. */
+/** DRAFT refuses it: it goes back to whoever asked, with the `reason`. Approving signs: `proof` is who is approving, confirmed. */
 export const transitionPR = (
   id: string,
-  to: "SUBMITTED" | "APPROVED" | "REJECTED" | "ORDERED",
+  to: "SUBMITTED" | "APPROVED" | "DRAFT" | "ORDERED",
   extra: { entity_id?: string; date?: string; reason?: string; proof?: SigningProof } = {},
 ) =>
   tenant<PurchaseRequest>(`/purchase-requests/${id}/transition`, {
@@ -93,11 +98,14 @@ export type MyPurchaseRequest = PurchaseRequest & {
     qty?: number | string | null;
     unit_price?: number | string | null;
   }[];
+  refusal?: Refusal | null;
 };
 export const getMyPurchaseRequest = (id: string) =>
   tenant<MyPurchaseRequest>(`/purchase-requests/mine/${id}`);
 export const createMyPurchaseRequest = (body: Omit<PurchaseRequestInput, "requested_by">) =>
   tenant<PurchaseRequest>("/purchase-requests/mine", { method: "POST", body });
+export const updateMyPurchaseRequest = (id: string, body: Omit<PurchaseRequestInput, "requested_by">) =>
+  tenant<PurchaseRequest>(`/purchase-requests/mine/${id}`, { method: "PATCH", body });
 export const submitMyPurchaseRequest = (id: string) =>
   tenant<PurchaseRequest>(`/purchase-requests/mine/${id}/submit`, { method: "POST", body: {} });
 

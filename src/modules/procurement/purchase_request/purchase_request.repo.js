@@ -1,6 +1,6 @@
 /** Purchase-request repository (MOD-62). All SQL lives here. */
 "use strict";
-const { insertOne, appendLine, getById, page, TOTAL_COL, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
+const { insertOne, updateOne, appendLine, getById, page, TOTAL_COL, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
 const { acrossTheWall } = require("../../../shared/db/viewer");
 const { sortable } = require("../../../shared/records/changed-at");
 const { countByStatus } = require("../../../shared/records/status-counts");
@@ -8,6 +8,8 @@ const { countByStatus } = require("../../../shared/records/status-counts");
 const insertPR = (client, data) => insertOne(client, "purchase_request", data);
 const getPR = (client, id) => getById(client, "purchase_request", "pr_id", id);
 const lockPR = async (client, id) => (await client.query("SELECT * FROM purchase_request WHERE pr_id = $1 FOR UPDATE", [id])).rows[0] || null;
+const updatePR = (client, id, patch) => updateOne(client, "purchase_request", "pr_id", id, patch);
+const deleteLines = (client, id) => client.query("DELETE FROM purchase_request_line WHERE pr_id = $1", [id]);
 const insertLine = (client, data) => appendLine(client, "purchase_request_line", "pr_id", data);
 const listLines = async (client, prId) =>
   (await client.query("SELECT * FROM purchase_request_line WHERE pr_id = $1 ORDER BY line_no NULLS FIRST, purchase_request_line_id", [prId])).rows;
@@ -54,6 +56,10 @@ const ORDER = sortable("purchase_request", "pr", { created_at: "pr.created_at" }
 const says = (n) => `strpos(search_fold(concat_ws(' ', pr.doc_number, pr.justification, pr.department, u.full_name,
               (SELECT string_agg(l.label, ' ') FROM purchase_request_line l WHERE l.pr_id = pr.pr_id))), search_fold($${n}::text)) > 0`;
 const words = (q) => String(q || "").trim() || null;
+/** Refused, and not sent again yet: the last answer on a draft was no (services/workflow/refusal.js says why). */
+const SENT_BACK = `(pr.status = 'DRAFT' AND 'REJECTED' = (
+              SELECT a.status FROM approval_task a WHERE a.entity_ref = 'purchase_request:' || pr.pr_id AND a.status <> 'CANCELLED'
+               ORDER BY (a.status = 'PENDING') DESC, a.created_at DESC, a.acted_at DESC NULLS LAST LIMIT 1)) IS TRUE AS sent_back`;
 const TOTAL = "COALESCE((SELECT SUM(l.qty * l.unit_price) FROM purchase_request_line l WHERE l.pr_id = pr.pr_id), 0) AS total";
 
 /**
@@ -82,7 +88,7 @@ async function listPR(client, q = {}, scopeIds = null) {
   const first = focusFirst(q, params, "pr.pr_id");
   params.push(limit, offset);
   const { rows } = await client.query(
-    `SELECT pr.*, pr.doc_number AS ref, u.full_name AS asked_by, ${TOTAL}, ${ORDER.changed}, ${TOTAL_COL}
+    `SELECT pr.*, pr.doc_number AS ref, u.full_name AS asked_by, ${TOTAL}, ${SENT_BACK}, ${ORDER.changed}, ${TOTAL_COL}
        FROM ${from}
       WHERE ${wh.join(" AND ")}
       ORDER BY ${first}${ORDER.by(q, "pr.created_at DESC")}, pr.pr_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -117,7 +123,7 @@ async function listMine(client, userId, q = {}) {
   if (q.status) { params.push(q.status); wh.push("pr.status = $" + params.length); }
   const { rows } = await client.query(
     `SELECT pr.*, pr.doc_number AS ref,
-            ${TOTAL},
+            ${TOTAL}, ${SENT_BACK},
             (SELECT COUNT(*)::int FROM purchase_request_line l WHERE l.pr_id = pr.pr_id) AS line_count
        FROM purchase_request pr
       WHERE ${wh.join(" AND ")}
@@ -127,4 +133,4 @@ async function listMine(client, userId, q = {}) {
   );
   return rows;
 }
-module.exports = { insertPR, askedBy, tookPart, getPR, lockPR, listToOrder, setStatus, setDocNumber, companyOf, listPR, listMine, insertLine, listLines };
+module.exports = { insertPR, askedBy, tookPart, getPR, lockPR, updatePR, deleteLines, listToOrder, setStatus, setDocNumber, companyOf, listPR, listMine, insertLine, listLines };

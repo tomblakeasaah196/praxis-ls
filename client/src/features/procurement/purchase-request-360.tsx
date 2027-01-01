@@ -36,7 +36,7 @@ import { isToOrder, partlyOrdered, prStanding, PURCHASE_REQUESTS_PATH, requestTi
 import { useRequestMoves } from "./use-request-moves";
 
 type Step = "ASK" | "APPROVE" | "ORDER" | "ORDERED";
-/** Null for one that was refused: it is on no road any more. */
+/** Null for one refused for good, before a refusal sent it back: it is on no road any more. */
 function stepOf(pr: api.PurchaseRequest): Step | null {
   if (pr.status === "REJECTED") return null;
   if (pr.status === "DRAFT") return "ASK";
@@ -46,6 +46,7 @@ function stepOf(pr: api.PurchaseRequest): Step | null {
 
 /** One sentence, for somebody who has never seen a purchase request. */
 function hint(pr: api.PurchaseRequestRecord, { approval }: ReturnType<typeof useRequestMoves>): string {
+  if (pr.status === "DRAFT" && pr.refusal) return tr("It came back. Correct it, then send it for approval again.");
   if (pr.status === "DRAFT") return tr("A draft: nobody has been asked yet. Submit it to send it for approval.");
   if (pr.status === "SUBMITTED") return approval ? approvalTurn(approval) : tr("Waiting for approval.");
   if (pr.status === "REJECTED") return tr("Refused: nothing is ordered from it.");

@@ -1,11 +1,12 @@
 /**
  * What can be done to a purchase request, on its own page (APP-50, APP-51): send
- * it for approval, approve or refuse it, make the order, or say that nothing more
- * of it will be ordered.
+ * it for approval, correct it while it is a draft, approve or refuse it, make the
+ * order, or say that nothing more of it will be ordered.
  *
  * On an approval chain, whoever it waits for answers it, and the answer goes to
  * that step. With none, whoever may approve purchase requests decides it here,
- * and approving signs it (SIG-08). A refusal always says why.
+ * and approving signs it (SIG-08). A refusal always says why, and the request goes
+ * back to whoever asked, who corrects it and sends it again.
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
@@ -20,14 +21,15 @@ import { recordPath } from "@/lib/record-360";
 import { sendSigning } from "@/lib/signing-proof";
 import { PURCHASE_ORDERS_PATH } from "./order-words";
 import { PurchaseOrderForm } from "./purchase-order-form";
+import { PrForm } from "./purchase-request-form";
 import { requestTitle } from "./purchase-request-model";
 import { useRequestMoves } from "./use-request-moves";
 
-type Open = "submit" | "refuse" | "order" | "finish";
+type Open = "edit" | "submit" | "refuse" | "order" | "finish";
 
 export function PurchaseRequestActions({ pr, onChanged }: { pr: api.PurchaseRequestRecord; onChanged: () => void }) {
   const id = pr.pr_id;
-  const { approval, direct, maySubmit, mayOrder, mayFinish } = useRequestMoves(pr);
+  const { approval, direct, maySubmit, mayEdit, mayOrder, mayFinish } = useRequestMoves(pr);
   const [open, setOpen] = React.useState<Open | null>(null);
   const [confirmSign, signUi] = useSigningProof();
   const navigate = useNavigate();
@@ -50,10 +52,12 @@ export function PurchaseRequestActions({ pr, onChanged }: { pr: api.PurchaseRequ
       approval={approval}
       onDecide={direct ? answer : undefined}
       next={next}
+      change={mayEdit ? { kind: "edit", onSelect: () => setOpen("edit") } : null}
       more={[mayFinish && { label: tr("Nothing More to Order"), onSelect: () => setOpen("finish") }]}
       onChanged={onChanged}
     >
       {signUi}
+      {open === "edit" ? <PrForm request={pr} onClose={close} onSaved={onChanged} /> : null}
       {open === "submit" ? (
         <StepDialog
           title={tr("Send this request for approval?")}
@@ -70,10 +74,10 @@ export function PurchaseRequestActions({ pr, onChanged }: { pr: api.PurchaseRequ
       {open === "refuse" ? (
         <StepDialog
           title={tr("Reject This Purchase Request?")}
-          body={tr("Nothing is ordered from it. Whoever asked for it is told, with your reason.")}
+          body={tr("It goes back to whoever asked for it, with your reason. They can correct it and send it again.")}
           reason={{ label: tr("Reason for Rejection"), max: api.REQUEST_REASON_MAX }}
           confirmLabel={tr("Reject the Request")}
-          act={(reason) => api.transitionPR(id, "REJECTED", { reason })}
+          act={(reason) => api.transitionPR(id, "DRAFT", { reason })}
           onDone={onChanged}
           onClose={close}
         />

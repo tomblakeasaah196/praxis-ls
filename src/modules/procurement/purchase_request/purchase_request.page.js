@@ -1,13 +1,10 @@
 /**
  * One purchase request as its own page shows it (APP-51): who asked and what it
- * comes to, what of it was ordered, and why it was refused.
+ * comes to, what of it was ordered, and why it came back.
  */
 "use strict";
 const service = require("./purchase_request.service");
 const repo = require("./purchase_request.repo");
-const { refusalOf } = require("../../../services/workflow/refusal");
-
-const ref = (id) => "purchase_request:" + id;
 
 /**
  * `scopeIds` is the part of the company the reader is held to, as on the list,
@@ -24,7 +21,7 @@ async function get(client, id, { scopeIds = null, userId = null, decides = false
     ref: pr.doc_number || null,
     asked_by: await repo.askedBy(client, id),
     total: pr.lines.reduce((sum, l) => sum + l.qty * l.unit_price, 0),
-    refusal: pr.status === "REJECTED" ? await refusalOf(client, ref(id)) : null,
+    refusal: await service.whyRefused(client, pr),
   };
 }
 

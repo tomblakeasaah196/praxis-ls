@@ -22,6 +22,8 @@ describe("a record waiting for approval", () => {
     expect(recordLabel("Draft quotation for Probe SARL")).toBe("Devis en brouillon pour Probe SARL");
     expect(recordLabel("Draft credit note for Probe SARL")).toBe("Avoir en brouillon pour Probe SARL");
     expect(recordLabel("Draft supplier invoice from Garage SARL, B-12")).toBe("Facture fournisseur en brouillon de Garage SARL, B-12");
+    expect(recordLabel("Purchase order for Example Supplies")).toBe("Bon de commande pour Example Supplies");
+    expect(recordLabel("Purchase request by Ada Ngono, paper for the office")).toBe("Demande d'achat par Ada Ngono, paper for the office");
     expect(recordLabel("Draft supplier invoice")).toBe("Facture fournisseur en brouillon");
   });
 

@@ -5,9 +5,10 @@
  * the server (APP-51). Against REAL Postgres.
  *
  * Before: one read by its address said neither who asked nor what it comes to;
- * a request was refused on its own screen with no reason kept; the list could
- * not be searched; and a reader held to one department read any request whose
- * address they had.
+ * a request was refused on its own screen with no reason kept, and for good; it
+ * was numbered when it was sent, so a refused one spent a number (D1); the list
+ * could not be searched; and a reader held to one department read any request
+ * whose address they had.
  *
  * One transaction, rolled back. Needs DATABASE_URL and TEST_ENTITY_ID.
  */
@@ -23,7 +24,7 @@ d("the page of one purchase request (real Postgres)", () => {
   const bench = clientPapers();
   const { isolated, one, tag, ENTITY, today } = bench;
   const boss = lastApprover(() => c, bench);
-  const { refused } = boss;
+  const { refused, passed } = boss;
   const { chainOn, waiting, answer } = chains(() => c, () => boss.person);
   let c;
   let asks;
@@ -72,25 +73,77 @@ d("the page of one purchase request (real Postgres)", () => {
     expect(await read("00000000-0000-4000-8000-000000000000")).toBeNull();
   }));
 
-  test("with no chain it is refused on its own page, with a reason it keeps", isolated(async () => {
+  test("with no chain it is refused on its own page, and goes back with a reason", isolated(async () => {
     const id = await submitted();
-    await refused(() => move(id, "REJECTED", { actor: boss.person }), { code: "REASON_REQUIRED", status: 422 });
-    await refused(() => move(id, "REJECTED", { actor: boss.person, reason: "  " }), { code: "REASON_REQUIRED" });
-    await move(id, "REJECTED", { actor: boss.person, reason: "There is paper left" });
+    await refused(() => move(id, "DRAFT", { actor: boss.person }), { code: "REASON_REQUIRED", status: 422 });
+    await refused(() => move(id, "DRAFT", { actor: boss.person, reason: "  " }), { code: "REASON_REQUIRED" });
+    await move(id, "DRAFT", { actor: boss.person, reason: "There is paper left" });
     expect(await waiting(ref(id))).toBeUndefined();
     const back = await read(id);
-    expect(back).toMatchObject({ status: "REJECTED", refusal: { by: `Boss ${tag}`, note: "There is paper left" } });
+    expect(back).toMatchObject({ status: "DRAFT", ref: null, refusal: { by: `Boss ${tag}`, note: "There is paper left" } });
     expect(back.refusal.at).toBeTruthy();
     const trail = await one("SELECT after_json FROM immutable_ledger WHERE entity_ref = $1 AND action = 'purchase_request.rejected'", [ref(id)]);
-    expect(trail.after_json).toMatchObject({ status: "REJECTED", reason: "There is paper left" });
+    expect(trail.after_json).toMatchObject({ status: "DRAFT", reason: "There is paper left" });
+  }));
+
+  test("sent back, whoever asked corrects it and sends it again", isolated(async () => {
+    await chainOn("pr.submitted");
+    const id = await submitted();
+    // While it waits it does not change.
+    await refused(() => asks.updateDraft(c, { id, patch: { justification: "Less" }, actor: clerk }), { code: "LOCKED", status: 422 });
+    await answer(ref(id), "reject", "Half of it is enough");
+    const listed = async () => (await asks.list(c, { q: `clerk ${tag}` })).find((r) => r.pr_id === id);
+    expect(await listed()).toMatchObject({ status: "DRAFT", sent_back: true });
+    expect((await asks.listMine(c, clerk.user_id)).find((r) => r.pr_id === id)).toMatchObject({ sent_back: true });
+    expect(await asks.getMine(c, clerk.user_id, id)).toMatchObject({ refusal: { note: "Half of it is enough" }, asked_by: `clerk ${tag}` });
+
+    await refused(() => asks.updateMine(c, { id, patch: {}, actor: boss.person }), { code: "NOT_FOUND", status: 404 });
+    await asks.updateMine(c, { id, patch: { justification: `Half ${tag}` }, lines: [{ dictionary_item_id: item, label: "Reams", qty: 5, unit_price: 3500 }], actor: clerk });
+    // What was not said stays as it was.
+    expect(await read(id)).toMatchObject({ justification: `Half ${tag}`, department: `Office ${tag}`, total: 17500, lines: [{ qty: 5 }] });
+
+    await passed(ref(id));
+    await asks.submitMine(c, { id, actor: clerk });
+    expect(await read(id)).toMatchObject({ status: "SUBMITTED", refusal: null });
+    expect(await listed()).toMatchObject({ sent_back: false });
+    expect(await waiting(ref(id))).toBeTruthy();
+  }));
+
+  test("it takes its number when it is approved, never before, and keeps it (D1)", isolated(async () => {
+    await chainOn("pr.submitted");
+    const id = await submitted();
+    expect((await read(id)).ref).toBeNull();
+    await answer(ref(id), "reject", "Not this month");
+    expect((await read(id)).ref).toBeNull();
+    await passed(ref(id));
+    await move(id, "SUBMITTED");
+    await answer(ref(id), "approve");
+    expect(await read(id)).toMatchObject({ status: "APPROVED", ref: expect.stringMatching(/PR/) });
+    // One numbered when it was sent, before that rule, keeps the one it has.
+    const old = await submitted();
+    await c.query("UPDATE purchase_request SET doc_number = $2 WHERE pr_id = $1", [old, `PR-OLD-${tag}`]);
+    await answer(ref(old), "approve");
+    expect((await read(old)).ref).toBe(`PR-OLD-${tag}`);
+  }));
+
+  test("a draft is written again only by those who reach its department", isolated(async () => {
+    const theirs = (await one("INSERT INTO scope (code, name) VALUES ($1::text, $1::text) RETURNING scope_id", [`Theirs ${tag}`])).scope_id;
+    const id = await draft({ scopeId: theirs });
+    const other = await boss.colleague("other");
+    const write = (actor, scopeIds) => asks.updateDraft(c, { id, patch: { justification: `Again ${tag}` }, actor, scopeIds });
+    await refused(() => write(other, [ENTITY]), { code: "NOT_FOUND", status: 404 });
+    await write(clerk, [ENTITY]);
+    await write(other, [theirs]);
+    await write(other, null);
+    expect(await read(id)).toMatchObject({ justification: `Again ${tag}` });
   }));
 
   test("a chain that decides it is not gone round, and its reason is on the page", isolated(async () => {
     await chainOn("pr.submitted");
     const id = await submitted();
-    await refused(() => move(id, "REJECTED", { actor: boss.person, reason: "No" }), { code: "APPROVAL_PENDING" });
+    await refused(() => move(id, "DRAFT", { actor: boss.person, reason: "No" }), { code: "APPROVAL_PENDING" });
     await answer(ref(id), "reject", "Not this month");
-    expect(await read(id)).toMatchObject({ status: "REJECTED", refusal: { by: `Boss ${tag}`, note: "Not this month" } });
+    expect(await read(id)).toMatchObject({ status: "DRAFT", refusal: { by: `Boss ${tag}`, note: "Not this month" } });
   }));
 
   test("held to a department, a reader opens its requests, their own, and those they decide", isolated(async () => {
@@ -110,7 +163,7 @@ d("the page of one purchase request (real Postgres)", () => {
     expect(await read(outside, as(clerk))).toMatchObject({ pr_id: outside });
     expect(await read(outside, as(other, true))).toMatchObject({ pr_id: outside });
     expect(await read(outside, as(boss.person))).toBeNull();
-    await move(outside, "REJECTED", { actor: boss.person, reason: "No" });
+    await move(outside, "DRAFT", { actor: boss.person, reason: "No" });
     expect(await read(outside, as(boss.person))).toMatchObject({ pr_id: outside });
   }));
 
@@ -120,12 +173,12 @@ d("the page of one purchase request (real Postgres)", () => {
     const approved = await submitted();
     await move(approved, "APPROVED", { actor: boss.person });
     const no = await submitted();
-    await move(no, "REJECTED", { actor: boss.person, reason: "No" });
-    const { doc_number: number } = await one("SELECT doc_number FROM purchase_request WHERE pr_id = $1", [sent]);
+    await c.query("UPDATE purchase_request SET status = 'REJECTED' WHERE pr_id = $1", [no]); // refused for good, as they were
+    const { doc_number: number } = await one("SELECT doc_number FROM purchase_request WHERE pr_id = $1", [approved]);
     const found = async (q) => (await asks.list(c, q)).map((r) => r.pr_id).sort();
 
     expect(await found({ q: `ete ${tag}` })).toEqual([drafted]);
-    expect(await found({ q: number })).toEqual([sent]);
+    expect(await found({ q: number })).toEqual([approved]);
     expect(await found({ q: `clerk ${tag}` })).toEqual([drafted, sent, approved, no].sort());
     expect(await found({ q: `clerk ${tag}`, status: "APPROVED" })).toEqual([approved]);
     expect(await found({ q: "nothing is called this" })).toEqual([]);

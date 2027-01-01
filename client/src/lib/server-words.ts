@@ -294,9 +294,11 @@ const why = (text: string): string | null => {
 
 /**
  * What a record goes by, after its kind: "FA-2026-0012, Acme". A draft has no number yet and goes by who it is
- * for ("for Acme"); leave or a contract ends with its state ("Estelle Manga, Annual leave, approved").
+ * for ("for Acme"), a purchase request by who asked and what for ("by Estelle Manga, paper"); leave or a contract
+ * ends with its state ("Estelle Manga, Annual leave, approved").
  */
 function named(text: string): string {
+  if (text.startsWith("by ")) return tv("by {{name}}", { name: text.slice(3) });
   const [, name = text, state] = /^([^]+), ([a-z][a-z_]+)$/.exec(text) ?? [];
   const known = name.startsWith("for ") ? tv("for {{name}}", { name: containerWords(name.slice(4)) }) : name;
   return state ? `${known}, ${small(enumLabel(state.toUpperCase()))}` : known;

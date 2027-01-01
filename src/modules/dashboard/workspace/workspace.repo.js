@@ -104,6 +104,15 @@ const INVOICE_NAME = {
         || COALESCE(' for ' || NULLIF(CONCAT_WS(', ', NULLIF(cm.name, ''), d.ref), ''), ''))`,
 };
 
+/** An order is numbered when it is approved: until then "Purchase order for <supplier>". */
+const PURCHASE_ORDER_NAME = {
+  table: "purchase_order",
+  pk: "po_id",
+  col: "doc_number",
+  from: "purchase_order t LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id",
+  label: `COALESCE(t.doc_number, ${unnumbered.nameOf("purchase_order")})`,
+};
+
 /**
  * The record's own number, for the reference prefixes that have one. Table,
  * key and column are constants here, never caller input; the ids stay bound.
@@ -126,9 +135,17 @@ const REF_NUMBER = Object.freeze({
       'Draft quotation for ' || NULLIF(COALESCE(cm.name, ql.company_name), ''),
       'Draft quotation')`,
   },
-  purchase_order: { table: "purchase_order", pk: "po_id", col: "doc_number" },
-  po: { table: "purchase_order", pk: "po_id", col: "doc_number" },
-  purchase_request: { table: "purchase_request", pk: "pr_id", col: "doc_number" },
+  // Numbered when they are approved: an order goes by its supplier until then,
+  // and a request by who asked and what for.
+  purchase_order: PURCHASE_ORDER_NAME,
+  po: PURCHASE_ORDER_NAME,
+  purchase_request: {
+    table: "purchase_request",
+    pk: "pr_id",
+    col: "doc_number",
+    from: "purchase_request t LEFT JOIN person_seen u ON u.user_id = t.requested_by",
+    label: `COALESCE(t.doc_number, ${unnumbered.nameOf("purchase_request")})`,
+  },
   // A supplier's bill is numbered when it is posted too. Their own number names
   // it for whoever holds the paper, else the file it is for.
   supplier_invoice: {

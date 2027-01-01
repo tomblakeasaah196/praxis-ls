@@ -10,6 +10,8 @@ const { pendingApprovalFor } = require("../../workflow/pending-approval");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
 const actor = (req) => req.user || { user_id: null };
 const me = (req) => (req.user && req.user.user_id) || null;
+/** Its PDF, made when it is sent for approval and again once its number is on it. */
+const draw = (req) => enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "PURCHASE_REQUEST", recordId: req.params.id });
 module.exports = {
   // My purchase requests (TRX-72). The requester is the session's user, always.
   listMine: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listMine(c, me(req), req.query)) })),
@@ -19,9 +21,13 @@ module.exports = {
     const data = await req.tenantDb((c) => service.createMine(c, { department: b.department, scopeId: b.scope_id, justification: b.justification, lines: b.lines, actor: actor(req) }));
     res.status(201).json({ data });
   }),
+  updateMine: asyncHandler(async (req, res) => {
+    const { lines, ...patch } = await withDepartment(req, req.body);
+    res.json({ data: await req.tenantDb((c) => service.updateMine(c, { id: req.params.id, patch, lines, actor: actor(req) })) });
+  }),
   submitMine: asyncHandler(async (req, res) => {
-    const data = await req.tenantDb((c) => service.submitMine(c, { id: req.params.id, entityId: req.body.entity_id, date: req.body.date, actor: actor(req) }));
-    if (data) enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "PURCHASE_REQUEST", recordId: req.params.id });
+    const data = await req.tenantDb((c) => service.submitMine(c, { id: req.params.id, actor: actor(req) }));
+    if (data) draw(req);
     res.json({ data });
   }),
   list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query, req.scope_ids ?? null)))),
@@ -39,15 +45,16 @@ module.exports = {
     const data = await req.tenantDb((c) => service.createDraft(c, { requestedBy: b.requested_by, department: b.department, scopeId: b.scope_id, justification: b.justification, lines: b.lines, actor: actor(req) }));
     res.status(201).json({ data });
   }),
+  update: asyncHandler(async (req, res) => {
+    const { lines, ...patch } = await withDepartment(req, req.body);
+    res.json({ data: await req.tenantDb((c) => service.updateDraft(c, { id: req.params.id, patch, lines, actor: actor(req), scopeIds: req.scope_ids ?? null })) });
+  }),
   transition: asyncHandler(async (req, res) => {
     const b = req.body;
     // Approving signs: the approver's confirmation and their own signature, read from who is signed in.
     const signing = await signingProof.withMarks(req);
     const data = await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: b.to, reason: b.reason, entityId: b.entity_id, date: b.date, actor: actor(req), ...signing }));
-    // Submitting numbers + captures the request — mint its PDF then too.
-    if (data && b.to === "SUBMITTED") {
-      enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "PURCHASE_REQUEST", recordId: req.params.id });
-    }
+    if (data && ["SUBMITTED", "APPROVED"].includes(b.to)) draw(req);
     res.json({ data });
   }),
 };

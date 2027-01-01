@@ -35,7 +35,7 @@ import { QuoteRequestForm } from "@/features/sales/quote-request-forms";
 import { EnquiryCreateForm } from "@/features/sales/enquiry-forms";
 import { NewTicketModal } from "@/features/support/new-ticket-modal";
 import { TaskDialog } from "@/features/workspace/tasks/task-dialog";
-import { PrForm } from "@/features/procurement/purchase-requests";
+import { PrForm } from "@/features/procurement/purchase-request-form";
 
 function useMailSeed() {
   const [params] = useSearchParams();

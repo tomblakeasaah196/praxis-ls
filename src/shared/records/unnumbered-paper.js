@@ -1,16 +1,21 @@
 /**
- * What a transit order and a delivery note are called until they have a number.
+ * What a paper is called until it has a number.
  *
- * Both are numbered when they are approved (owner, 31/12/2026). Until then they
- * go by their file: "Delivery note for SLS-2027-0012, 2 containers", because one
- * file has several of them, each for a part of its containers. Goods in no
- * container go by the client, and so does a transit order, which is for the whole
- * file. The alerts, the emails, Approvals, the search and the audit log all read
- * it here, so a paper has one name everywhere. The screens say the same from the
- * row they hold (paperTitle, client/src/features/operations/paper-words.ts).
+ * All of these are numbered when they are approved (owner, 31/12/2026). Until
+ * then a transit order and a delivery note go by their file: "Delivery note for
+ * SLS-2027-0012, 2 containers", because one file has several of them, each for a
+ * part of its containers. Goods in no container go by the client, and so does a
+ * transit order, which is for the whole file. A purchase order goes by its
+ * supplier, and a purchase request by who asked and what for: "Purchase request
+ * by A. Ngono, paper for the front office". The alerts, the emails, Approvals,
+ * the search, the chat and the audit log all read it here, so a paper has one
+ * name everywhere. The screens say the same from the row they hold (paperTitle,
+ * client/src/features/operations/paper-words.ts; orderTitle and requestTitle,
+ * client/src/features/procurement).
  *
  * SQL, in the names those lookups share: `t` is the paper, `d` its file (through
- * `dossier_visible`: a file being typed names nothing) and `c` its client.
+ * `dossier_visible`: a file being typed names nothing), `c` its client, `s` its
+ * supplier and `u` whoever asked for it.
  */
 "use strict";
 
@@ -25,21 +30,35 @@ const CLIENT = "NULLIF(c.name, '')";
 const RECEIVER = `COALESCE(${CLIENT}, NULLIF(t.consignee, ''))`;
 const IN_WORDS = { en: ["container", "containers"], fr: ["conteneur", "conteneurs"] };
 
-/** After its file: how many containers, or whose it is. */
-const PARTY = {
-  delivery_note: (lang) => `COALESCE(${containers("t", IN_WORDS[lang])}, ${RECEIVER})`,
-  transit_order: () => CLIENT,
+/** What they wrote it is for, on one line and short enough for a name. */
+const PURPOSE = "regexp_replace(btrim(COALESCE(t.justification, '')), '\\s+', ' ', 'g')";
+const SHORT = `NULLIF(CASE WHEN length(${PURPOSE}) > 60 THEN rtrim(left(${PURPOSE}, 59)) || '…' ELSE ${PURPOSE} END, '')`;
+
+/** What tells it apart: its file, then which part of it or whose it is; its supplier; who asked, then what for. */
+const PARTS = {
+  delivery_note: (lang) => `d.ref, COALESCE(${containers("t", IN_WORDS[lang])}, ${RECEIVER})`,
+  transit_order: () => `d.ref, ${CLIENT}`,
+  purchase_order: () => "COALESCE(NULLIF(s.name, ''), NULLIF(t.supplier_name, ''))",
+  purchase_request: () => `NULLIF(u.full_name, ''), ${SHORT}`,
 };
 const NOUN = {
   delivery_note: { en: "Delivery note", fr: "Bon de livraison" },
   transit_order: { en: "Transit order", fr: "Ordre de transit" },
+  purchase_order: { en: "Purchase order", fr: "Bon de commande" },
+  purchase_request: { en: "Purchase request", fr: "Demande d''achat" },
 };
 const FOR = { en: "for", fr: "pour" };
+const BY = { en: "by", fr: "par" };
+/** The word between what it is and what tells it apart. */
+const wordOf = (kind, lang = "en") => (kind === "purchase_request" ? BY : FOR)[lang];
 
 /** "SLS-2027-0012, 2 containers": the file, then which part of it. */
-const forWhat = (kind, lang = "en") => `NULLIF(concat_ws(', ', d.ref, ${PARTY[kind](lang)}), '')`;
+const forWhat = (kind, lang = "en") => `NULLIF(concat_ws(', ', ${PARTS[kind](lang)}), '')`;
 
 /** "Delivery note for SLS-2027-0012, 2 containers", or the noun alone when nothing about it can be said. */
-const nameOf = (kind, lang = "en") => `COALESCE('${NOUN[kind][lang]} ${FOR[lang]} ' || ${forWhat(kind, lang)}, '${NOUN[kind][lang]}')`;
+const nameOf = (kind, lang = "en") => `COALESCE('${NOUN[kind][lang]} ${wordOf(kind, lang)} ' || ${forWhat(kind, lang)}, '${NOUN[kind][lang]}')`;
 
-module.exports = { containerCount, forWhat, nameOf };
+/** "for SLS-2027-0012, 2 containers": what follows its noun, where the noun is said apart. */
+const after = (kind, lang = "en") => `'${wordOf(kind, lang)} ' || ${forWhat(kind, lang)}`;
+
+module.exports = { containerCount, forWhat, nameOf, after, wordOf };

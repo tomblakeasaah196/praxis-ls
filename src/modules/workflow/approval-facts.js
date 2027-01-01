@@ -39,6 +39,7 @@
  */
 const { REGISTRY, SAME, ASKED_BY, SLOT } = require("../../shared/notifications/mail/records");
 const { UUID, guarded } = require("../../shared/notifications/record-label");
+const unnumbered = require("../../shared/records/unnumbered-paper");
 const { billTotalSql } = require("../../shared/finance/invoice-owed.sql");
 const { requestDueSql } = require("../../shared/finance/request-due.sql");
 
@@ -53,7 +54,7 @@ const FACTS = Object.freeze({
   supplier_invoice: { number: "COALESCE(t.doc_number, NULLIF(t.supplier_ref, ''))", who: "s.name", file: "d.ref", amount: billTotalSql("t"), currency: "t.currency", on: day("t.invoice_date") },
   costing: { number: "t.doc_number", who: `COALESCE(NULLIF(c.name, ''), ${ASKED_BY})`, file: "COALESCE(d.ref, q.public_ref)", amount: "COALESCE(v.total_ttc, t.total_ttc)", currency: "t.currency" },
   purchase_order: { number: "t.doc_number", who: "COALESCE(s.name, t.supplier_name)", amount: "t.total_ttc", currency: "t.currency", request: "(SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = t.pr_id)", no_request: "t.no_request_reason", no_request_note: "t.no_request_note" },
-  purchase_request: { number: "t.doc_number", who: "NULLIF(t.department, '')" },
+  purchase_request: { number: "t.doc_number", who: `COALESCE(CASE WHEN t.doc_number IS NULL THEN ${unnumbered.forWhat("purchase_request")} END, NULLIF(t.department, ''))` },
   // `due`: the day what asked for it has to be paid by, so its approver sees what is urgent (BIL-09).
   cash_request: { number: "t.doc_number", who: "NULLIF(t.beneficiary, '')", amount: "t.amount", currency: "t.currency", due: requestDueSql("t") },
   regie_advance: { number: "t.doc_number", who: "u.full_name", amount: "t.amount", currency: "t.currency", on: day("t.issued_on") },

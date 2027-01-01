@@ -1704,6 +1704,7 @@
         "list_purchase_requests",
         "get_purchase_request",
         "create_purchase_request",
+        "update_purchase_request",
         "transition_purchase_request"
       ],
       "title_fr": "Demandes d'achat"

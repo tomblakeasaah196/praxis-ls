@@ -4,9 +4,9 @@
  *   1. it names the request from the response alone, so a link from an alert or
  *      a chat card opens it with no list behind;
  *   2. it says where the request stands and whose turn it is;
- *   3. it is submitted, approved, refused, ordered and finished here, each only
- *      for whoever may (MOD-62: submitting and finishing are `edit`, deciding is
- *      `approve`; making the order is MOD-60 `create`);
+ *   3. it is corrected, submitted, approved, refused, ordered and finished here,
+ *      each only for whoever may (MOD-62: correcting, submitting and finishing are
+ *      `edit`, deciding is `approve`; making the order is MOD-60 `create`);
  *   4. the list has no action button on a row, searches, and filters by its
  *      totals; a request just written opens.
  */
@@ -22,14 +22,15 @@ import type { NavAccess } from "@/lib/nav-access";
 
 const h = vi.hoisted(() => {
   const ok = () => vi.fn((..._a: unknown[]) => Promise.resolve({} as Record<string, unknown>));
-  return { move: ok(), create: ok(), asked: [] as string[], decide: vi.fn((..._a: unknown[]) => Promise.resolve(true)) };
+  return { move: ok(), create: ok(), update: ok(), asked: [] as string[], decide: vi.fn((..._a: unknown[]) => Promise.resolve(true)) };
 });
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
-vi.mock("@/lib/procurement-api", async (original) => ({ ...(await original<object>()), transitionPR: h.move, createPurchaseRequest: h.create }));
+vi.mock("@/lib/procurement-api", async (original) => ({ ...(await original<object>()), transitionPR: h.move, createPurchaseRequest: h.create, updatePurchaseRequest: h.update }));
 vi.mock("@/features/governance/use-decide-approval", () => ({ useDecideApproval: () => [h.decide, null] }));
 
 import { PurchaseRequest360Page } from "./purchase-request-360";
+import { requestTitle } from "./purchase-request-model";
 import { PurchaseRequestsPage } from "./purchase-requests";
 
 const ID = "eeeeeeee-5";
@@ -89,18 +90,29 @@ describe("Purchase request: what its page says", () => {
     expect(document.body).not.toHaveTextContent(/APPROVED_LOCKED|eeeeeeee/);
   });
 
-  it("is named by whoever asked before it has a number", async () => {
+  it("until it is approved and has its number, is named by who asked and what for", async () => {
     page(DRAFT);
-    expect(await screen.findByRole("heading", { level: 1, name: "Purchase Request of Paul Eko" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Purchase Request by Paul Eko, Straps for the new trucks" })).toBeInTheDocument();
+    expect(requestTitle({ asked_by: "Paul Eko", justification: "Paper and toner for the front office, until the end of the school holidays" }))
+      .toBe("Purchase Request by Paul Eko, Paper and toner for the front office, until the end of the…");
+    expect(requestTitle({ asked_by: null, justification: " " })).toBe("Purchase Request");
   });
 
-  it("says why it was refused, and offers nothing more", async () => {
-    const { container } = page({ ...SENT, status: "REJECTED", refusal: { by: "Grace Mbarga", at: "2026-12-30T10:00:00Z", note: "There are straps left" } });
+  it("sent back, it is a draft to correct, and says why", async () => {
+    const { container } = page({ ...DRAFT, refusal: { by: "Grace Mbarga", at: "2026-12-30T10:00:00Z", note: "There are straps left" } });
+    expect(await screen.findByText("It came back. Correct it, then send it for approval again.")).toBeInTheDocument();
+    expect(screen.getByText("Sent Back")).toBeInTheDocument();
+    expect(screen.getByText("There are straps left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit for Approval" })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("refused for good, before a refusal sent it back, offers nothing more", async () => {
+    page({ ...SENT, status: "REJECTED", refusal: { by: "Grace Mbarga", at: "2026-12-30T10:00:00Z", note: "There are straps left" } });
     expect(await screen.findByText("Refused: nothing is ordered from it.")).toBeInTheDocument();
     expect(screen.getByText("There are straps left")).toBeInTheDocument();
     expect(screen.getByText(/Grace Mbarga, 30/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Submit|Make|Approve/ })).toBeNull();
-    expect(await axe(container)).toHaveNoViolations();
+    expect(screen.queryByRole("button", { name: /Submit|Make|Approve|Edit/ })).toBeNull();
   });
 });
 
@@ -112,6 +124,32 @@ describe("Purchase request: what can be done on its page", () => {
     await userEvent.setup().click((await dialog()).getByRole("button", { name: "Submit for Approval" }));
     await waitFor(() => expect(h.move).toHaveBeenCalledWith(ID, "SUBMITTED"));
     expect(await screen.findByText("Sent for approval")).toBeInTheDocument();
+  });
+
+  it("is written again while it is a draft, from what it says now", async () => {
+    page({ ...DRAFT, scope_id: null, department: null }, { "MOD-62": ["edit"] });
+    await press("Edit");
+    const form = await dialog();
+    expect(form.getByLabelText(/^Justification/)).toHaveValue("Straps for the new trucks");
+    expect(form.getByLabelText("Quantity, line 2")).toHaveValue(2);
+    await userEvent.setup().clear(form.getByLabelText("Quantity, line 1"));
+    await userEvent.setup().type(form.getByLabelText("Quantity, line 1"), "4");
+    await userEvent.setup().click(form.getByRole("button", { name: "Remove line 2" }));
+    await userEvent.setup().click(form.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(h.update).toHaveBeenCalledWith(ID, {
+      scope_id: null, department: "", justification: "Straps for the new trucks",
+      lines: [{ dictionary_item_id: "i-1", label: "Lashing Straps", qty: 4, unit_price: 5000 }],
+    }));
+  });
+
+  it("is not written again once it is sent, nor by a reader who may not", async () => {
+    const sent = page({ ...SENT, approval: waits({ may_decide: false }) });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    sent.unmount();
+    page(DRAFT, { "MOD-62": ["approve"] });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("on a chain, the answer goes to the step that waits", async () => {
@@ -143,7 +181,7 @@ describe("Purchase request: what can be done on its page", () => {
     expect(await box.findByText("Somebody answered it already.")).toBeInTheDocument();
     expect(box.getByRole("textbox")).toHaveValue("There are straps left");
     await userEvent.setup().click(reject);
-    await waitFor(() => expect(h.move).toHaveBeenLastCalledWith(ID, "REJECTED", { reason: "There are straps left" }));
+    await waitFor(() => expect(h.move).toHaveBeenLastCalledWith(ID, "DRAFT", { reason: "There are straps left" }));
   });
 
   it("offers no answer to a reader who may not give one", async () => {
@@ -180,7 +218,7 @@ describe("Purchase request: what can be done on its page", () => {
 
 describe("Purchase Requests: the list", () => {
   const rows = [
-    { ...DRAFT, orders: [] },
+    { ...DRAFT, orders: [], sent_back: true },
     { ...PARTLY, pr_id: "pr-2" },
   ];
   const list = (grants: Grants = "ceo") =>
@@ -202,6 +240,13 @@ describe("Purchase Requests: the list", () => {
     expect(within(row).getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /^(View|Submit|Make Order|Nothing More to Order)$/ })).toBeNull();
     expect(screen.getAllByRole("link", { name: "PO-2026-0009" })[0]).toHaveAttribute("href", "/procurement/purchase-orders/po-9");
+  });
+
+  it("says which drafts came back, and counts the refused ones only where there are any", async () => {
+    list();
+    expect(within((await screen.findAllByText("Paul Eko"))[0].closest("tr") as HTMLElement).getByText("Sent Back")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^To Approve/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Rejected/ })).toBeNull();
   });
 
   it("searches, and shows one stage when its total is pressed", async () => {
