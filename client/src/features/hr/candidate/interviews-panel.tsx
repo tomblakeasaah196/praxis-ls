@@ -157,7 +157,7 @@ export function ScheduleDialog({
         )}
         {!interview && <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-foreground">{tr("Panel")}</legend>
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("Find a colleague…")} aria-label={tr("Find a colleague")} />
+          <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("Find a colleague…")} aria-label={tr("Find a colleague")} />
           <div className="max-h-52 space-y-1 overflow-auto rounded-lg border p-2">
             {shown.map((p) => (
               <Checkbox

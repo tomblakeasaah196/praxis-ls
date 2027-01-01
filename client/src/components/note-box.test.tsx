@@ -105,8 +105,10 @@ describe("the box", () => {
     expect(offered()).toEqual([]);
     expect(close).not.toHaveBeenCalled();
     expect(box()).toHaveValue("@");
+    // The list is gone, so the next one is for the window, which asks first.
     await user.keyboard("{Escape}");
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Close without saving?" })).toBeInTheDocument();
   });
 
   it("goes when the box is left", async () => {

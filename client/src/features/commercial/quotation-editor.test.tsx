@@ -173,6 +173,7 @@ function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}
       contacts: [{ name: "Buyer", email: "buyer@cimencam.cm" }],
       from: { mailboxes: [{ id: SALES, address: "sales@company.example" }], company: "support@company.example", selected: SALES },
       conversation: { suggested: null },
+      message: { EN: "Dear Sir or Madam,\n\nPlease find our quotation.", FR: "Madame, Monsieur,\n\nVeuillez trouver notre devis." },
     },
   };
   return renderScreen(
@@ -193,6 +194,13 @@ const VAT_CODES = {
   "/tax-jurisdictions/j-cm/codes": [
     { tax_code_id: "tc-std", code: "TVA_STD", rate_percent: "19.2500", kind: "VAT" },
     { tax_code_id: "tc-exp", code: "TVA_EXPORT", rate_percent: "0.0000", kind: "VAT" },
+  ],
+};
+const CURRENCIES = {
+  "/currencies": [
+    { code: "XAF", name: "CFA Franc BEAC", is_active: true },
+    { code: "EUR", name: "Euro", is_active: true },
+    { code: "USD", name: "US Dollar", is_active: true },
   ],
 };
 const priceBox = (family: string) => screen.getByLabelText(`Price of ${family}`) as HTMLInputElement;
@@ -331,13 +339,53 @@ describe("the worksheet: cost, price and margin as you type", () => {
   });
 
   it("another currency converts nothing, and says so", async () => {
-    editorAt(quotation({ family_billing: { "custom:transport": "PRICE" }, family_prices: { "custom:transport": 1_300_000 } }));
+    editorAt(quotation({ family_billing: { "custom:transport": "PRICE" }, family_prices: { "custom:transport": 1_300_000 } }), CURRENCIES);
     await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await untilOffered(screen.getByLabelText("Currency"), "EUR (Euro)");
     routes.current[`PATCH /quotations/${ID}`] = quotation({ currency: "EUR" });
-    const box = screen.getByLabelText("Currency");
-    fireEvent.change(box, { target: { value: "eur" } });
-    fireEvent.blur(box);
+    choose(screen.getByLabelText("Currency"), "EUR (Euro)");
     expect(await screen.findByText("Now in EUR. Every figure stays as you typed it, family prices included. Nothing was converted.")).toBeInTheDocument();
+  });
+
+  it("the currency is one of the company's, chosen and never typed, and fixed once it is sent (QUO-30)", async () => {
+    editorAt(quotation(), CURRENCIES);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    const box = screen.getByRole("combobox", { name: "Currency" });
+    await untilOffered(box, "USD (US Dollar)");
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ currency: "USD" });
+    choose(box, "USD (US Dollar)");
+    await waitFor(() => expect(writes(`/quotations/${ID}`)[0]?.body).toEqual({ currency: "USD" }));
+  });
+
+  it("sent, its currency is read and cannot be changed", async () => {
+    editorAt(quotation({ status: "SENT", sent_at: "2026-11-10T09:00:00Z" }), CURRENCIES);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByRole("combobox", { name: "Currency" })).toBeDisabled();
+  });
+
+  it("the costing's notes are there to read and to copy, marked as ours alone, beside the notes that print (QUO-31)", async () => {
+    const wrote = vi.fn().mockResolvedValue(undefined);
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: wrote } });
+    try {
+      editorAt(quotation({ costing: { costing_id: "c1", doc_number: "CST-2026-004", status: "APPROVED", notes: "Crane booked twice.\nAsk for the empty return." } }));
+      const card = await screen.findByRole("group", { name: "Notes From the Costing" });
+      expect(card).toHaveTextContent("Crane booked twice. Ask for the empty return.");
+      expect(within(card).getByText("Internal")).toBeInTheDocument();
+      expect((screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement).value).toBe("");
+      fireEvent.click(within(card).getByRole("button", { name: "Copy" }));
+      await waitFor(() => expect(wrote).toHaveBeenCalledWith("Crane booked twice.\nAsk for the empty return."));
+      expect(await screen.findByText("Notes copied")).toBeInTheDocument();
+    } finally {
+      if (before) Object.defineProperty(navigator, "clipboard", before);
+      else delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
+  it("a costing with nothing written on it says nothing", async () => {
+    editorAt(quotation({ costing: { costing_id: "c1", doc_number: "CST-2026-004", status: "APPROVED", notes: null } }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.queryByRole("group", { name: "Notes From the Costing" })).toBeNull();
   });
 
   it("in another currency it says the rate its invoice will use: today's, then the one it was sent with (E2E-74)", async () => {
@@ -840,6 +888,28 @@ describe("actions on a quotation", () => {
     } finally {
       look.emailSubjectStyle = null;
     }
+  });
+
+  it("the message is written already, follows the language, and is what leaves; typed over, it stays as typed", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", languages: ["EN", "FR"] }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByLabelText(/^Subject/);
+    const dialog = screen.getByRole("dialog");
+    const message = () => within(dialog).getByLabelText(/^Message/) as HTMLTextAreaElement;
+    const pick = (name: string) => fireEvent.click(within(dialog).getByText(name, { exact: true }));
+    expect(message().value).toBe("Dear Sir or Madam,\n\nPlease find our quotation.");
+    pick("FR");
+    expect(message().value).toBe("Madame, Monsieur,\n\nVeuillez trouver notre devis.");
+    await waitFor(() => expect((within(dialog).getByLabelText(/^To/) as HTMLInputElement).value).toBe("buyer@cimencam.cm"));
+    routes.current[`POST /quotations/${ID}/send`] = {
+      quotation: quotation({ status: "SENT" }), link: null, mail: { delivered: true, suppressed: false, reason: null, attached: true, to: "buyer@cimencam.cm", cc: [] },
+    };
+    fireEvent.change(message(), { target: { value: "Voici notre offre." } });
+    pick("EN");
+    expect(message().value).toBe("Voici notre offre.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send Quotation" }));
+    await waitFor(() => expect(writes("/send")[0]?.body).toMatchObject({ message: "Voici notre offre.", language: "EN" }));
   });
 
   it("Revise asks first, then opens the new version", async () => {

@@ -7,8 +7,8 @@ const sigService = require("../document_signature/document_signature.service");
 const { readUpload } = require("../../../shared/http/upload.middleware");
 const { readPermissions } = require("../../../middleware/rbac");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
 
-const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || req.query.lang || "fr";
 const METHOD = { AES_PASSKEY: "PASSKEY", AES_PASSWORD: "PASSWORD", AES_OTP: "OTP" };
 
 /**
@@ -78,8 +78,9 @@ module.exports = {
   /** Every signature this person made, with the full IP: their own. */
   history: asyncHandler(async (req, res) => {
     const q = req.validatedQuery || {};
-    const data = await req.tenantDb((c) => sigService.historyFor(c, {
-      userId: req.user.user_id, language: lang(req), limit: q.limit, offset: q.offset,
+    const userId = req.user.user_id;
+    const data = await req.tenantDb(async (c) => sigService.historyFor(c, {
+      userId, language: q.lang || await appLanguage(c, userId), limit: q.limit, offset: q.offset,
     }));
     res.json({ data });
   }),

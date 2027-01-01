@@ -439,7 +439,7 @@ function AiSettingsBody({ onSaved }: { onSaved: () => void }) {
           ) : b.loading && !b.data ? (
             <LoadingRow label={tr("Loading…")} />
           ) : (
-            <form className="space-y-4" onSubmit={save}>
+            <form className="space-y-4" onSubmit={save} data-saved-in-place>
               <Field label={tr("Monthly Budget (CFA)")}>
                 <Input
                   type="number"

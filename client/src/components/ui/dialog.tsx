@@ -37,6 +37,11 @@
  * scrolls out of a 40-field form is how half-filled records happen. For a
  * destructive action set `destructive` so the confirm reads as a warning.
  * Do not nest dialogs; open the second from a row action after the first closes.
+ *
+ * WHAT WAS TYPED IS KEPT. An outside press, Escape and the X ask "Close without
+ * saving?" when something typed would go with the window. Cancel and Save are the
+ * form's own buttons: they call `onClose` and nothing is asked. A form writes no
+ * code for this; see `dirty` and `lib/typed-window.ts`.
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
@@ -46,6 +51,7 @@ import { tr, tv } from "@/lib/i18n";
 import { XIcon, AlertTriangleIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useOnTop } from "@/components/ui/on-top";
+import { TypedWindowProvider, useTypedWindow } from "@/lib/typed-window";
 
 export function Dialog({
   open,
@@ -61,10 +67,13 @@ export function Dialog({
   titleIcon,
   accent,
   dismissible = true,
+  dirty,
   wrapTitle = false,
   overCall = false,
 }: {
   open: boolean;
+  /** Closes it. An outside press, Escape and the X come here once nothing typed
+   *  would be lost, or the person said to lose it. */
   onClose: () => void;
   title: string;
   description?: string;
@@ -93,6 +102,12 @@ export function Dialog({
    * does not. The close button and Cancel still work, so there is never a trap.
    */
   dismissible?: boolean;
+  /**
+   * Would closing now lose something? Leave it out: the window watches its own
+   * text boxes. Say it when the form knows better: `true` for a choice picked
+   * from a list, `false` when what is in the boxes is already saved.
+   */
+  dirty?: boolean;
   /**
    * The title wraps onto a second line instead of ending in "…", as every
    * title does on a phone, where one line holds twenty letters. On a computer a
@@ -163,11 +178,29 @@ export function Dialog({
   }, [open]);
 
   const onTop = useOnTop();
+
+  const { panelRef, hold, isTyped } = useTypedWindow();
+  const [asking, setAsking] = React.useState(false);
+  // A save that was under way may close the window behind the question.
+  React.useEffect(() => { if (!open) setAsking(false); }, [open]);
+  // The three ways out that are easy to take by accident all come through here.
+  const leave = () => {
+    if (dirty ?? isTyped()) setAsking(true);
+    else onClose();
+  };
+
   return (
-    <RadixDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <TypedWindowProvider value={hold}>
+    <RadixDialog.Root open={open} onOpenChange={(next) => !next && leave()}>
       <RadixDialog.Portal container={onTop}>
-        <RadixDialog.Overlay className={cn("fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-fade-in", overCall && "z-[80]")} />
+        <RadixDialog.Overlay
+          // The cursor stays in the box it is in: a press out here may end in
+          // "Keep Editing", which goes back to it.
+          onMouseDown={(e) => e.preventDefault()}
+          className={cn("fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-fade-in", overCall && "z-[80]")}
+        />
         <RadixDialog.Content
+          ref={panelRef}
           // A notice floating above the window (a toast, "New version available")
           // is not the page behind it: dismissing one keeps what was typed here.
           onPointerDownOutside={(e) => (!dismissible || fromNotice(e)) && e.preventDefault()}
@@ -293,6 +326,24 @@ export function Dialog({
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+    {open && asking && (
+      <ConfirmDialog
+        open
+        dismissible={false}
+        destructive
+        overCall={overCall}
+        title={tr("Close without saving?")}
+        body={tr("What you have entered in this window is not saved yet.")}
+        confirmLabel={tr("Close Without Saving")}
+        cancelLabel={tr("Keep Editing")}
+        onClose={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          onClose();
+        }}
+      />
+    )}
+    </TypedWindowProvider>
   );
 }
 

@@ -25,7 +25,6 @@ import { focusFirstInvalid } from "@/lib/focus-first-invalid";
 import { currentLocale, localName, tr } from "@/lib/i18n";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
 import { pickedOf } from "@/lib/picked";
 import { answerProblems, answersFor, refusedFields } from "./detail-answers";
@@ -98,7 +97,7 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
   const [openedState] = React.useState(state);
   const now = JSON.stringify(state);
   const [opened] = React.useState(now);
-  const [close, closeDialog] = useCloseGuard(now !== opened && !busy, onClose);
+  const dirty = now !== opened && !busy;
 
   const problems = answerProblems(asked, values);
   async function submit(e: React.FormEvent) {
@@ -135,13 +134,14 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
     <>
       <Dialog
         open
-        onClose={close}
+        onClose={onClose}
+        dirty={dirty}
         size="lg"
         title={tr("Edit Operations File")}
         description={tr("Costing, transit, delivery and invoicing all read what is written here.")}
         footer={
           <>
-            <Button type="button" variant="outline" onClick={close} disabled={busy}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {tr("Cancel")}
             </Button>
             <Button type="submit" form={formId} loading={busy || (!!serviceTypeId && form.loading)}>
@@ -214,7 +214,6 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
         </form>
       </Dialog>
       {carrierWindow}
-      {closeDialog}
     </>
   );
 }

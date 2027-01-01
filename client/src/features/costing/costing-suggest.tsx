@@ -541,6 +541,7 @@ export function SuggestDialog({
             {showMore && (
               <div id="suggest-more" className="space-y-2">
                 <Input
+                  type="search"
                   aria-label={tr("Search more charges")}
                   placeholder={tr("Search a charge…")}
                   value={q}

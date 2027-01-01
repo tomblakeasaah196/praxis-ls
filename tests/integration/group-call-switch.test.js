@@ -296,8 +296,14 @@ d("End and Join", () => {
       const [end, came] = await Promise.all([ann.post(`/calls/${id}/end`), go(cat, id)]);
       calm(end, came);
       expect((await w.row(id)).status).toBe("ENDED");
-      if (came.status === 200) expect((await w.row(two)).status).toBe("ENDED");
-      else expect([came.code, await on(cat)]).toEqual(["CALL_MOVED_ON", [two]]);
+      const left = (await w.row(two)).status === "ENDED";
+      if (came.status === 200) return expect(left).toBe(true);
+      // Refused before they moved: still on their own call. Or the group ended
+      // after they had moved, while their answer was being written: on nothing,
+      // and only then, so they must have been on the group.
+      expect([came.code, await on(cat)]).toEqual(["CALL_MOVED_ON", left ? [] : [two]]);
+      const { rows } = await w.su.query("SELECT 1 FROM comms_call_participant WHERE call_id = $1 AND user_id = $2", [id, cat.id]);
+      return expect(rows).toHaveLength(left ? 1 : 0);
     }));
 
     it("somebody who waits for one of the two of a growing call goes to that call: nothing waits for ever", () => times(20, async () => {

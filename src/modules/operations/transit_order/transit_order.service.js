@@ -635,7 +635,7 @@ async function sign(client, { id, signatureVaultId = null, signedByName = null, 
  * paper nobody had printed. The chain itself is the evidence, so the order
  * names it. An order already signed by hand, or cancelled since, is left alone.
  */
-async function signedOnline(client, { id, requestId, signedByName = null, signedAt = null }) {
+async function signedOnline(client, { id, requestId, signedByName = null, signedAt = null, closedBy = null }) {
   return atomically(client, async () => {
     const before = await repo.lockTO(client, id);
     if (!before || before.status !== "ISSUED") return null;
@@ -647,7 +647,7 @@ async function signedOnline(client, { id, requestId, signedByName = null, signed
     });
     await emitEvent(client, {
       eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null,
-      payload: { signature_request_id: requestId, online: true },
+      payload: { signature_request_id: requestId, online: true, closed_by: closedBy },
     });
     await audit(client, {
       actorUserId: null, outsider: true, action: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
@@ -679,22 +679,22 @@ async function clientRefused(client, { id, requestId, reason = null }) {
   });
 }
 
-/** The client signed it online: whoever asked them may record the declaration. */
-async function clientSigned(client, { id, requestId }) {
+/** The client signed it online: the declaration can be recorded. `closedBy` is whoever of ours gave the last signature: they know. */
+async function clientSigned(client, { id, requestId, closedBy = null }) {
   const order = await repo.getFull(client, id);
   if (!order || order.status !== "SIGNED") return { skipped: "not signed" };
   return tellAsked(client, {
-    order, requestId, eventTypeKey: events.SIGNED,
+    order, requestId, except: closedBy, eventTypeKey: events.SIGNED,
     title: `${order.client_name || "The client"} signed transit order ${order.ref}`,
     body: "It is signed by both sides. The declaration can be recorded.",
     about: { client: order.client_name },
   });
 }
 
-/** The client's answer, to whoever asked for it. */
-async function tellAsked(client, { order, requestId, ...said }) {
+/** The client's answer, to whoever sent it, the officer of the file and the client's salesperson (SIG-25). */
+async function tellAsked(client, { order, requestId, except = null, ...said }) {
   return answer.tell(client, {
-    people: await repo.askedBy(client, { id: order.transit_order_id, requestId }), requestId, ...said,
+    people: await repo.toTell(client, { id: order.transit_order_id, requestId, except }), requestId, ...said,
     entityRef: ref(order.transit_order_id), url: `/operations/transit-orders/${order.transit_order_id}`,
   });
 }

@@ -1,5 +1,5 @@
 /**
- * A costing on a phone: open it, View, Back, in a real browser.
+ * A costing on a phone: open it, View, Back — in a real browser.
  *
  * ── THE REPORTS THIS GATE EXISTS FOR ───────────────────────────────────────
  *
@@ -13,8 +13,8 @@
  *      jsdom half is `src/lib/record-360.test.tsx`.
  *
  *   2. "The draft preview was empty." The document page renders the SAVED
- *      costing, and the button that opens it left a worksheet with unsaved
- *      lines without a word, so the preview had none of them. It now saves first.
+ *      costing, and View (Print / preview then) left a worksheet with unsaved lines
+ *      without a word — so the preview had none of them. It now saves first.
  *
  * WHY COUNT NAVIGATIONS rather than look at the screen: the loop's frames are
  * all legitimate screens — the list, the sheet, the page — so any single
@@ -135,6 +135,10 @@ async function openCosting(page: Page) {
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+/** The paper, from the sheet's own row of actions. */
+const viewIt = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: "View", exact: true }).click();
+
 const navLog = (page: Page) =>
   page.evaluate(() => (window as unknown as { __nav: string[] }).__nav.slice());
 
@@ -160,7 +164,7 @@ test.describe("a costing on a phone", () => {
       page,
     }) => {
       await openCosting(page);
-      await page.getByRole("button", { name: "View", exact: true }).click();
+      await viewIt(page);
       await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
 
       expect(await backAndSettle(page, how)).toEqual([
@@ -174,7 +178,7 @@ test.describe("a costing on a phone", () => {
     await openCosting(page);
     // exact: the field's ⓘ is named "About Remarks".
     await page.getByLabel("Remarks", { exact: true }).fill("Priced the ocean leg.");
-    await page.getByRole("button", { name: "View", exact: true }).click();
+    await viewIt(page);
 
     await expect(
       page.getByText("Save your changes before previewing?"),

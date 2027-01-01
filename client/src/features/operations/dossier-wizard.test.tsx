@@ -544,10 +544,13 @@ describe("the creation wizard", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
 
     await user.type(screen.getByRole("textbox", { name: /Title/ }), "Coffee");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(await screen.findByText("Leave without creating this file?")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByText("Close without saving?")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Keep Editing" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+    // Cancel is a decision already: it does not ask again.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("promotes only on the final button, sending everything gathered", async () => {
