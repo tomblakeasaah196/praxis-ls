@@ -108,9 +108,10 @@ const ON_A_NOTE = {
   QUANTITY: "Part of this line is already on a delivery note. Raise the quantity, or remove a container number.",
 };
 
-/** The list as it can be kept: enough quantity for its boxes, no number twice. */
-function checkList(lines) {
-  const [wrong] = fileContainers.problems(lines);
+/** The list as it can be kept: enough quantity for its boxes, no number twice,
+ *  and a whole number on every box but those the file already had without one. */
+function checkList(lines, before) {
+  const [wrong] = fileContainers.problems(lines, before.flatMap((l) => l.units || []).map((u) => u.container_no));
   if (wrong) throw new AppError(wrong.code, wrong.message, 422);
   return lines.map((l, i) => ({ ...l, seq: l.seq === undefined ? (i + 1) * 10 : l.seq, units: Array.isArray(l.units) ? l.units : [] }));
 }
@@ -129,7 +130,6 @@ function checkList(lines) {
  */
 async function replace(client, { dossierId, lines, actor = {} }) {
   const file = await assertCaptures(client, dossierId);
-  const kept = checkList(lines);
 
   await atomically(client, async () => {
     // One save at a time on one file, and none on a file that is closed.
@@ -137,6 +137,7 @@ async function replace(client, { dossierId, lines, actor = {} }) {
     if (held && isTerminal(held.status)) throw closedFile(held.status);
 
     const before = await detailRepo.containersFor(client, dossierId);
+    const kept = checkList(lines, before);
     await assertRefs(client, kept, before);
     const paired = rules.pairUp(before, kept);
     const clash = rules.againstTheNotes(paired, await repo.onLiveNotes(client, dossierId));

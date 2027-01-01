@@ -425,4 +425,4 @@ async function sendBack(db, { receivedId, input, actor, env, slug }) {
   }
 }
 
-module.exports = { options, outstanding, senderMailboxes, prepareRequest, saveRequest, recordRequest, request, chase, approve, sendBack };
+module.exports = { options, outstanding, senderMailboxes, prepareRequest, saveRequest, recordRequest, request, chase, approve, sendBack, closeIfDone };

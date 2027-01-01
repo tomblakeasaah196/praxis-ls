@@ -122,20 +122,21 @@ describe("a new simulation", () => {
     expect(w.getByText("RTC share")).toBeVisible();
   });
 
-  it("sends a discount only as a try, beside the full price", async () => {
+  it("shows an estimated discount as the PDF says it: the charges, the discount, then the total with it", async () => {
     const user = userEvent.setup();
     net.saved = [savedRow];
-    net.answer = (b) => ({ ...structuredClone(estimate), discount: { percent: b.discount_percent, on: 778200, amount: 233460, total: 1039996 } }) as Estimate;
+    net.answer = (b) => ({ ...structuredClone(estimate), discount: { percent: b.discount_percent, on: 778200, amount: 233460, total: 1039996, vat: 200199, total_with_vat: 1240195 } }) as Estimate;
     renderScreen(<ExtraChargeSimulationsPage />);
     await user.click(await row(/^Maersk$/));
     const w = within(await screen.findByRole("dialog"));
-    await user.type(w.getByLabelText("Try a Discount (%)"), "30");
+    expect(w.queryByText("Subject to the agreement of the shipping line")).toBeNull();
+    await user.type(w.getByLabelText("Estimated Discount (%)"), "30");
     await waitFor(() => expect(previews().at(-1)?.body.discount_percent).toBe(30));
     // The figures never left the screen, so the box kept its place while typing.
-    expect(w.getByLabelText("Try a Discount (%)")).toHaveFocus();
-    expect(await w.findByText("With 30% off, before VAT")).toBeVisible();
-    expect(w.getByText(money(1039996, "XAF"))).toBeVisible();
-    expect(w.getByText(money(estimate.total, "XAF"))).toBeVisible();
+    expect(w.getByLabelText("Estimated Discount (%)")).toHaveFocus();
+    expect(await w.findByText("Estimated Discount (30%)")).toBeVisible();
+    for (const n of [estimate.total, -233460, 200199, 1240195]) expect(w.getByText(money(n, "XAF"))).toBeVisible();
+    expect(w.getByText("Subject to the agreement of the shipping line")).toBeVisible();
   });
 });
 

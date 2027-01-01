@@ -9,7 +9,8 @@ import { XIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
 import { tr, tv } from "@/lib/i18n";
-import { at, lastDigitDoubtful, numbersIn, type BoxDraft } from "./container-draft";
+import { CheckThisNumber } from "./check-this-number";
+import { at, numbersIn, type BoxDraft } from "./container-draft";
 
 export function ContainerBox({
   box,
@@ -32,7 +33,6 @@ export function ContainerBox({
     const message = errors.get(at(box.key, field));
     return message ? tr(message) : undefined;
   };
-  const doubtful = !wrong("container_no") && lastDigitDoubtful(box.container_no);
   const name = tv("Container {{n}}", { n });
   return (
     <div role="group" aria-label={name} data-box={box.key} className="space-y-2 rounded-md border border-border/60 bg-background p-3">
@@ -65,12 +65,7 @@ export function ContainerBox({
           />
         </Field>
       </div>
-      {doubtful ? (
-        // @prose:keep a likely typing slip, seen where the number is and before Save.
-        <p role="status" className="text-xs text-warn">
-          {tr("The last digit does not fit this number. Check it against the container.")}
-        </p>
-      ) : null}
+      {wrong("container_no") ? null : <CheckThisNumber value={box.container_no} />}
 
       {box.open ? (
         <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-12">

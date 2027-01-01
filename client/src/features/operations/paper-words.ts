@@ -9,7 +9,7 @@ import { customsRegime, deliveryProof } from "@praxis/shared";
 import type { Tone } from "@/components/ui/pill";
 import { approvalTurn } from "@/lib/approval-state";
 import { dateFmt } from "@/lib/format";
-import { localName, tr, tv } from "@/lib/i18n";
+import { localName, tn, tr, tv } from "@/lib/i18n";
 import type { PaperKind, TransitOrder } from "@/lib/operations-api";
 
 /**
@@ -92,7 +92,6 @@ export const paperHint = (
 const WORD: Record<PaperKind, Record<string, string>> = {
   TRANSIT_ORDER: {
     title: "Transit Order",
-    draftTitle: "Transit Order (Draft)",
     actions: "Transit order actions",
     submitTitle: "Send this transit order for approval?",
     withdrawBody: "The approval request is cancelled and you can change the order again. Send it for approval when it is ready.",
@@ -107,7 +106,6 @@ const WORD: Record<PaperKind, Record<string, string>> = {
   },
   DELIVERY_NOTE: {
     title: "Delivery Note",
-    draftTitle: "Delivery Note (Draft)",
     actions: "Delivery note actions",
     submitTitle: "Send this delivery note for approval?",
     withdrawBody: "The approval request is cancelled and you can change the note again. Send it for approval when it is ready.",
@@ -144,16 +142,36 @@ export const noteCorrectionEffect = (out: boolean): string =>
     : tr("The note keeps its number, but our signature is removed: it is approved and signed again.");
 
 /** What a sheet needs of a paper to name itself: its number and its file's. */
-export type NamedPaper = { ref?: string | null; dossier_ref?: string | null; status?: string; approval_state?: string | null };
+export type NamedPaper = {
+  ref?: string | null;
+  dossier_ref?: string | null;
+  client_name?: string | null;
+  consignee?: string | null;
+  /** How many containers a note is for; none when its goods are in none. */
+  container_count?: number | null;
+  status?: string;
+  approval_state?: string | null;
+};
 
 /** Sent for approval and not decided yet: nobody reads "Draft" on it any more (meeting of 26/12/2026). */
 export const awaitingApproval = (paper: { status?: string; approval_state?: string | null }): boolean =>
   (paper.status ?? "DRAFT") === "DRAFT" && paper.approval_state === "PENDING";
 
-/** What a paper is called: its number, "Draft" before it has one, and the plain
- *  word while it waits for its approver or nothing about it has been read yet. */
-export const paperTitle = (kind: PaperKind, paper?: NamedPaper | null): string =>
-  paper?.ref || paperWord(kind, paper && !awaitingApproval(paper) ? "draftTitle" : "title");
+/**
+ * What a paper is called: its number, which its approval gives it, and until then
+ * its file: "Delivery note for SLS-2027-0012, 2 containers" (owner, 31/12/2026).
+ * Its alerts, its emails and the search say the same (src/shared/records/
+ * unnumbered-paper.js). The plain word while nothing about it has been read yet.
+ */
+export function paperTitle(kind: PaperKind, paper?: NamedPaper | null): string {
+  if (paper?.ref) return paper.ref;
+  const file = paper?.dossier_ref;
+  if (!file) return paperWord(kind, "title");
+  const note = kind === "DELIVERY_NOTE";
+  if (note && paper.container_count) return tn(paper.container_count, "Delivery note for {{file}}, {{n}} container", "Delivery note for {{file}}, {{n}} containers", { file });
+  const forWhat = [file, paper.client_name || (note && paper.consignee)].filter(Boolean).join(", ");
+  return note ? tv("Delivery note for {{file}}", { file: forWhat }) : tv("Transit order for {{file}}", { file: forWhat });
+}
 
 /** Import or export, in the reader's language. */
 export const directionLabel = (d: string | null | undefined): string => (d === "IMPORT" ? tr("Import") : d === "EXPORT" ? tr("Export") : "");

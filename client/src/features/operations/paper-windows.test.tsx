@@ -6,6 +6,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import i18n from "i18next";
 import { choose, optionsOf, untilOffered } from "@/test/choose";
 // First of ours: the mock of the api client below is built from it.
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
@@ -121,11 +122,23 @@ describe("what a transit order offers", () => {
     for (const kind of ["TRANSIT_ORDER", "DELIVERY_NOTE"] as const) {
       const waiting = { status: "DRAFT", approval_state: "PENDING", ref: null };
       expect(paperTitle(kind, waiting)).not.toMatch(/Draft/);
-      expect(paperTitle(kind, { ...waiting, approval_state: null })).toMatch(/Draft/);
       const { container, unmount } = render(<PaperPills kind={kind} paper={waiting as never} />);
       expect(container).toHaveTextContent(/^Awaiting Approval$/);
       unmount();
     }
+  });
+
+  it("goes by its file until its approval gives it a number", async () => {
+    const paper = { ref: null, dossier_ref: "F-1", client_name: "Acme" };
+    const note = (container_count: number | null) => paperTitle("DELIVERY_NOTE", { ...paper, container_count });
+    expect([note(2), note(1), note(null)]).toEqual(["Delivery note for F-1, 2 containers", "Delivery note for F-1, 1 container", "Delivery note for F-1, Acme"]);
+    expect(paperTitle("DELIVERY_NOTE", { ...paper, client_name: null, consignee: "Gate 4" })).toBe("Delivery note for F-1, Gate 4");
+    expect(paperTitle("TRANSIT_ORDER", paper)).toBe("Transit order for F-1, Acme");
+    expect(paperTitle("TRANSIT_ORDER", { ...paper, ref: "OT-1" })).toBe("OT-1");
+    expect(paperTitle("DELIVERY_NOTE", null)).toBe("Delivery Note");
+    await i18n.changeLanguage("fr");
+    expect([note(2), paperTitle("TRANSIT_ORDER", paper)]).toEqual(["Bon de livraison pour F-1, 2 conteneurs", "Ordre de transit pour F-1, Acme"]);
+    await i18n.changeLanguage("en");
   });
 
   it("asks the approver on the order itself, and nobody else", async () => {
@@ -878,6 +891,26 @@ describe("the delivery note form", () => {
     expect(h.calls).toEqual([{ path: "/operations/d-1/containers", method: "POST", body: { container_no: "MSKU1234586", container_type_ref_id: "t-40" } }]);
     // The window counts the file's containers again.
     expect(counted).toHaveBeenCalledTimes(1);
+  });
+
+  /** OPS-15: six digits were let through, here and on the file. */
+  it("wants all seven digits of a typed number, and only warns of a last one that does not match", async () => {
+    const user = userEvent.setup();
+    const Host = () => {
+      const [boxes, setBoxes] = React.useState<api.DeliveryNoteContainer[]>([]);
+      return <ContainerPicker dossierId="d-1" selected={boxes} onChange={setBoxes} />;
+    };
+    show(<Host />, OPERATIONS, { "/delivery-notes/available-containers": [] });
+    const typing = await screen.findByRole("textbox", { name: /Container Not on the File/ });
+    await user.type(typing, "MSKU123456{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("A container number is four letters and seven digits, like MSKU1234565.");
+    expect(typing).toHaveValue("MSKU123456");
+    await user.type(typing, "7");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("Check this number: its last digit does not match the others.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove MSKU1234567" })).toBeInTheDocument();
+    expect(typing).toHaveValue("");
   });
 
   it("corrects an approved note in one move: the reason goes with the change, and its file does not", async () => {

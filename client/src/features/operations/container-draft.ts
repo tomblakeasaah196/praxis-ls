@@ -130,8 +130,11 @@ export const linesToSend = (rows: LineDraft[]): api.ContainerLine[] =>
 /** Where a message goes: `<row key>.<field>`. */
 export const at = (key: string, field: string) => `${key}.${field}`;
 
-/** Everything the save would refuse, by the box it is about. Empty when it can be saved. */
-export function errorsOf(rows: LineDraft[]): Map<string, string> {
+/**
+ * Everything the save would refuse, by the box it is about. Empty when it can be saved.
+ * @param held the containers the file has today: a number it already holds is never refused.
+ */
+export function errorsOf(rows: LineDraft[], held: api.ContainerLine[] = []): Map<string, string> {
   const out = new Map<string, string>();
   const say = (key: string | undefined, field: string, message: string) => {
     if (key && !out.has(at(key, field))) out.set(at(key, field), message);
@@ -146,20 +149,13 @@ export function errorsOf(rows: LineDraft[]): Map<string, string> {
       else say(rows[line]?.key, String(field), message);
     }
   }
-  for (const p of fileContainers.problems(lines)) {
+  for (const p of fileContainers.problems(lines, held.flatMap((l) => l.units || []).map((u) => u.container_no))) {
     say(p.unit === undefined ? rows[p.line].key : boxes[p.line][p.unit].key, p.field, p.message);
   }
   for (const u of boxes.flat()) {
     if (u.note && !u.container_no.trim()) say(u.key, "container_no", "This container is already on a delivery note, so it needs its number.");
   }
   return out;
-}
-
-/** Does the last digit disagree with the rest? A warning, never a refusal: the
- *  paper has to say what is painted on the box, and some are painted wrong. */
-export function lastDigitDoubtful(value: string): boolean {
-  const no = containerNumber.clean(value);
-  return no.length === 11 && containerNumber.isContainerNumber(no) && !containerNumber.checkDigitFits(no);
 }
 
 /** The container numbers in a piece of text, however it separates them. Read as

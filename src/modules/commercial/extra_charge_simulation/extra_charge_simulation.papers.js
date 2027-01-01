@@ -3,8 +3,9 @@
  *
  * One line per charge, paid for the client and passed on at cost (owner,
  * 26/12/2026: "exact cost only"): the fee for having paid first is the service
- * line those papers already carry. A discount that was only tried is never
- * written, and neither is a date nobody saved: a file's papers follow what the
+ * line those papers already carry. An estimated discount is never written, as the
+ * shipping line has not agreed to it: it is on the estimate the client reads and
+ * nowhere else. Neither is a date nobody saved: a file's papers follow what the
  * file says.
  *
  * Writing them again puts the new amount on the lines already there, so a date
