@@ -221,6 +221,24 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
     });
   }
 
+  /** A quote request and the costing priced for it: no operation file yet, so only the request ties them. */
+  async function quoteRequest({ leadId = null, clientId = null }) {
+    return tx(async (c) => {
+      const u = uniq();
+      // A client's own request sits on a lead nobody linked to it.
+      const lead = leadId || (await c.query("INSERT INTO lead (company_name) VALUES ($1) RETURNING lead_id", [`Testing Prospect ${u}`])).rows[0].lead_id;
+      const { rows: [request] } = await c.query(
+        "INSERT INTO quote_request (public_ref, title, lead_id, client_id) VALUES ($1, 'Two containers to Douala', $2, $3) RETURNING *",
+        [`QR-PP-${u}`, lead, clientId],
+      );
+      const { rows: [costing] } = await c.query(
+        "INSERT INTO costing (quote_request_id, doc_number) VALUES ($1, $2) RETURNING *",
+        [request.quote_request_id, `CST-QR-${u}`],
+      );
+      return { request, costing };
+    });
+  }
+
   /** Request, CEO approval, code, run: returns the request and the run's answer. */
   async function purge(selection, reason = "Test data entered before go live.") {
     await newAdmin();
@@ -383,6 +401,35 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
     const { rows: lines } = await pool.query("SELECT item, root_type, root_label FROM purge_log WHERE purge_id = $1 ORDER BY item", [req.purge_id]);
     expect(lines).toHaveLength(2);
     expect(lines[1].root_label).toMatch(/removed with Client/);
+  });
+
+  // CLN-10 (tenant test, 31/12/2026): they were left behind, naming nobody.
+  test("a lead goes with its quote requests and their costings, and leaves another lead's", async () => {
+    const f = await client();
+    const own = await quoteRequest({ leadId: f.lead.lead_id });
+    const other = await client();
+    const theirs = await quoteRequest({ leadId: other.lead.lead_id });
+    const preview = await service.preview(SLUG, { items: [{ type: "lead", id: f.lead.lead_id }] });
+    expect(preview.blockers).toEqual([]);
+    expect(preview.items[0].plan.counts).toMatchObject({ quote_request: 1, costing: 1 });
+    const { done } = await purge({ items: [{ type: "lead", id: f.lead.lead_id }] });
+    expect(done.status).toBe("executed");
+    const left = async (q) => [await exists("quote_request", "quote_request_id", q.request.quote_request_id), await exists("costing", "costing_id", q.costing.costing_id)];
+    expect(await left(own)).toEqual([false, false]);
+    expect(await left(theirs)).toEqual([true, true]);
+    expect(await exists("client_master", "client_id", f.id)).toBe(true);
+  });
+
+  test("a client goes with its quote requests and their costings, those of its lead included", async () => {
+    const f = await client();
+    const direct = await quoteRequest({ clientId: f.id });
+    const viaLead = await quoteRequest({ leadId: f.lead.lead_id });
+    const { done } = await purge({ items: [{ type: "client", id: f.id }] });
+    expect(done.status).toBe("executed");
+    for (const q of [direct, viaLead]) {
+      expect(await exists("quote_request", "quote_request_id", q.request.quote_request_id)).toBe(false);
+      expect(await exists("costing", "costing_id", q.costing.costing_id)).toBe(false);
+    }
   });
 
   test("a request with one blocked item names it, and cannot be sent until it is unticked", async () => {
