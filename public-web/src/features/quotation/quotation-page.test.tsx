@@ -189,6 +189,23 @@ describe("the public quotation page", () => {
     expect(screen.getByLabelText(L(en.name))).toBeTruthy();
   });
 
+  it("on a phone one tap leads from the top to what is asked: the answer, then the shipment (31/12/2026)", async () => {
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function () { shown.push(this); };
+    stub({ [`GET ${BASE}`]: () => [200, READ()] });
+    const first = renderAt("/public/q/tok123");
+    fireEvent.click(await screen.findByRole("button", { name: L(en.goToAnswer) }));
+    expect(shown).toHaveLength(1);
+    expect(shown[0].contains(screen.getByRole("button", { name: L(en.accept) }))).toBe(true);
+    first.unmount();
+
+    // Answered, and nothing else is asked: nothing to go to.
+    stub({ [`GET ${BASE}`]: () => [200, ANSWERED] });
+    renderAt("/public/q/tok123");
+    await screen.findByText(L(en.status.ACCEPTED));
+    expect(screen.queryByRole("button", { name: L(en.goToAnswer) })).toBeNull();
+  });
+
   it("accepts by signing: name and role, the emailed code (resent once), then the stamp; and reads as accepted at once", async () => {
     // The page asks again after an answer; that reading is slower than the answer.
     let release: (v: Reply) => void = () => {};
@@ -221,7 +238,8 @@ describe("the public quotation page", () => {
     screen.getByText(en.agree);
     fireEvent.click(screen.getByRole("button", { name: L(en.sign) }));
 
-    await screen.findByText(en.accepted);
+    // Green, not a tint of the company's colour, which reads as an error on a red or an orange brand.
+    expect((await screen.findByText(en.accepted)).className).toContain("st-ok");
     // E2E-54: the badge and the seal's card, before the page has read itself again.
     screen.getByText(L(en.status.ACCEPTED));
     expect(screen.queryByText(L(en.status.SENT))).toBeNull();

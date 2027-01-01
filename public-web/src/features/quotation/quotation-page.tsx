@@ -225,10 +225,12 @@ function QuotationView({
   const { t } = useTranslation();
   const words = useDocumentPagesWords("site.quotation");
   const d = q.quotation;
+  const side = React.useRef<HTMLElement>(null);
   const [said, setSaid] = React.useState<string | null>(null);
   /** The client accepted on this visit: the shipment questions come next (E2E-37). */
   const [starting, setStarting] = React.useState(false);
   const total = d.totals && Number.isFinite(d.totals.ttc) ? d.totals : null;
+  const asked = starting || q.asks_origin ? "ship.title" : q.open ? "goToAnswer" : null;
 
   const answered = (status: PublicQuotation["quotation"]["status"], signature: QuotationSignature | null, say: string) => {
     setSaid(say);
@@ -257,6 +259,14 @@ function QuotationView({
             <span className="block font-display text-2xl font-semibold tabular-nums tracking-tight">{money(total.ttc, d.currency)}</span>
           </p>
         ) : null}
+        {/* On a phone the paper comes first and may be long: one tap to what is asked. */}
+        {asked ? (
+          <div className="mt-1 lg:hidden">
+            <Button size="sm" onClick={() => side.current?.scrollIntoView({ block: "start" })}>
+              {t(`site.quotation.${asked}`)}
+            </Button>
+          </div>
+        ) : null}
       </header>
 
       <DocumentPages
@@ -266,9 +276,10 @@ function QuotationView({
         downloadHref={quotationPdfUrl(token, q.language)}
       />
 
-      <aside className="quotation-side grid gap-4">
+      <aside ref={side} className="quotation-side grid gap-4">
+        {/* Good news is green whatever the company's colours: a tint of a red or an orange brand reads as an error. */}
         {said ? (
-          <p role="status" className="rounded-[var(--radius)] border border-border bg-accent px-4 py-3 text-sm font-medium">
+          <p role="status" className={`rounded-[var(--radius)] px-4 py-3 text-sm font-medium ${d.status === "REJECTED" ? "bg-muted" : "st-ok"}`}>
             {said}
           </p>
         ) : null}
@@ -386,7 +397,7 @@ function Answer({
       {/* E2E-04: the tenant signs online but this server cannot right now. Said
           plainly, with what to do instead, and no Accept that would fail. */}
       {q.signing.unavailable ? (
-        <p role="status" className="rounded-[var(--radius)] border border-border bg-accent px-4 py-3 text-sm">
+        <p role="status" className="st-warn rounded-[var(--radius)] px-4 py-3 text-sm">
           {t("site.quotation.signingUnavailable")}
         </p>
       ) : null}
@@ -501,7 +512,8 @@ function AcceptFlow({
     <div className="grid gap-4">
       {step === "who" ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          {/* Beside the paper the column is narrow: a whole name needs its full width. */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
             <Input label={t("site.signing.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
             {/* No example in the box (E2E-35): a placeholder is a format hint,
                 and "Finance Manager" read as an answer already given. */}
@@ -677,7 +689,7 @@ function ShipmentStep({
         />
       </div>
       {(["pickup", "delivery"] as const).map((end) => (
-        <fieldset key={end} className="grid gap-3 sm:grid-cols-2">
+        <fieldset key={end} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
           <legend className="field-label mb-1">{t(`site.quotation.ship.${end}`)}</legend>
           <Input label={t("site.quotation.ship.name")} value={v[`${end}_contact_name`]} onChange={set(`${end}_contact_name`)} maxLength={120} autoComplete="off" />
           <Input label={t("site.quotation.ship.phone")} type="tel" value={v[`${end}_contact_phone`]} onChange={set(`${end}_contact_phone`)} maxLength={40} autoComplete="off" />

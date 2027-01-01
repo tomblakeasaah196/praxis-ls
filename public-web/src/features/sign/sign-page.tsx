@@ -242,7 +242,7 @@ export function SignPage() {
 const Said = ({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "warn" }) => (
   <p
     role="status"
-    className={`rounded-[var(--radius)] border px-4 py-3 text-sm ${tone === "warn" ? "st-warn border-transparent" : "border-border bg-accent"}`}
+    className={`rounded-[var(--radius)] border px-4 py-3 text-sm ${tone === "warn" ? "st-warn border-transparent" : "border-border bg-muted"}`}
   >
     {children}
   </p>
