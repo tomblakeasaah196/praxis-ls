@@ -10,6 +10,7 @@
 import * as React from "react";
 import { emailWindow, type EmailChoice } from "@shared";
 import type { MailConversation } from "@/components/conversation-picker";
+import { tr } from "@/lib/i18n";
 import { fieldErrors, type FieldErrors } from "@/lib/zod-errors";
 import { chooseConversation, NO_CHOICE, useRecipients, useSender, type FromChoices } from "./use-email-sender";
 
@@ -49,6 +50,10 @@ export function useEmailWindow({ opening, to, only }: { opening: EmailOpening; t
     choice(): EmailChoice | null {
       if (sender.unanswered) {
         setErrors({ conversation_id: chooseConversation() });
+        return null;
+      }
+      if (!sender.conversation && !subject.trim()) {
+        setErrors({ subject: tr("Write a subject.") });
         return null;
       }
       const { cc, bcc } = people.addresses();

@@ -39,7 +39,7 @@ export function SenderFields({
     <>
       <Field label={tr("From")}>
         {only ? (
-          <Input readOnly value={only} className="bg-muted/40" />
+          <Input readOnly value={only} className="bg-muted" />
         ) : (
           <Select value={mailbox} disabled={disabled} onChange={(e) => sender.from(e.target.value)}>
             {options.map((o) => (
@@ -108,7 +108,7 @@ export function Recipients({
   return (
     <>
       {!to ? null : many ? (
-        <Field label={tr("To")} htmlFor={`${id}-to`} required={to === true} error={errors.to}>
+        <Field className="min-w-0" label={tr("To")} htmlFor={`${id}-to`} required={to === true} error={errors.to}>
           <RecipientField id={`${id}-to`} value={people.to} onChange={(to) => people.set({ to })} extra={extra} search={search} />
         </Field>
       ) : (
@@ -116,11 +116,12 @@ export function Recipients({
           <Input type="email" value={people.to} onChange={(e) => people.set({ to: e.target.value })} autoComplete="off" />
         </Field>
       )}
-      <Field label={tr("Cc")} htmlFor={`${id}-cc`} about={copiesAbout} error={errors.cc}>
+      {/* min-w-0: in a grid, a long address would widen the whole window on a phone. */}
+      <Field className="min-w-0" label={tr("Cc")} htmlFor={`${id}-cc`} about={copiesAbout} error={errors.cc}>
         <RecipientField id={`${id}-cc`} value={people.cc} onChange={(cc) => people.set({ cc })} extra={extra} search={search} />
       </Field>
       {sender.attach ? null : (
-        <Field label={tr("Bcc")} htmlFor={`${id}-bcc`} about={tr("Hidden from everyone else on the email.")} error={errors.bcc}>
+        <Field className="min-w-0" label={tr("Bcc")} htmlFor={`${id}-bcc`} about={tr("Hidden from everyone else on the email.")} error={errors.bcc}>
           <RecipientField id={`${id}-bcc`} value={people.bcc} onChange={(bcc) => people.set({ bcc })} extra={extra} search={search} />
         </Field>
       )}
@@ -136,7 +137,7 @@ export function Recipients({
 /** The conversation's subject, to read and not to change. */
 export const LockedSubject = ({ subject }: { subject: string }) => (
   <Field label={tr("Subject")} about={tr("It is the conversation's own. Another subject would start a new conversation.")}>
-    <Input readOnly value={subject} className="bg-muted/40" />
+    <Input readOnly value={subject} className="bg-muted" />
   </Field>
 );
 
