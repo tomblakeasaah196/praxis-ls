@@ -105,6 +105,8 @@ async function lockFile(client, dossierId) {
   const { rows } = await client.query("SELECT dossier_id, status FROM dossier_visible WHERE dossier_id = $1 FOR UPDATE", [dossierId]);
   return rows[0] || null;
 }
+/** One chain at a time on a file. Lighter than `lockFile`: a record that only names the file has nothing to wait for. */
+const holdFile = (client, dossierId) => client.query("SELECT 1 FROM dossier_visible WHERE dossier_id = $1 FOR NO KEY UPDATE", [dossierId]);
 /** Work has begun on an open file. Null when the file was not open. */
 async function startFile(client, dossierId) {
   const { rows } = await client.query(
@@ -721,7 +723,7 @@ module.exports = {
   insertTemplate, updateTemplate, nextVersion, activeTemplate, stages, usualDuration, deactivateOthers, lockService, replaceStages,
   renameOpenInstances, markOpenInstances, leftBeforeGoodsLeave,
   insertInstance, getInstance, updateInstance, listByDossier, existingInstances, chainHasMoved, dropChain, filesWithoutChain, listTemplates,
-  lockFile, startFile, fileDocuments, documentTypes,
+  lockFile, holdFile, startFile, fileDocuments, documentTypes,
   scheduleContext, returnFacts, setFreeDays, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, takeStageOff, takenOff, getTakenOff, putStageBack,
   attributionSummary, attributionByStage, resultFiles, resultStages,
   systemDefaultStages,
