@@ -31,6 +31,9 @@ import { apiClientMock, apiError, authContextMock, many, registerOf, renderScree
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/components/pdf-pages", () => ({ PdfPages: () => null }));
+const saved = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/save-blob", () => ({ saveBlob: saved }));
 
 /**
  * The Full view's charts are mocked AT THE WRAPPER SEAM (chart.tsx), with
@@ -461,6 +464,17 @@ describe("the sheet", () => {
     expect(within(await screen.findByRole("dialog")).queryByText(why)).toBeNull();
   });
 
+  it.each([
+    ["OPEN", "Prepare"],
+    ["SUBMITTED", "With Finance"],
+    ["SETTLED", "Settled"],
+  ])("%s: its road says it is at %s", async (status, step) => {
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet({ status, reconciliation_id: "r-1" })) });
+    await pickFile(userEvent.setup());
+    await screen.findByText("Port Charges");
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent(step);
+  });
+
   it("stops offering the editor once the sheet is with Finance", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, {
@@ -706,23 +720,27 @@ describe("the picture and the statement (PR 3)", () => {
     tenantSpy.mockRestore();
   });
 
-  it("lets the operator pick the statement's format — both shapes go through the same download seam (Q19)", async () => {
+  it("View opens the statement as it prints, and it is downloaded from there as a PDF or in Excel (Q19)", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, { routes: routes(sheet()) });
     await pickFile(user);
     await screen.findByText("Port Charges");
+    const pdfSpy = vi.spyOn(apiClient, "tenantBlob").mockResolvedValue(new Blob(["%PDF"]));
     const dlSpy = vi.spyOn(apiClient, "tenantDownload");
 
-    await fromMenu(user, "Statement…");
-    await user.click(await screen.findByRole("button", { name: /download pdf/i }));
-    await waitFor(() => expect(dlSpy).toHaveBeenCalled());
-    const firstUrl = String(dlSpy.mock.calls.at(-1)?.[0] ?? "");
-    expect(firstUrl).toContain(`statement?format=pdf`);
+    await user.click(screen.getByRole("button", { name: "View" }));
+    const paper = within(await screen.findByRole("dialog", { name: "Reconciliation Statement" }));
+    expect(String(pdfSpy.mock.calls[0]?.[0])).toContain("statement?format=pdf");
+    // The PDF is the one on screen: it is not made a second time.
+    await waitFor(() => expect(paper.getByRole("button", { name: "Download PDF" })).toBeEnabled());
+    await user.click(paper.getByRole("button", { name: "Download PDF" }));
+    expect(saved).toHaveBeenCalledWith(expect.any(Blob), "reconciliation-file-r1.pdf");
+    expect(pdfSpy).toHaveBeenCalledTimes(1);
 
-    await fromMenu(user, "Statement…");
-    await user.click(await screen.findByRole("button", { name: /download excel/i }));
-    await waitFor(() => expect(dlSpy).toHaveBeenCalledTimes(2));
-    expect(String(dlSpy.mock.calls.at(-1)?.[0] ?? "")).toContain(`statement?format=xlsx`);
+    await user.click(paper.getByRole("button", { name: "Download Excel" }));
+    await waitFor(() => expect(dlSpy).toHaveBeenCalledTimes(1));
+    expect(String(dlSpy.mock.calls[0]?.[0])).toContain("statement?format=xlsx");
+    pdfSpy.mockRestore();
     dlSpy.mockRestore();
   });
 

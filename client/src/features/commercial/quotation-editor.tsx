@@ -41,6 +41,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
+import { StepBar } from "@/components/ui/workflow";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { DraftBanner } from "@/components/ui/draft-banner";
 import { HubCrumb } from "@/components/tabbed-hub";
@@ -310,6 +311,15 @@ function QuotationEditor({ id }: { id: string }) {
 
   const approved = q.approval_state === "APPROVED";
   const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
+  // Declined, expired or replaced, its road is over: the page says how instead.
+  const step =
+    superseded ? null
+    : accepted ? "ACCEPTED"
+    : status === "SENT" ? "ANSWER"
+    : status !== "DRAFT" ? null
+    : pending ? "APPROVE"
+    : approved ? "SEND"
+    : "PREPARE";
 
   // Why the language cannot change, said beside the switch: it is never dead without a reason.
   const languageLock =
@@ -582,6 +592,18 @@ function QuotationEditor({ id }: { id: string }) {
       </p>
       {saving === "error" && saveError ? <ErrorState message={saveError} /> : null}
       <div className="mb-4 space-y-2">
+        {step ? (
+          <StepBar
+            current={step}
+            steps={[
+              { key: "PREPARE", label: tr("Prepare") },
+              { key: "APPROVE", label: tr("Approve") },
+              { key: "SEND", label: tr("Send") },
+              { key: "ANSWER", label: tr("Client's Answer") },
+              { key: "ACCEPTED", label: tr("Accepted") },
+            ]}
+          />
+        ) : null}
         {draft.pending ? (
           <DraftBanner
             savedAt={draft.pending.savedAt}

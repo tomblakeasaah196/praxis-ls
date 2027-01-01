@@ -4,7 +4,7 @@
  */
 import type { PendingApproval } from "@/lib/approval-state";
 import type { SigningProof } from "@/lib/signing-proof";
-import { tenant, tenantDownload, uploadFile } from "./api-client";
+import { tenant, tenantBlob, tenantDownload, uploadFile } from "./api-client";
 import { langParam } from "./i18n";
 import type { ShipmentDetails } from "./operations-api";
 import { ALL_ACCOUNTS } from "./treasury-api";
@@ -1130,10 +1130,11 @@ export type ReconSendResult = {
   group: { group_id: string; kind?: string; name?: string | null };
 };
 
-/** Download the statement, in the format the operator picks per download
- *  (Q19). `export` grant, enforced server-side. */
-export const downloadReconStatement = (dossierId: string, format: "pdf" | "xlsx", filename: string) =>
-  tenantDownload(`/costing/reconciliations/${encodeURIComponent(dossierId)}/statement?format=${format}`, filename);
+const statementPath = (dossierId: string, format: "pdf" | "xlsx") => `/costing/reconciliations/${encodeURIComponent(dossierId)}/statement?format=${format}`;
+/** The statement as it prints (Q19). `export` grant, enforced server-side. */
+export const fetchReconStatement = (dossierId: string, signal?: AbortSignal) => tenantBlob(statementPath(dossierId, "pdf"), signal);
+/** The same figures, in Excel. */
+export const downloadReconStatement = (dossierId: string, filename: string) => tenantDownload(statementPath(dossierId, "xlsx"), filename);
 
 /** Post the statement into the file's Smart Comms conversation — the dossier
  *  thread by default, a DIRECT message when a person is picked. The

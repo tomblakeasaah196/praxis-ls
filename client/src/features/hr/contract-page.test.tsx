@@ -140,6 +140,17 @@ const at = (contract: Record<string, unknown>, rest: Record<string, unknown> = {
 describe("ContractPage", () => {
   beforeEach(() => updateContract.mockReset());
 
+  it.each([
+    ["DRAFT", "Draft"],
+    ["ISSUED", "Issued"],
+    ["SIGNED", "Signed"],
+    ["ENDED", undefined],
+  ])("%s: where it is on its road", async (status, step) => {
+    open({ "/contracts/c1/workspace": at({ status }) });
+    await screen.findByRole("heading", { level: 1, name: "Employment Contract" });
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toBe(step);
+  });
+
   it("shows each value with where it came from, and the review blocks issuing", async () => {
     const { container } = open();
     expect(await screen.findByRole("heading", { level: 1, name: "Employment Contract" })).toBeInTheDocument();

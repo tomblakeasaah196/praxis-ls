@@ -122,7 +122,7 @@ describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () =>
     const submitted = await reconButtons("SUBMITTED", []);
     expect(submitted).not.toEqual(expect.arrayContaining(["Settle"]));
     expect(submitted).not.toEqual(expect.arrayContaining(["Send Back"]));
-    expect(submitted).not.toEqual(expect.arrayContaining(["Statement…"]));
+    expect(submitted).not.toEqual(expect.arrayContaining(["View"]));
     expect(submitted).not.toEqual(expect.arrayContaining(["Send…"]));
     expect(submitted).toEqual(expect.arrayContaining(["Full View"]));
     const open = await reconButtons("OPEN", []);
@@ -136,14 +136,14 @@ describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () =>
 
   it("`export` draws the statement and its sending, and nothing else", async () => {
     const names = await reconButtons("SUBMITTED", ["export"]);
-    expect(names).toEqual(expect.arrayContaining(["Statement…", "Send…"]));
+    expect(names).toEqual(expect.arrayContaining(["View", "Send…"]));
     expect(names).not.toEqual(expect.arrayContaining(["Settle"]));
   });
 
   it("the CEO, and an answer with no `actions`, are offered every step", async () => {
     for (const who of ["ceo", "unknown"] as const) {
       expect(await reconButtons("SUBMITTED", who)).toEqual(
-        expect.arrayContaining(["Settle", "Send Back", "Statement…", "Send…"]),
+        expect.arrayContaining(["Settle", "Send Back", "View", "Send…"]),
       );
     }
   });
