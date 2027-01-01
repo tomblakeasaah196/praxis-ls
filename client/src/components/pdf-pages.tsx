@@ -10,12 +10,14 @@
  * Chrome's own viewer is a plugin our CSP blocks. Over each canvas lies the
  * page's own text, invisible, so it can be selected, copied and read aloud.
  *
- * Pages render when they come near the screen, so a twelve-page contract costs
- * what the reader looks at. A newer PDF replaces the one on screen only when it
- * is ready to be shown, so an editor's preview never goes blank between two
- * edits and the reader keeps their place. Print paints every page as an image
- * into a print-only layer and prints that, so the paper is the PDF's pages, not
- * this screen.
+ * Pages render when they come near the screen, and again only while they are
+ * near it, so a twelve-page contract costs what the reader looks at. The picture
+ * comes first; its words follow when the browser has nothing better to do
+ * (`lib/pdf-text.ts`). A newer PDF replaces the one on screen only when it is
+ * ready to be shown, so an editor's preview never goes blank between two edits
+ * and the reader keeps their place. Print paints every page as an image into a
+ * print-only layer and prints that, so the paper is the PDF's pages, not this
+ * screen.
  *
  * The website shows the same pages as pictures the server draws, so a client
  * downloads no PDF reader (`public-web/src/components/document-pages.tsx`).
@@ -23,6 +25,7 @@
 import * as React from "react";
 import { printPages, readBlob, type PdfDoc, type PdfPage, type PdfViewport } from "@/lib/pdf-print";
 import { loadPdfjs } from "@/lib/pdfjs";
+import { clearWords, layWords } from "@/lib/pdf-text";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { percentFmt } from "@/lib/format";
@@ -391,7 +394,7 @@ function PageSkeleton() {
   );
 }
 
-/** One page: sized at once, painted when it comes near the screen. */
+/** One page: sized at once, drawn while it is near the screen. */
 function Page({
   doc,
   n,
@@ -417,47 +420,67 @@ function Page({
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const words = React.useRef<HTMLDivElement>(null);
   const [near, setNear] = React.useState(n <= 2);
+  /** What the picture and the words on it were made from. */
+  const drawn = React.useRef<{ doc: PdfDoc; width: number } | null>(null);
+  const said = React.useRef<PdfDoc | null>(null);
   const scale = width / size.w;
   const height = Math.round(size.h * scale);
 
   React.useEffect(() => {
     const el = box.current;
-    if (!el || near || typeof IntersectionObserver === "undefined") {
-      if (typeof IntersectionObserver === "undefined") setNear(true);
-      return;
-    }
-    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), {
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") return setNear(true);
+    const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), {
       root: root.current,
       rootMargin: "600px 0px",
     });
     io.observe(el);
     return () => io.disconnect();
-  }, [near, root]);
+  }, [root]);
 
   React.useEffect(() => {
-    if (!near) return;
+    if (!near) {
+      // Out of sight, and printed anew since: what it shows is no longer what
+      // the paper says. Blank until somebody comes back to it, like a page
+      // nobody has seen yet.
+      if (drawn.current && drawn.current.doc !== doc) {
+        if (canvas.current) canvas.current.width = canvas.current.height = 0;
+        if (words.current) clearWords(words.current);
+        drawn.current = said.current = null;
+      }
+      return;
+    }
+    if (drawn.current?.doc === doc && drawn.current.width === width && said.current === doc) return;
     let live = true;
     let task: { promise: Promise<void>; cancel: () => void } | null = null;
     // A zoom changes the scale many times a second; paint the one it settles on.
     const timer = window.setTimeout(async () => {
       try {
         const page = await doc.getPage(n);
-        // Painted aside, then shown whole: the page before it never blinks out.
-        const aside = document.createElement("canvas");
-        const ctx = aside.getContext("2d");
-        if (!live || !ctx) return;
-        const sharp = sharpness(width);
-        const viewport = page.getViewport({ scale: scale * sharp });
-        aside.width = Math.round(width * sharp);
-        aside.height = Math.round(height * sharp);
-        task = page.render({ canvasContext: ctx, viewport });
-        await task.promise;
-        const c = canvas.current;
-        if (!live || !c) return;
-        c.width = aside.width;
-        c.height = aside.height;
-        c.getContext("2d")?.drawImage(aside, 0, 0);
-        await layWords(words.current, page, scale);
+        if (drawn.current?.doc !== doc || drawn.current.width !== width) {
+          // Painted aside, then shown whole: the page before it never blinks out.
+          const aside = document.createElement("canvas");
+          const ctx = aside.getContext("2d");
+          if (!live || !ctx) return;
+          const sharp = sharpness(width);
+          const viewport = page.getViewport({ scale: scale * sharp });
+          aside.width = Math.round(width * sharp);
+          aside.height = Math.round(height * sharp);
+          task = page.render({ canvasContext: ctx, viewport });
+          await task.promise;
+          const c = canvas.current;
+          if (!live || !c) return;
+          c.width = aside.width;
+          c.height = aside.height;
+          c.getContext("2d")?.drawImage(aside, 0, 0);
+          drawn.current = { doc, width };
+        }
+        // The words of this paper are laid once: a zoom only scales them.
+        if (said.current === doc || !page.getTextContent) return;
+        const text = await page.getTextContent();
+        if (!live || !words.current) return;
+        await layWords(words.current, text, page.getViewport({ scale }), () => live);
+        if (live) said.current = doc;
       } catch {
         /* @silent:teardown a render cancelled by the next zoom or by leaving the page */
       }
@@ -483,9 +506,10 @@ function Page({
       style={{ width, height }}
     >
       <canvas ref={canvas} aria-hidden className="block h-full w-full" />
-      {/* The page's own words, over it and unseen: to select, copy and read aloud. */}
+      {/* The page's own words, over it and unseen: to select, copy and read aloud. pdf.js sizes them from `--scale-factor`. */}
       <div
         ref={words}
+        style={{ "--scale-factor": scale } as React.CSSProperties}
         className="absolute inset-0 overflow-hidden leading-none [&_:is(span,br)]:absolute [&_:is(span,br)]:origin-top-left [&_:is(span,br)]:cursor-text [&_:is(span,br)]:whitespace-pre [&_:is(span,br)]:text-transparent [&_::selection]:bg-primary/25"
       />
       {links &&
@@ -505,19 +529,6 @@ function Page({
         ))}
     </div>
   );
-}
-
-/** Lay the page's text over its picture (pdf.js positions each run from `--scale-factor`). */
-async function layWords(over: HTMLDivElement | null, page: PdfPage, scale: number): Promise<void> {
-  const { TextLayer } = await loadPdfjs();
-  if (!over || !TextLayer || !page.streamTextContent) return;
-  over.replaceChildren();
-  over.style.setProperty("--scale-factor", String(scale));
-  await new TextLayer({
-    textContentSource: page.streamTextContent(),
-    container: over,
-    viewport: page.getViewport({ scale }) as never,
-  }).render();
 }
 
 export default PdfPages;

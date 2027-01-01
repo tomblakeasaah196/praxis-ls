@@ -2230,6 +2230,19 @@ The scaffold is itself tested (`src/test/new-screen.test.ts`): it is generated, 
 linted on every run, so a renamed prop breaks it in the same commit rather than in a new
 engineer's first hour.
 
+### 7.6 What a change to the page costs
+
+A style rule is worked out again when something it asks about changes. Most ask about one small thing. Three
+rules asked about the whole page (`:root:has([data-call-surface="screen"]) …`, to move the messages aside during a
+call), so every word, row or button added anywhere restyled the whole app. A contract beside its editor was frozen
+for seconds at each pause in the typing (APP-56, 01/01/2027).
+
+- **Never `:has()` on `:root`, `html`, `body` or `*`.** What the page must know is said on `<html>` by the component
+  that knows it: `usePageMark("data-call-screen")` (`lib/page-mark.ts`), and the rule reads the attribute.
+  `:has()` on a small box of its own is fine. Gate: `src/test/page-wide-rules.test.ts`.
+- **Many pieces are made aside and put on the page in one go**, a few at a time in the browser's spare moments, and
+  never written and measured in turns. `lib/pdf-text.ts` does it for the words over a document.
+
 ---
 
 ## 8. The assistant surfaces (Praxis AI)
