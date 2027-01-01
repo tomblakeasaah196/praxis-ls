@@ -5,8 +5,8 @@
  * Before this the page said "reply to the email you received": the scan reached
  * a mailbox, somebody had to save it, open the paper and record it.
  *
- *   receive   their files are kept on the paper and on its file, and whoever
- *             asked is told. Nothing is signed: nobody has looked at them yet.
+ *   receive   their files are kept on the paper and on its file, and the people
+ *             on it are told. Nothing is signed: nobody has looked at them yet.
  *   confirm   one of us has: the paper is signed in the name of the person the
  *             link was sent to, exactly as when staff match a scan by its code.
  *   refuse    the wrong page, or a stamp is missing. The signer is told why,
@@ -24,6 +24,7 @@ const wet = require("./signature_wet.service");
 const requestRepo = require("../signature_request/signature_request.repo");
 const vaultService = require("../document_vault/document_vault.service");
 const recordLabel = require("../../../shared/notifications/record-label");
+const { peopleOn } = require("../../../shared/notifications/paper-people");
 const { atomically } = require("../../../shared/db/tx");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
@@ -64,28 +65,38 @@ async function receive(client, { job, party, request, file, slug }) {
     after: { ingest_id: row.ingest_id, doc_id: doc.doc_id, request_id: request.request_id, party_id: party.party_id },
   });
   // The pages of one copy are one piece of news.
-  if (!waiting.length) await tellSender(client, { row, party, request });
+  if (!waiting.length) await tellPeople(client, { row, party, request });
   return row;
 }
 
-/** Never thrown: their copy is here, told or not. */
-async function tellSender(client, { row, party, request }) {
-  if (!request.created_by) return;
+/**
+ * Whoever is waiting for it: the sender, the officer of the file, the client's
+ * salesperson (SIG-25). A paper of no client, a contract of employment say, is
+ * the business of whoever asked for the signature, and of nobody else.
+ * Never thrown: their copy is here, told or not.
+ */
+async function tellPeople(client, { row, party, request }) {
   const { isolated } = require("../../hr/payroll/payslip.seal");
   try {
     await isolated(client, async () => {
+      const [prefix, id] = String(request.entity_ref).split(":");
+      const onIt = await peopleOn(client, { prefix, id, requestId: request.request_id });
+      const people = onIt.length ? onIt : [request.created_by].filter(Boolean);
       const paper = recordLabel.describe(await recordLabel.resolve(client, request.entity_ref)) || null;
-      await require("../../notification/notification.service").notify(client, {
-        userId: request.created_by, eventTypeKey: events.SCANNED_RETURNED, category: "clients", entityRef: request.entity_ref,
-        title: `${party.full_name} sent back the signed copy${paper ? `: ${paper}` : ""}`,
-        body: "Check it, then confirm it on the document.",
-        about: { person: party.full_name },
-        dedupeKey: `${events.SCANNED_RETURNED}:${row.ingest_id}`,
-        ctx: { env: envOf(client) },
-      });
+      const { notify } = require("../../notification/notification.service");
+      for (const userId of people) {
+        await notify(client, {
+          userId, eventTypeKey: events.SCANNED_RETURNED, category: "clients", entityRef: request.entity_ref,
+          title: `${party.full_name} sent back the signed copy${paper ? `: ${paper}` : ""}`,
+          body: "Check it, then confirm it on the document.",
+          about: { person: party.full_name },
+          dedupeKey: `${events.SCANNED_RETURNED}:${row.ingest_id}:${userId}`,
+          ctx: { env: envOf(client) },
+        });
+      }
     });
   } catch (err) {
-    logger.warn({ err: err && err.message, request_id: request.request_id }, "the sender could not be told that the signed copy is back");
+    logger.warn({ err: err && err.message, request_id: request.request_id }, "nobody could be told that the signed copy is back");
   }
 }
 
