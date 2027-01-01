@@ -20,6 +20,7 @@ vi.mock("@/lib/api-client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
   const tenant = async (path: string) => {
     net.calls.push(path);
+    if (path.startsWith("/quotations/refusals")) return { months: 12, since: "2026-02-01", refused: 0, money_visible: true, reasons: [] };
     return path.startsWith("/quotations/margins") ? net.report : [];
   };
   return {

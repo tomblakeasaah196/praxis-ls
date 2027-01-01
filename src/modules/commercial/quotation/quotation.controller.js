@@ -11,6 +11,7 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const { canSeeFinancials } = require("../../master/_shared/confidential");
 const { isMasked } = require("../../../shared/rbac/field-mask");
 const { margins } = require("./quotation.margins");
+const { refusals } = require("./quotation.refusals");
 const { page } = require("../../../shared/db/query-helpers");
 const { withApproval } = require("../../workflow/pending-approval");
 const { sendContext } = require("../../operations/_shared/paper-request");
@@ -48,6 +49,11 @@ module.exports = {
       throw new AppError("MARGIN_HIDDEN", "Your role does not show margins. An administrator can change this in Field Visibility.", 403);
     }
     res.json({ data: await req.tenantDb((c) => margins(c, req.validatedQuery)) });
+  }),
+  // Why clients refuse, above the declined quotations: counted for whoever reads the list, its amounts money-gated like the list's.
+  refusals: asyncHandler(async (req, res) => {
+    const canSee = await canSeeFinancials(req);
+    res.json({ data: await req.tenantDb((c) => refusals(c, req.validatedQuery, { canSeeFinancials: canSee })) });
   }),
   // The standard terms: read with `view`, saved with `approve` (the routes).
   settings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.readTerms(c)) })),

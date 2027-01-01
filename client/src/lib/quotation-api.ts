@@ -161,6 +161,10 @@ export type QuotationListRow = QuotationRow & {
   /** What it earns, before VAT. Null when the reader may not see margins, and
    *  when the quotation has no charge yet. */
   figures: QuotationFigures | null;
+  /** When the client answered. */
+  answered_at?: string | null;
+  /** Why it was declined, in both languages, and what the client wrote beside it. */
+  decline?: { label_en: string; label_fr: string; note: string | null } | null;
 };
 
 /** `uncosted` counts what has no cost: charges on one quotation, quotations in a total. */
@@ -175,9 +179,14 @@ export type QuotationPage = {
   totals: (QuotationFigures & { currency: string; quotations: number })[];
 };
 
-export async function listQuotationPage(q: { status?: string; q?: string; sort?: string; offset?: number; limit?: number }): Promise<QuotationPage> {
+export async function listQuotationPage(q: { status?: string; reason?: string; months?: string; q?: string; sort?: string; offset?: number; limit?: number }): Promise<QuotationPage> {
   const p = new URLSearchParams();
   if (q.status) p.set("status", q.status);
+  // One reason of the refusals, over the months they are counted in.
+  if (q.reason) {
+    p.set("reason", q.reason);
+    if (q.months) p.set("months", q.months);
+  }
   if (q.q && q.q.trim()) p.set("q", q.q.trim());
   if (q.sort) p.set("sort", q.sort);
   p.set("figures", "1");
@@ -217,6 +226,14 @@ export function getQuotationMargins(q: { months: number; status?: string; curren
   if (q.currency) p.set("currency", q.currency);
   return tenant<QuotationMarginReport>(`/quotations/margins?${p.toString()}`);
 }
+
+/* ── why clients decline (QUO-12) ─────────────────────────────────────────── */
+
+/** `reason_code` null: no reason was recorded. `amounts` null: the reader may not see money. */
+export type QuotationRefusal = { reason_code: string | null; label_en: string | null; label_fr: string | null; quotations: number; amounts: { currency: string; total: number }[] | null };
+export type QuotationRefusalReport = { months: number; since: string; refused: number; money_visible: boolean; reasons: QuotationRefusal[] };
+
+export const getQuotationRefusals = (months: string) => tenant<QuotationRefusalReport>(`/quotations/refusals?months=${encodeURIComponent(months)}`);
 
 /* ── one quotation: the editor (§3.4) ─────────────────────────────────────── */
 
@@ -275,6 +292,9 @@ export type Quotation = QuotationListRow & {
   default_output: QuotationOutput;
   template_id: string | null;
   supersedes_id: string | null;
+  decline?: QuotationListRow["decline"];
+  /** The one this version replaces, by its number. */
+  replaces?: { quotation_id: string; doc_number: string | null; version: number } | null;
   superseded_at: string | null;
   share_active: boolean;
   share_expires_at: string | null;
@@ -282,7 +302,6 @@ export type Quotation = QuotationListRow & {
   sent_to: string | null;
   sent_cc: string[] | null;
   sent_subject: string | null;
-  answered_at: string | null;
   answered_via: string | null;
   answered_by_name: string | null;
   answered_by_email: string | null;

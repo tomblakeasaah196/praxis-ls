@@ -17,6 +17,8 @@
  *                reader to stop typing, so there is no debounce to add.
  *   set(k, v)    one filter. Choosing the value it already has takes it off,
  *                which is what a second press on a total does.
+ *   change({..}) several at once, in one step: another status takes off what
+ *                only the first one had.
  *   narrowed     something is asked for: `filtered` of `<ListPage>`.
  *   clear()      everything off, in one step.
  *
@@ -96,6 +98,7 @@ export function useListFilters<K extends string = never>(
     // As typed, with its last space: the box would drop it under the reader's hand.
     search: { value: params.get(SEARCH) ?? "", onChange: onSearch },
     set,
+    change: write,
     clear,
     narrowed: !!asked.q || (names as readonly K[]).some((k) => asked[k] !== (opensOn[k] ?? "")),
   };

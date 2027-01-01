@@ -36,6 +36,7 @@ d("refusing a paper is proved like signing it (SIG-30, real Postgres)", () => {
   let c;
   let staff;
   let reason;
+  let offer;
   let quotations;
   let sending;
   let link;
@@ -132,6 +133,8 @@ d("refusing a paper is proved like signing it (SIG-30, real Postgres)", () => {
     await raw.query("UPDATE workflow SET is_active = false");
     staff = (await one("INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, 'Sender', 'x', 'ACTIVE') RETURNING user_id", [`sender.${tag}@example.test`])).user_id;
     [reason] = await require("../../src/services/signatures/presets").reasons(c, { kind: "DECLINE" });
+    // A quotation is refused for reasons of its own (QUO-12).
+    [offer] = await require("../../src/services/signatures/presets").reasons(c, { kind: "DECLINE", docType: "QUOTATION" });
   }, 60000);
   beforeEach(() => { sent.length = 0; });
 
@@ -204,7 +207,7 @@ d("refusing a paper is proved like signing it (SIG-30, real Postgres)", () => {
   });
 
   test("a quotation's link: the code of a person on the list, or of the person it was sent to", async () => {
-    const say = (q, more = {}) => link.decline(c, { token: q.token, reasonCode: reason.reason_code, lang: "EN", ...more });
+    const say = (q, more = {}) => link.decline(c, { token: q.token, reasonCode: offer.reason_code, lang: "EN", ...more });
     const q = await aQuotation();
     const other = await aQuotation();
     const before = await q.standing();
@@ -226,7 +229,7 @@ d("refusing a paper is proved like signing it (SIG-30, real Postgres)", () => {
     expect(await q.standing()).toEqual(before);
     await say(q, { fullName: DIRECTOR.full_name, code: mine, note: "Too slow" });
     expect(await q.standing()).toEqual({
-      status: "REJECTED", answered_by_name: DIRECTOR.full_name, answered_by_email: DIRECTOR.email, decline_reason: `${reason.label_en}: Too slow`,
+      status: "REJECTED", answered_by_name: DIRECTOR.full_name, answered_by_email: DIRECTOR.email, decline_reason: `${offer.label_en}: Too slow`,
     });
 
     // Not on the list: the person it was sent to may still say no, from that address and no other.
@@ -243,7 +246,7 @@ d("refusing a paper is proved like signing it (SIG-30, real Postgres)", () => {
     const me = { full_name: COPIED, email: `portal.${tag}@client.test`, portal_user_id: crypto.randomUUID() };
     const q = await aQuotation();
     const at = { clientId: q.clientId, quotationId: q.id };
-    const say = (more = {}) => portal.decline(c, { ...at, me, reasonCode: reason.reason_code, ...more });
+    const say = (more = {}) => portal.decline(c, { ...at, me, reasonCode: offer.reason_code, ...more });
     const before = await q.standing();
     sent.length = 0;
     expect(await refused(say())).toBe("OTP_REQUIRED");
@@ -261,7 +264,7 @@ d("refusing a paper is proved like signing it (SIG-30, real Postgres)", () => {
     // A company that takes no signature on a screen: accepting asks for a name on the list and no code, and so does refusing.
     const plain = await aQuotation();
     jest.spyOn(require("../../src/services/signatures/presets"), "resolveMenu").mockResolvedValue({ cards: [] });
-    const there = { clientId: plain.clientId, quotationId: plain.id, reasonCode: reason.reason_code };
+    const there = { clientId: plain.clientId, quotationId: plain.id, reasonCode: offer.reason_code };
     expect(await refused(portal.decline(c, { ...there, me }))).toBe("NOT_AUTHORISED_SIGNATORY");
     expect(await plain.standing()).toMatchObject({ status: "SENT" });
     await portal.decline(c, { ...there, me: director });
