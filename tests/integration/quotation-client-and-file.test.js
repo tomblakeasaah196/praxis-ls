@@ -24,6 +24,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { noBrowser } = require("./helpers/no-browser");
+const { listedSignatory } = require("./helpers/listed-signatory");
 const { settled } = require("./helpers/settled-file");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -94,7 +95,7 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
   async function send(id) {
     // The approval chain has its own suite; here the draft is approved as it would leave it.
     await c.query("UPDATE quotation SET approval_state = 'APPROVED' WHERE quotation_id = $1 AND status = 'DRAFT'", [id]);
-    return (await sending.send(c, { id, input: { to: `${tag()}@prospect.test`, subject: "Your quotation", message: "Here it is." }, actor, origin: "https://tenant.test", env: "live" })).quotation;
+    return (await sending.send(c, { id, input: { to: `${tag()}@prospect.test`, subject: "Your quotation", message: "Here it is.", signatory: listedSignatory() }, actor, origin: "https://tenant.test", env: "live" })).quotation;
   }
   /** The yes, and what the outbox does with it a moment later. */
   async function won(id) {
@@ -210,11 +211,13 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
     const sealed = await seal(q.quotation_id);
     // Before there is a client, the person to write to is the company row's own contact.
     const signer = async () => (await candidates.list(c, { docType: "QUOTATION", entityRef: `quotation:${q.quotation_id}` })).counterparty.signatories;
-    expect(await signer()).toEqual([expect.objectContaining({ source_ref: `lead:${lead.lead_id}`, full_name: "Awa Ndiaye", email: lead.email, language: "en" })]);
+    // Whoever was named to sign is offered too, and stays once it is a client (SIG-23).
+    const listed = expect.objectContaining({ source_ref: expect.stringMatching(/^party_signatory:/), email: listedSignatory().email });
+    expect(await signer()).toEqual([listed, expect.objectContaining({ source_ref: `lead:${lead.lead_id}`, full_name: "Awa Ndiaye", email: lead.email, language: "en" })]);
 
     const after = await won(q.quotation_id);
     const { client_id: clientId } = await leads.get(c, lead.lead_id);
-    expect((await signer())[0].source_ref).toMatch(/^client_/);
+    expect(await signer()).toEqual([expect.objectContaining({ source_ref: expect.stringMatching(/^client_/) }), listed]);
     // What they signed is in their own portal.
     expect((await portal.list(c, { clientId })).map((x) => [x.quotation_id, x.status])).toEqual([[q.quotation_id, "ACCEPTED"]]);
     const request = await one("SELECT stage, dossier_id FROM quote_request WHERE quote_request_id = $1", [sent.quote_request_id]);

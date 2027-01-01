@@ -25,6 +25,8 @@ import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { PaperKind, PaperLanguage, PaperMail, PaperSendDefaults } from "@/lib/operations-api";
 import { errMsg, useResource } from "@/lib/use-resource";
+import { SignatoryAsk } from "@/components/signatory-ask";
+import { useSignatoryAsk } from "@/lib/use-signatory-ask";
 import { paperWord } from "./paper-words";
 import { serverWords } from "@/lib/server-words";
 import { testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
@@ -116,12 +118,15 @@ function SendForm({
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
 
-  // Only somebody we hold on file is asked to sign: the code goes to that address.
+  // Only somebody we hold on file is asked to sign.
   const contact = defaults.contacts.find((c) => sameAddress(c.email, to));
   const online = defaults.sign_online;
   // Not a choice: a paper that waits for the client's signature always asks for
   // it. The PDF beside the button is there for whoever signs by hand.
   const askToSign = Boolean(online?.available && contact);
+
+  // Asked here when nobody is listed for this kind of paper yet (SIG-23).
+  const signer = useSignatoryAsk(askToSign ? defaults.signatories : null, contact);
 
   /** The subject and the message follow the language until somebody writes their own. */
   function speak(next: PaperLanguage) {
@@ -135,6 +140,7 @@ function SendForm({
       setErrors({ conversation_id: chooseConversation() });
       return;
     }
+    const named = signer.read();
     const parsed = filePaper.send.safeParse({
       ...people.addresses(),
       subject: subject.trim() || (sender.conversation?.reply_subject ?? ""),
@@ -144,6 +150,7 @@ function SendForm({
       message: message === defaults.message[language] ? null : message.trim() || null,
       language,
       ...(online ? { sign_online: askToSign } : {}),
+      ...named,
     });
     if (!parsed.success) {
       const found: Record<string, string> = {};
@@ -152,6 +159,7 @@ function SendForm({
       return;
     }
     setErrors({});
+    if (!named) return;
     setBusy(true);
     try {
       onSent(await send(parsed.data));
@@ -174,7 +182,7 @@ function SendForm({
       title={again ? tr("Send Again") : paperWord(kind, "sendTitle")}
       description={
         askToSign
-          ? tr("The client gets the PDF, and a button to view it and sign online. They confirm with a code sent to this address.")
+          ? tr("The client gets the PDF, and a button to view it and sign online. The code to sign goes to the signatory's own address.")
           : tr("The PDF is attached. The email says what the shipment is and what the client has to do.")
       }
       footer={
@@ -204,6 +212,7 @@ function SendForm({
           }}
         />
         <Recipients sender={sender} people={people} extra={defaults.contacts} subject={subject} onSubject={setSubject} errors={errors} />
+        <SignatoryAsk ask={signer} disabled={busy} />
         <Field label={tr("Message")} about={tr("What the client reads first. The details of the document, and what we ask of them, are added under it. If you empty it, this standard text is sent.")} error={errors.message}>
           <Textarea rows={6} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>

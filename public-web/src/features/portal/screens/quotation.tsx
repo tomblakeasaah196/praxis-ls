@@ -30,11 +30,14 @@ import {
   portalQuotationSignStart,
   portalQuotationSignResend,
   portalQuotationSignComplete,
+  portalQuotationShipment,
   type QuotationLine,
 } from "@/lib/portal-api";
 import { getLang } from "@/lib/i18n";
 import { money, quantity, dateFmt } from "@/lib/format";
+import { NO_ORIGIN, originAnswer, type OriginAsked } from "@/lib/origin";
 import { cn } from "@/lib/cn";
+import { OriginQuestion } from "@/components/ui/origin-question";
 import { usePageChrome, useOpenChat, useSummary } from "../shell/portal-shell";
 import { IconDisc, Pill, ErrorCard, Shimmer, SkeletonCards, useLoad, useToast, errorText, Busy, ConfirmSheet, RouteLine } from "../ui/kit";
 import { QuoteIcon, CheckCircleIcon, DownloadIcon, CheckIcon, ChatIcon, ChevronLeftIcon, CloseIcon } from "../ui/icons";
@@ -159,6 +162,8 @@ export function QuotationPage() {
         ) : null}
       </section>
 
+      {d.asks_origin ? <OriginCard id={id} asked={d.asks_origin} onDone={answered} /> : null}
+
       {/* ── the answers ── */}
       <div className={cn("grid gap-2", open ? "grid-cols-[auto_1fr] sm:grid-cols-[auto_auto_1fr]" : "sm:grid-cols-2")}>
         {open ? (
@@ -267,6 +272,51 @@ export function QuotationPage() {
         onClose={() => setConfirming(false)}
       />
     </div>
+  );
+}
+
+/**
+ * Accepted, and nobody knows where the goods leave from (OPS-13): asked here for
+ * as long as it is so. "I do not know it yet" is an answer, and is not asked again.
+ */
+function OriginCard({ id, asked, onDone }: { id: string; asked: OriginAsked; onDone: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [from, setFrom] = React.useState(NO_ORIGIN);
+  const [missing, setMissing] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  async function send() {
+    const answer = originAnswer(from);
+    if (!answer) {
+      setMissing(true);
+      document.getElementById("offer-origin")?.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      await portalQuotationShipment(id, answer);
+      toast(t("portal.offer.originSent"));
+      onDone();
+    } catch (e) {
+      toast(errorText(e), "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="pt-card grid gap-4 p-5 sm:p-6">
+      <div>
+        <h2 className="pt-section-title">{t("portal.offer.originTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("portal.offer.originBody")}</p>
+      </div>
+      <OriginQuestion id="offer-origin" asked={asked} value={from} onChange={setFrom} missing={missing} />
+      <button type="button" className="pt-btn pt-btn-primary sm:justify-self-start" onClick={() => void send()} disabled={busy}>
+        <Busy busy={busy}>{null}</Busy>
+        <span>{t("portal.offer.originSend")}</span>
+      </button>
+    </section>
   );
 }
 

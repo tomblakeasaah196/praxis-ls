@@ -4,6 +4,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const { mountNested, validate } = require("../_shared/nested");
+const { mountSignatories } = require("../party_signatory/party_signatory.mount");
 const { partyCommon } = require("@praxis/shared");
 const controller = require("./client_master.controller");
 const validator = require("./client_master.validator");
@@ -86,5 +87,7 @@ router.post("/:id/banks/:bankId/reveal", requirePermission(MODULE, "view"), cont
 // Nested collections: contacts, addresses, banks, documents, registrations,
 // beneficial-owners under /:id/*.
 mountNested(router, { kind: "client", moduleKey: MODULE, parentTable: "client_master", parentPk: "client_id" });
+// Who may sign for it (SIG-23).
+mountSignatories(router, { kind: "client", moduleKey: MODULE });
 
 module.exports = { basePath: "/clients", feature: null, router };

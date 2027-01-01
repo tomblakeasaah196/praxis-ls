@@ -31,15 +31,19 @@ export type SignPayload = {
     message: string | null;
     expires_at: string | null;
   };
-  signer: { full_name: string; party_role: string | null; email_masked: string };
+  /** `listed_only`: only somebody their company named may sign, so the name is asked for before the code (SIG-23). */
+  signer: { full_name: string; party_role: string | null; email_masked: string; listed_only?: boolean };
   menu: { cards: SignWay[]; default: string | null };
   /** The paper prints the signer's comments, so the page asks for them. */
   takes_comments?: boolean;
   /** They chose to sign on paper, and the signed copy is not back yet. */
   paper?: boolean;
   decline_reasons: { reason_code: string; label: string }[];
-  otp: { expires_at: string; resends_remaining: number; verified_at: string | null } | null;
+  otp: SignCode | null;
 };
+
+/** The code on its way: `sent_to` is masked, and is the address of the person who is signing. */
+export type SignCode = { sent_to?: string; expires_at: string; resends_remaining: number; verified_at: string | null };
 
 export type SignDone = { signed?: boolean; paper?: boolean; verify_code?: string };
 
@@ -57,7 +61,8 @@ export const printCopyUrl = (l: SignLink) => link(l, "print");
 
 const post = <T>(l: SignLink, path: string, body: unknown) => publicApi<T>(`${base(l)}/${path}`, { method: "POST", body, ...from(l) });
 
-export const sendCode = (l: SignLink) => post<unknown>(l, "otp", {});
+/** The name says who the code is for: where it goes is on the company's own list, never typed here. */
+export const sendCode = (l: SignLink, full_name: string) => post<SignCode | null>(l, "otp", { full_name });
 export const checkCode = (l: SignLink, code: string) => post<unknown>(l, "verify", { code });
 /** No email in this body, ever: a signer cannot say where their own code goes. */
 export const completeSigning = (

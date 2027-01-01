@@ -18,7 +18,7 @@ const { insertOne, updateOne, ident } = require("../../../shared/db/query-helper
 
 const REQ_COLS = `request_id, entity_ref, doc_type, document_vault_id, payload_version,
   content_hash, allowed_presets, status, message, expires_at, completed_at,
-  certificate_doc_id, last_reminder_at, reminder_count, created_by, created_at, updated_at`;
+  certificate_doc_id, last_reminder_at, reminder_count, requires_signatory, created_by, created_at, updated_at`;
 
 const PARTY_COLS = `party_id, request_id, sequence_no, party_kind, source, source_ref,
   override_by_user_id, override_reason, full_name, party_role, email, language,
@@ -253,12 +253,13 @@ async function bumpOtpAttempt(client, otpId) {
   return rows[0] || null;
 }
 
-async function resendOtp(client, { otpId, codeHash, expiresAt }) {
+/** The same challenge, a new code. `sentTo`: another person on the list may now be the one signing (16670). */
+async function resendOtp(client, { otpId, codeHash, expiresAt, sentTo = null }) {
   const { rows } = await client.query(
     `UPDATE signature_otp
-        SET code_hash = $2, expires_at = $3, resends = LEAST(resends + 1, 3)
+        SET code_hash = $2, expires_at = $3, sent_to = COALESCE($4, sent_to), resends = LEAST(resends + 1, 3)
       WHERE otp_id = $1 RETURNING ${OTP_COLS}`,
-    [otpId, codeHash, expiresAt],
+    [otpId, codeHash, expiresAt, sentTo],
   );
   return rows[0] || null;
 }

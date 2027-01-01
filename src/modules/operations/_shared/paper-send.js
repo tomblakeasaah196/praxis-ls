@@ -36,7 +36,9 @@
  * that signs it. That is the signing chain the order's page starts (Vault,
  * signature requests), with one signatory: the client's contact it is sent to,
  * who must be on file, because the certificate prints where the address came
- * from. A chain somebody else is already part of is left alone.
+ * from. A chain somebody else is already part of is left alone. Only somebody
+ * listed for this kind of paper signs it (SIG-23): when nobody is, the window
+ * asks for one, and `signatory` is them.
  *
  * ── FROM WHICH ADDRESS, IN WHICH CONVERSATION ──────────────────────────────
  *
@@ -79,6 +81,7 @@ const signing = () => require("../../vault/signature_request/signature_request.s
 const candidates = () => require("../../vault/signature_request/signature_request.candidates");
 const languageFor = (client, asked) => require("../../vault/signature_request/signature_request.language").languageFor(client, asked);
 const conversations = () => require("../../mail/mail/record-conversations");
+const signatories = () => require("../../master/party_signatory/party_signatory.service");
 const sendFrom = () => require("../../mail/mail/send-from");
 
 const upper = (language) => (String(language || "").toLowerCase().startsWith("fr") ? "FR" : "EN");
@@ -193,6 +196,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       message: { EN: opening("en"), FR: opening("fr") },
       // Null once nothing is left to sign, so no screen offers it.
       sign_online: toSign(row) ? { available: offer.available, reason: offer.reason } : null,
+      signatories: offer.available ? await signatories().forSending(client, { docType, entityRef: ref(id) }) : null,
       from: await sendFrom().choices(client, { mail, actor, sendPoint, entityId: row.entity_id || null }),
       // Null for a sender with no mailbox here: the window offers no conversation.
       conversation: mail ? {
@@ -220,7 +224,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     // is replaced by the one in this email.
     for (const r of offer.open) await signing().voidRequest(client, { id: r.request_id, reason: "Replaced: the document was sent again.", actor });
     const made = await signing().create(client, {
-      entityRef: ref(id), docType, message: input.message || null, actor, language,
+      entityRef: ref(id), docType, message: input.message || null, actor, language, signatory: input.signatory || null,
       parties: [{ party_kind: "COUNTERPARTY", source: contact.source, source_ref: contact.source_ref, full_name: contact.full_name, party_role: contact.party_role, email: contact.email, language }],
     });
     const { token } = await signing().dispatch(client, { id: made.request_id, actor, language });

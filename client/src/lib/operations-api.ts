@@ -7,6 +7,7 @@ import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { ApprovalState, PendingApproval } from "./approval-state";
 import { tenant, tenantBlob, tenantDownload, tenantWithProgress } from "./api-client";
+import type { WhoMaySign } from "./signatory-api";
 import { langParam, screenLang, tr, trc } from "./i18n";
 
 /* ── Operation files / dossiers(/operations) ── */
@@ -212,6 +213,8 @@ export type PaperSendDefaults = {
   message: Record<PaperLanguage, string>;
   /** Null once nothing is left to sign. */
   sign_online: { available: boolean; reason: "SETTLED" | "OFF" | "NOT_ALLOWED" | "UNDER_WAY" | null } | null;
+  /** Who may sign it for the client, when it can be signed online (SIG-23). */
+  signatories?: WhoMaySign;
   /** The addresses this person may send from, and the one the window opens on. */
   from: FromChoices;
   /** Null for a sender with no mailbox to answer from. `suggested` is the one about this very file. */

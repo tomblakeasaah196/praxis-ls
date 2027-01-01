@@ -157,6 +157,15 @@ describe("E2E-37: the client's shipment answers", () => {
     expect(shipmentStart.answers.safeParse({ anything: "else" }).success).toBe(false);
   });
 
+  test("OPS-13: where the goods leave from is a port or not known yet, never both", () => {
+    const ok = (v) => shipmentStart.answers.safeParse(v).success;
+    const placeId = "11111111-1111-4111-8111-111111111111";
+    expect(shipmentStart.answers.parse({ origin_port: " Shanghai ", origin_unknown: false })).toEqual({ origin_port: "Shanghai" });
+    expect([ok({ origin_unknown: true }), ok({ origin_port: "Shanghai", origin_place_id: placeId })]).toEqual([true, true]);
+    expect([ok({ origin_port: "Shanghai", origin_unknown: true }), ok({ origin_place_id: placeId }), ok({ origin_port: "S" })]).toEqual([false, false, false]);
+    expect([shipmentStart.answeredAny({ origin_unknown: true }), shipmentStart.answeredAny({})]).toEqual([true, false]);
+  });
+
   test("saved on the request, and put on the file when it is already open", async () => {
     const c = fakeClient((sql) => (/UPDATE quote_request/.test(sql) ? { rows: [{ dossier_id: "D1" }] } : { rows: [] }));
     await shipment.save(c, { quoteRequestId: "Q1", answers: { cargo_ready_date: "2026-12-20", delivery_contact_name: "Paul Ewane" } });

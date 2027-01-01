@@ -20,6 +20,8 @@ export const en = {
   failed: "The list did not answer.",
   failedPick: "Check your connection and try again.",
   found: "Results: {{count}}",
+  unknown: "I do not know it yet",
+  unanswered: "Give it here, or tick “I do not know it yet”.",
 } as const;
 
 export const fr = {
@@ -38,4 +40,6 @@ export const fr = {
   failed: "La liste n’a pas répondu.",
   failedPick: "Vérifiez votre connexion et réessayez.",
   found: "Résultats : {{count}}",
+  unknown: "Je ne le sais pas encore",
+  unanswered: "Indiquez-le ici, ou cochez « Je ne le sais pas encore ».",
 } as const;

@@ -87,6 +87,8 @@ type Payload = {
     party_role: string | null;
     email_masked: string;
     party_kind: string;
+    /** Only somebody their company named signs: the code goes to that person's own address (SIG-23). */
+    listed_only?: boolean;
   };
   as_requested: {
     title: string;
@@ -322,7 +324,8 @@ export function SignPage() {
   const sendCode = () =>
     act(async () => {
       await tenant(`/public/sign/${encodeURIComponent(token)}/otp`, {
-        method: "POST", body: { lang }, auth: false,
+        // Who it is for: only somebody their company named may sign (SIG-23).
+        method: "POST", body: { lang, full_name: name.trim() }, auth: false,
       });
       await load();
     });
@@ -461,11 +464,13 @@ export function SignPage() {
       <section className="mt-6 space-y-4">
         <h2 className="text-title font-semibold">{c.signatory}</h2>
         {/* Rule 1 — read-only, masked, and there is no input that writes it. */}
-        <div className="rounded-lg border border-border p-3">
-          <div className="text-micro uppercase tracking-wide text-muted-foreground">{c.email}</div>
-          <div className="mt-1 font-mono text-sm">{data.signer.email_masked}</div>
-          <p className="mt-1 text-xs text-muted-foreground">{c.emailNote}</p>
-        </div>
+        {data.signer.listed_only ? null : (
+          <div className="rounded-lg border border-border p-3">
+            <div className="text-micro uppercase tracking-wide text-muted-foreground">{c.email}</div>
+            <div className="mt-1 font-mono text-sm">{data.signer.email_masked}</div>
+            <p className="mt-1 text-xs text-muted-foreground">{c.emailNote}</p>
+          </div>
+        )}
         {/* Rule 2 — the name is theirs to state, and the page says what that means. */}
         <Field label={c.nameLabel} hint={c.nameNote}>
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
@@ -541,7 +546,7 @@ export function SignPage() {
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant={data.otp ? "outline" : "default"} onClick={sendCode} loading={busy}>
+              <Button variant={data.otp ? "outline" : "default"} onClick={sendCode} loading={busy} disabled={!name.trim()}>
                 {data.otp ? c.resend : c.sendCode}
               </Button>
               {data.otp && data.otp.resends_remaining === 0 && data.otp.cooldown_until ? (
@@ -565,7 +570,7 @@ export function SignPage() {
             ) : null}
           </>
         ) : (
-          <Callout tone="ok" title={c.verified}>{data.signer.email_masked}</Callout>
+          <Callout tone="ok" title={c.verified}>{(data.otp && data.otp.sent_to) || data.signer.email_masked}</Callout>
         )}
       </section>
 

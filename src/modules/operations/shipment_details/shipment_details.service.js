@@ -526,7 +526,7 @@ async function leftOn(client, { file }) {
     to_fill: fields
       .filter((f) => f.is_required && !rules.isSystemFilled(f))
       .filter((f) => isBlank(f.column_name ? file[f.column_name] : details[f.key]))
-      .map(labelOf),
+      .map((f) => (f.column_name === "pol" ? { ...labelOf(f), is_origin: true } : labelOf(f))),
   };
 }
 

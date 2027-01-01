@@ -45,6 +45,7 @@ const events = require("../quotation/quotation.events");
 const quotationService = require("../quotation/quotation.service");
 const quotationDocument = require("../quotation/quotation.document");
 const { tokenHash } = require("../quotation/quotation.send");
+const shipmentStart = require("../../sales/quote_request/quote_request.shipment-start");
 const { signingKit, declineReasons, chosenReason, langOf } = require("../../portal/portal_signing");
 const { coarseUserAgent } = require("../../../services/signatures/mask");
 const { signingReady } = require("../../../services/signatures/tokens");
@@ -215,6 +216,7 @@ async function open(c, { token, language = null, ip = null, ua = "", html = true
   await record(c, row, "VIEW", { ip, ua });
   const data = rendered.data || {};
   const reply = await answering(c, row, lang);
+  const settled = ["ACCEPTED", "CONVERTED"].includes(row.status);
   return {
     quotation: {
       doc_number: row.doc_number || null,
@@ -234,7 +236,9 @@ async function open(c, { token, language = null, ip = null, ua = "", html = true
     language: lang,
     languages: rules.languagesOf(row),
     html: rendered.html,
-    signature: ["ACCEPTED", "CONVERTED"].includes(row.status) ? await kit().signatureOf(c, row.quotation_id) : null,
+    signature: settled ? await kit().signatureOf(c, row.quotation_id) : null,
+    // Accepted, and nobody knows where the goods leave from: the page asks (OPS-13).
+    asks_origin: settled ? await shipmentStart.originAsked(c, { quoteRequestId: row.quote_request_id, lang: langOf(lang) }) : null,
     ...reply,
   };
 }
@@ -254,7 +258,7 @@ async function signerOf(c, row, { fullName }) {
   return { email, full_name: String(fullName).trim().slice(0, 200), portal_user_id: null };
 }
 
-/** Accept, step 1: name and role, and the code emailed to the address it was sent to. */
+/** Accept, step 1: name and role, and the code emailed to that person's own address, when they may sign (SIG-23). */
 async function startAccept(c, { token, fullName, role = null, lang = "en", tenantName = "" }) {
   const row = await resolve(c, token);
   assertAnswerable(row);
@@ -266,11 +270,11 @@ async function startAccept(c, { token, fullName, role = null, lang = "en", tenan
   return out;
 }
 
-async function resendCode(c, { token, lang = "en", tenantName = "" }) {
+async function resendCode(c, { token, fullName = null, lang = "en", tenantName = "" }) {
   const row = await resolve(c, token);
   assertAnswerable(row);
   const email = await recipientOf(c, row);
-  return kit().resend(c, { id: row.quotation_id, me: { email }, lang: langOf(lang), tenantName });
+  return kit().resend(c, { id: row.quotation_id, me: { email, full_name: fullName }, lang: langOf(lang), tenantName });
 }
 
 /**
@@ -285,10 +289,10 @@ async function completeAccept(c, { token, code, presetCode, fullName, role = nul
   const signed = await kit().sign(c, {
     id: row.quotation_id, me, code, presetCode, fullName: me.full_name, partyRole: role, markImageB64, ip, userAgent, lang: langOf(lang), origin,
   });
-  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by: { name: me.full_name, email: me.email, role }, via: "LINK" });
+  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by: signed.by, via: "LINK" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_on_link", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id),
-    after: { by: me.email, by_name: me.full_name, role, signed: true, verify_code: signed.verify_code || null }, ip,
+    after: { by: signed.by.email, by_name: signed.by.name, role: signed.by.role, signed: true, verify_code: signed.verify_code || null }, ip,
   });
   return { accepted: true, signature: await kit().signatureOf(c, row.quotation_id) };
 }
@@ -302,17 +306,20 @@ async function confirmAccept(c, { token, fullName, role = null, ip = null, lang 
     if (!signingReady()) throw require("../../portal/portal_signing").signingUnavailable();
     throw new AppError("SIGNATURE_REQUIRED", "This quotation is accepted by signing it", 409);
   }
-  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by: { name: me.full_name, email: me.email, role }, via: "LINK" });
+  const listed = await kit().mustBeListed(c, { row, id: row.quotation_id, me });
+  const by = listed ? { name: listed.full_name, email: listed.email, role: listed.role || role } : { name: me.full_name, email: me.email, role };
+  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by, via: "LINK" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_on_link", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id),
-    after: { by: me.email, by_name: me.full_name, role, signed: false }, ip,
+    after: { by: by.email, by_name: by.name, role: by.role, signed: false }, ip,
   });
   return { accepted: true, signature: null };
 }
 
 /**
- * The optional shipment answers after accepting (E2E-37): the cargo ready date
- * and the pickup and delivery contacts. Only on an accepted quotation, and
+ * The optional shipment answers after accepting (E2E-37): the cargo ready date,
+ * the pickup and delivery contacts, and where the goods leave from when nobody
+ * knows it (OPS-13). Only on an accepted quotation, and
  * only onto the request it answers; the file takes them when it opens (or at
  * once, when it is already open). A quotation with no request has no file to
  * fill, and says so rather than pretending.
@@ -323,7 +330,7 @@ async function shipment(c, { token, answers }) {
     throw new AppError("QUOTATION_NOT_ACCEPTED", "Accept the quotation first", 409, { status: row.status });
   }
   if (!row.quote_request_id) return { saved: false };
-  const out = await require("../../sales/quote_request/quote_request.shipment-start").save(c, {
+  const out = await shipmentStart.save(c, {
     quoteRequestId: row.quote_request_id, answers,
   });
   await audit(c, {

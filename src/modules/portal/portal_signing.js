@@ -25,6 +25,12 @@
  * fresh one server-side (`remintSignToken`) and hands it to the public
  * service. The browser proves who it is with the portal session and the code.
  *
+ * WHO MAY SIGN (SIG-23). An offer sent under the rule (`requires_signatory` on
+ * its row) is accepted by somebody its company told us may sign, and by nobody
+ * else: the name typed is looked for before anything is opened, and the code goes
+ * to that person's own address. `me` stays who opened the offer, which is how
+ * their request is found again.
+ *
  * One kit per document type — `signingKit({ docType, refOf, senderOf })` —
  * so a proposal and a quotation are signed by the same code, and a fix to one
  * is a fix to both.
@@ -32,9 +38,11 @@
 "use strict";
 
 const requestService = require("../vault/signature_request/signature_request.service");
+const signatories = require("../master/party_signatory/party_signatory.service");
 const signing = require("../vault/signature_public/signature_public.service");
 const presets = require("../../services/signatures/presets");
 const tokens = require("../../services/signatures/tokens");
+const { maskEmail } = require("../../services/signatures/otp");
 const { AppError } = require("../../utils/errors");
 
 /**
@@ -123,6 +131,15 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     return out.token;
   }
 
+  /**
+   * The person on the list who is accepting, or null for an offer sent before
+   * the rule. Anybody else is refused, and the salesperson told.
+   */
+  async function mustBeListed(c, { row, id, me }) {
+    if (row.requires_signatory !== true) return null;
+    return signatories.assertListed(c, { docType, entityRef: refOf(id), fullName: me.full_name, sentTo: me.email });
+  }
+
   /** Open (or reuse) the signing request and email the code. */
   // `sourceRef` names where the counterparty's address is on file when it is
   // not a portal grant: the public quotation link passes the address the
@@ -133,6 +150,7 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     if (!tokens.signingReady()) throw signingUnavailable();
     const cards = await digitalCards(c, langOf(lang));
     if (!cards.length) throw new AppError("ESIGN_UNAVAILABLE", "Online signing is not available for this document", 409);
+    const listed = await mustBeListed(c, { row, id, me });
 
     let party = await openParty(c, { id, email: me.email });
     if (party && party.status === "PENDING") {
@@ -147,6 +165,7 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
         entityRef: refOf(id),
         docType,
         allowPaper: false,
+        requiresSignatory: row.requires_signatory === true,
         parties: [{
           party_kind: "COUNTERPARTY",
           source: "ON_FILE",
@@ -168,9 +187,11 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
 
     const token = await tokenFor(c, party.party_id);
     const view = await signing.resolve(c, { token, lang: langOf(lang) });
-    const code = await signing.sendOtp(c, { token, lang: langOf(lang), ...(await named(c, id, langOf(lang), tenantName)) });
+    const code = await signing.sendOtp(c, { token, lang: langOf(lang), fullName: me.full_name || null, ...(await named(c, id, langOf(lang), tenantName)) });
     return {
-      signer: { full_name: view.signer.full_name, email_masked: view.signer.email_masked },
+      signer: listed
+        ? { full_name: listed.full_name, email_masked: maskEmail(listed.email) }
+        : { full_name: view.signer.full_name, email_masked: view.signer.email_masked },
       cards: view.menu.cards.filter((card) => DIGITAL.includes(card.preset_code)).map((card) => ({
         preset_code: card.preset_code, label: card.label, blurb: card.blurb || null,
       })),
@@ -182,13 +203,14 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
   async function resend(c, { id, me, lang = "en", tenantName = "" }) {
     const party = await openParty(c, { id, email: me.email });
     if (!party) throw new AppError("SIGNING_NOT_STARTED", "Start signing first", 409);
-    return { otp: await signing.sendOtp(c, { token: await tokenFor(c, party.party_id), lang: langOf(lang), ...(await named(c, id, langOf(lang), tenantName)) }) };
+    return { otp: await signing.sendOtp(c, { token: await tokenFor(c, party.party_id), lang: langOf(lang), fullName: me.full_name || null, ...(await named(c, id, langOf(lang), tenantName)) }) };
   }
 
   /**
    * Verify the code, then sign. The order is the programme's: the code is
    * checked against THIS payload, and `complete` re-derives the hash.
-   * Returns the programme's result; the caller moves the offer.
+   * Returns the programme's result and `by`, who signed it: the caller moves
+   * the offer in their name.
    */
   async function sign(c, { id, me, code, presetCode, fullName = null, partyRole = null, markImageB64 = null, ip = null, userAgent = null, lang = "en", origin = null, slug = null }) {
     if (!DIGITAL.includes(presetCode)) throw new AppError("PRESET_NOT_ALLOWED", "Choose a stamp or a drawn signature", 422);
@@ -202,7 +224,9 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     if (!signed || signed.signed !== true) {
       throw new AppError("SIGNING_INCOMPLETE", "The signature could not be completed", 409);
     }
-    return signed;
+    const { rows } = await c.query("SELECT full_name, party_role, email FROM signature_party WHERE party_id = $1", [party.party_id]);
+    const who = rows[0] || {};
+    return { ...signed, by: { name: who.full_name || me.full_name || null, role: who.party_role || partyRole, email: who.email || me.email } };
   }
 
   /** A decline closes the person's open signing request with the same reason. */
@@ -213,7 +237,7 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     }
   }
 
-  return { docType, DIGITAL, digitalCards, signatureOf, openParty, start, resend, sign, declineOpen };
+  return { docType, DIGITAL, digitalCards, signatureOf, openParty, mustBeListed, start, resend, sign, declineOpen };
 }
 
 /** The DECLINE vocabulary — one list wherever a client said no. */

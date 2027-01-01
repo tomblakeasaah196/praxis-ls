@@ -174,6 +174,7 @@ describeTranslated("a quotation on a translated page", () => {
       },
     });
     await press(en.answer.acceptSign);
+    await press(en.answer.sign.sendCode);
     fireEvent.change(await screen.findByLabelText(en.signin.digit.replace("{{n}}", "1"), undefined, SLOW), { target: { value: "123456" } });
     await press(en.common.next);
     expectScreenStillUp();

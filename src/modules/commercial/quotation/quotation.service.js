@@ -518,6 +518,8 @@ async function issue(client, { before, entityId = null, actor = {} }) {
   // sandbox send by a live-only user stores nobody rather than a dangling id.
   let row = await repo.update(client, before.quotation_id, {
     status: "SENT", sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
+    // Accepted online by a listed signatory only, whichever way it was sent (SIG-23).
+    requires_signatory: true,
   });
   row = await ensureRequest(client, row, actor);
   await documents.capture(client, { entityRef: ref(row.quotation_id), docType: "QUOTATION", status: "VERIFIED" });

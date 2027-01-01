@@ -265,7 +265,7 @@ d("The company wall", () => {
       email_stream_rule entity_document entity_letterhead entity_letterhead_line entity_registration execution_card extra_charge_simulation
       extra_charge_tariff goods_received_note hr_contract_template invoice invoice_advance_move invoice_client_bundle journal_entry mail_send_point_binding
       margin_simulation meeting meeting_discovery_section meeting_note milestone_instance office_expense outflow_override party_change_request
-      party_registration party_verified_domain payment_proof payroll_config purchase_order purchase_order_payment purchase_request reconciliation
+      party_registration party_signatory party_verified_domain payment_proof payroll_config purchase_order purchase_order_payment purchase_request reconciliation
       reconciliation_match regie_claim regie_retirement service_type_web_profile setting site_about site_ai_profile site_careers
       site_credential site_leader site_page site_partner site_social_link site_theme statement_profile stock_movement success_story supplier_bank_account
       supplier_document supplier_invoice supplier_invoice_payment task_dependency transit_order treasury_account_document treasury_category
@@ -295,7 +295,7 @@ d("The company wall", () => {
         "client_beneficial_owner.full_name", "client_contact.email", "client_contact.phone", "client_master.email", "client_master.phone", "client_message.author_email",
         "client_request.answered_by_email", "contact_enquiry.email", "contact_enquiry.phone", "debt_party.contact_name", "debt_party.email", "debt_party.phone",
         "dossier.delivery_contact_name", "dossier.delivery_contact_phone", "dossier.pickup_contact_name", "dossier.pickup_contact_phone",
-        "lead.contact_name", "lead.email", "lead.phone", "payment_proof.submitted_by_email", "portal_access.invited_by_email", "portal_access.subject_email",
+        "lead.contact_name", "lead.email", "lead.phone", "party_signatory.email", "party_signatory.full_name", "party_signatory.phone", "payment_proof.submitted_by_email", "portal_access.invited_by_email", "portal_access.subject_email",
         "portal_notify_sent.subject_email", "portal_notify_setting.subject_email", "portal_user.email", "portal_user.full_name", "q_ticket.raised_by_email",
         "quotation.answered_by_email", "quotation.answered_by_name", "quote_request.requester_email", "quote_request.requester_phone",
         "supplier_beneficial_owner.full_name", "supplier_contact.email", "supplier_contact.phone", "supplier_master.email"],

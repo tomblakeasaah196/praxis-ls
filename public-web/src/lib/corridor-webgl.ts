@@ -36,6 +36,20 @@ import { laneControl, type CorridorGraph } from "./corridor-graph";
  * §7.5's "fails to the baseline silently".
  */
 
+/*
+ * Said here and not inside the two programs: what stands between their
+ * backticks is sent to every visitor as it is written.
+ *
+ * The vertex program: the look vector orbits the network rather than sliding
+ * it, a small rotation about Y and X, which is what makes the movement read as
+ * parallax through a volume. Nearer marks are larger: divided by -z so the
+ * falloff is the projection's own, which keeps points consistent with the lines
+ * they sit on.
+ *
+ * The fragment program: a soft round mark. gl_PointCoord is only meaningful for
+ * POINTS; for LINES it is undefined, so the falloff is clamped to 1.0 there and
+ * the line keeps its own alpha.
+ */
 const VERT = `
 attribute vec3 aPos;
 attribute vec3 aColor;
@@ -46,9 +60,6 @@ uniform vec2 uLook;
 varying vec3 vColor;
 varying float vAlpha;
 void main() {
-  // The look vector orbits the network rather than sliding it: a small rotation
-  // about Y and X, which is what makes the movement read as parallax through a
-  // volume instead of a layer sliding.
   float cy = cos(uLook.x), sy = sin(uLook.x);
   float cx = cos(uLook.y), sx = sin(uLook.y);
   vec3 p = aPos;
@@ -56,8 +67,6 @@ void main() {
   p = vec3(p.x, p.y * cx - p.z * sx, p.y * sx + p.z * cx);
   p.z -= 3.2;
   gl_Position = uProj * vec4(p, 1.0);
-  // Nearer marks are larger. Divided by -z so the falloff is the projection's
-  // own, which keeps points consistent with the lines they sit on.
   gl_PointSize = aSize / max(-p.z, 0.1) * 60.0;
   vColor = aColor;
   vAlpha = aAlpha;
@@ -68,9 +77,6 @@ precision mediump float;
 varying vec3 vColor;
 varying float vAlpha;
 void main() {
-  // A soft round mark. gl_PointCoord is only meaningful for POINTS; for LINES
-  // it is undefined, so the falloff is clamped to 1.0 there and the line keeps
-  // its own alpha.
   vec2 d = gl_PointCoord - vec2(0.5);
   float r = length(d);
   float soft = gl_PointCoord == vec2(0.0) ? 1.0 : smoothstep(0.5, 0.12, r);

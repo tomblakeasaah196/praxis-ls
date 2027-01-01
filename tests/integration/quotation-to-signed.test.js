@@ -48,8 +48,8 @@ d("a quotation is approved, numbered and signed in one move (real Postgres)", ()
       approvalTaskId, action: "approve", actor: { ...person.boss, is_ceo: true }, proof: await signingProof.fromRequest(req),
     });
   }
-  const send = (id) => sending.send(c, {
-    id, input: { to: "buyer@client.test", subject: "Your quotation", message: "Here it is.", follow_up: false },
+  const send = (id, more = {}) => sending.send(c, {
+    id, input: { to: "buyer@client.test", subject: "Your quotation", message: "Here it is.", follow_up: false, ...more },
     actor: person.sales, origin: "https://tenant.test", env: "live",
   });
   const live = async (id) => (await signatures.listByRef(c, ref(id))).filter((s) => !s.revoked_at);
@@ -114,7 +114,7 @@ d("a quotation is approved, numbered and signed in one move (real Postgres)", ()
     await approve(id);
 
     // Sent, and sent again after the client's record changed: what was signed is what goes.
-    await send(id);
+    await send(id, { signatory: { full_name: "Their Director", email: "director@client.test" } });
     await c.query("UPDATE client_master SET niu = $2 WHERE client_id = $1", [clientId, `M${tag}`]);
     await send(id);
     const sent = await quotations.get(c, id);
