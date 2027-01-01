@@ -32,7 +32,8 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, EmptyState, LoadingRow } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
@@ -48,6 +49,8 @@ import * as wf from "@/lib/workflow-api";
 import { AUTHORITY_LABEL, fetchRoles, type Role } from "@/lib/rbac";
 import { fetchScopeTree, buildScopeTree, type ScopeTreeNode } from "@/lib/scope-api";
 import { useCan } from "@/lib/route-access";
+import { fold } from "@/lib/search-match";
+import { useListFilters } from "@/lib/use-list-filters";
 
 /* ── words ────────────────────────────────────────────────────────────────── */
 
@@ -123,6 +126,14 @@ function useNames(): Names & { roles: Role[]; scopes: ScopeTreeNode[]; loading: 
 
 /* ── the page ─────────────────────────────────────────────────────────────── */
 
+/** Where an event stands. Each is in exactly one, and each has its total above the list. */
+type Standing = "ON" | "OFF" | "NONE" | "NOT_NEEDED";
+const standingOf = (c: wf.ApprovalChain): Standing => {
+  if (c.approval_needed === false) return "NOT_NEEDED";
+  if (!c.workflow_id) return "NONE";
+  return c.is_active ? "ON" : "OFF";
+};
+
 export function ApprovalChainsPage() {
   const can = useCan("MOD-67");
   const toast = useToast();
@@ -132,9 +143,19 @@ export function ApprovalChainsPage() {
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
 
+  const find = useListFilters(["state"]);
+
   const all = chains.data || [];
-  const needing = all.filter((c) => c.approval_needed !== false);
-  const none = all.filter((c) => c.approval_needed === false);
+  const count = (s: Standing) => all.filter((c) => standingOf(c) === s).length;
+  // Found by the chain, by what starts it, or by who answers one of its steps.
+  const asked = fold(find.asked.q);
+  const shown = all.filter(
+    (c) =>
+      (!find.asked.state || standingOf(c) === find.asked.state) &&
+      (!asked || fold([chainName(c.name, c.event_name), eventOf(c), ...(c.steps || []).map((s) => approverOf(s, names))].join(" ")).includes(asked)),
+  );
+  const needing = shown.filter((c) => c.approval_needed !== false);
+  const none = shown.filter((c) => c.approval_needed === false);
   // `openId` null must open nothing: an event with no chain has workflow_id null too.
   const open = openId ? all.find((c) => c.workflow_id === openId) || null : null;
 
@@ -304,20 +325,49 @@ export function ApprovalChainsPage() {
         )}
       />
       <HubTabs />
-      <KpiRow>
-        <KpiTile label={tr("Chains On")} value={num(needing.filter((c) => c.workflow_id && c.is_active).length)} />
-        <KpiTile label={tr("No Chain Yet")} value={num(needing.filter((c) => !c.workflow_id).length)} />
-        <KpiTile label={tr("Need No Approval")} value={num(none.length)} />
-      </KpiRow>
-      <DataList
-        columns={columns}
-        rows={chains.data ? needing : null}
-        error={chains.error}
-        loading={chains.loading}
-        rowKey={(c) => c.event_type_key}
-        onRowClick={(c) => (c.workflow_id ? setOpenId(c.workflow_id) : undefined)}
-        empty={{ title: tr("Every event needs no approval") }}
+      <StateTiles
+        value={find.asked.state}
+        onPick={(s) => find.set("state", s)}
+        tiles={[
+          { value: "", label: tr("All Events"), count: all.length },
+          { value: "ON", label: tr("Chains On"), count: count("ON") },
+          // Rare: a chain somebody switched off while its event still needs approval.
+          ...(count("OFF") ? [{ value: "OFF", label: tr("Chains Off"), count: count("OFF") }] : []),
+          { value: "NONE", label: tr("No Chain Yet"), count: count("NONE") },
+          { value: "NOT_NEEDED", label: tr("Need No Approval"), count: count("NOT_NEEDED") },
+        ]}
       />
+      <div className="mb-4">
+        <SearchField
+          {...find.search}
+          label={tr("Search approval chains")}
+          placeholder={tr("Search by chain, event or approver…")}
+          className="sm:max-w-sm"
+        />
+      </div>
+      {/* Nothing here, but something in the panel below: an empty list above it would say nothing was found. */}
+      {needing.length > 0 || !none.length ? (
+        <DataList
+          columns={columns}
+          rows={chains.data ? needing : null}
+          error={chains.error}
+          loading={chains.loading}
+          rowKey={(c) => c.event_type_key}
+          onRowClick={(c) => (c.workflow_id ? setOpenId(c.workflow_id) : undefined)}
+          empty={
+            find.narrowed
+              ? {
+                  title: tr("No Matching Approval Chains"),
+                  action: (
+                    <Button variant="outline" onClick={find.clear}>
+                      {tr("Clear Filters")}
+                    </Button>
+                  ),
+                }
+              : { title: tr("Every event needs no approval") }
+          }
+        />
+      ) : null}
       {none.length > 0 && (
         <Panel title={tr("No Approval Needed")} className="mt-6">
           <DataList columns={noneColumns} rows={none} error={null} loading={false} rowKey={(c) => c.event_type_key} />
@@ -584,7 +634,7 @@ function ChainWindow({
             ) : (
               <EmptyState
                 title={tr("No steps yet")}
-                hint={tr("With no steps, nothing waits on this chain.")}
+                hint={tr("With no steps, it asks nobody. A record goes through, or waits for an approver.")}
               />
             )}
 

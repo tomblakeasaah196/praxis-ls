@@ -9,7 +9,7 @@
 const { asyncHandler } = require("../../../utils/errors");
 const { readPermissions } = require("../../../middleware/rbac");
 const { sendPdf } = require("../../../shared/http/send-pdf");
-const { ALL_MODULES } = require("../../smartcomm/smartcomm.erp.service");
+const erp = require("../../smartcomm/smartcomm.erp.service");
 const service = require("./notes.service");
 const assist = require("./notes.assist");
 
@@ -67,12 +67,13 @@ module.exports = {
 
   around: asyncHandler(async (req, res) => {
     if (inTest(req)) return res.json({ data: { record: null, meeting: null } });
-    const may = await readPermissions(req, [...ALL_MODULES, WORKSPACE].map((m) => [m, "view"]));
+    const modules = erp.ALL_MODULES;
+    const may = await readPermissions(req, [...modules, WORKSPACE].map((m) => [m, "view"]));
     const data = await req.identityDb((c) => service.around(c, {
       userId: req.user.user_id,
       ref: req.query.ref || null,
-      allow: new Set(ALL_MODULES.filter((_, i) => may[i])),
-      calendar: may[ALL_MODULES.length],
+      allow: new Set(modules.filter((_, i) => may[i])),
+      calendar: may[modules.length],
     }));
     res.json({ data });
   }),

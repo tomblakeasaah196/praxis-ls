@@ -228,10 +228,11 @@ router.post("/media/:mediaId/promote", edit, v.promote, c.promoteMedia);
  * tenant's provider account.
  */
 router.post("/media/:mediaId/transcribe", view, v.transcribe, c.transcribeMedia);
-// Both reads, and both resolve against the CALLER's permissions rather than the
+// All reads, and all resolve against the CALLER's permissions rather than the
 // sender's — a member without MOD-51 gets the reference and no figure. Chat
 // `view` is the gate to reach them at all; the per-record rights are applied
 // inside. See smartcomm.erp.service.js.
+router.get("/erp/kinds", view, c.erpKinds);
 router.get("/erp/search", view, c.erpSearch);
 router.get("/erp/:kind/:id", view, c.erpCard);
 
