@@ -259,8 +259,15 @@ export type CostingAmendment = {
   since_revision: number;
   approved_at: string;
 };
+/** What moves from one state of a costing to another. `total` is its planned cost
+ *  in each; a changed line says every figure it had and has. */
+export type CostingMoves = Pick<CostingAmendment, "added" | "removed" | "unchanged_count"> & {
+  total: { from: number; to: number };
+  currency: string;
+  changed: (CostingAmendmentLine & { was: CostingLineFigures; is: CostingLineFigures })[];
+};
 /** The next version of an approved costing, as its approver reads it. */
-export type CostingNextVersion = Omit<CostingAmendment, "since_revision" | "approved_at"> & {
+export type CostingNextVersion = CostingMoves & {
   costing_version_id: string;
   reason: string;
   requested_at: string;
@@ -288,15 +295,13 @@ export type CostingLineFigures = {
   family?: string | null;
 };
 /** What the author of a costing changed since an approver refused it, and why
- *  they did. The totals are its planned cost. */
-export type CostingCorrection = CostingReturn & Pick<CostingAmendment, "added" | "removed" | "unchanged_count" | "has_changes"> & {
-  total: { from: number; to: number };
-  currency: string;
+ *  they did. */
+export type CostingCorrection = CostingReturn & CostingMoves & {
+  has_changes: boolean;
   /** The one it was refused in, when it is no longer the same: the lines are then not compared. */
   was_currency: string | null;
   rate: { from: number; to: number } | null;
   remarks: boolean;
-  changed: (CostingAmendmentLine & { was: CostingLineFigures; is: CostingLineFigures })[];
 };
 
 export type CostingInput = {

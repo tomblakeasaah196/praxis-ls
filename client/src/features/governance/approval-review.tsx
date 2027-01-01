@@ -38,11 +38,11 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { Corrected } from "@/features/costing/costing-changes";
+import { Corrected, VersionChanges } from "@/features/costing/costing-changes";
 import { LeaveRequestFacts } from "@/features/hr/leave-request-facts";
 import { tenant } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
-import type { CostingCorrection } from "@/lib/costing-api";
+import type { CostingCorrection, CostingMoves } from "@/lib/costing-api";
 import * as documents from "@/lib/document-api";
 import { dateFmt, enumLabel, money } from "@/lib/format";
 import { leaveForApproval, type LeaveRequest } from "@/lib/hr-api";
@@ -68,6 +68,8 @@ export type ApprovalChanges = {
   lines?: ChangedLine[];
   more?: number;
   unchanged?: number;
+  /** The next version of a costing, in place of the four above: what its own page says of it. */
+  costing?: CostingMoves;
 };
 
 /** `GET /approvals/:id/review`: src/modules/workflow/approval-review.js. */
@@ -192,7 +194,11 @@ function Changes({ changes }: { changes: ApprovalChanges }) {
   return (
     <Block
       title={changes.version ? tv("Changed in Version {{n}}", { n: changes.version }) : tr("What Changed")}
-      about={changes.amount ? tr("Compared with the version before. The amounts are before tax.") : undefined}
+      about={
+        changes.costing
+          ? tr("Compared with the costing in use. The total is its planned cost. The amount of a line is before VAT.")
+          : changes.amount && tr("Compared with the version before. The amounts are before tax.")
+      }
     >
       <div className="space-y-3 text-sm">
         {changes.shown === "IN_FORCE" && (
@@ -209,6 +215,7 @@ function Changes({ changes }: { changes: ApprovalChanges }) {
         {changes.currency && (
           <p>{tv("Now in {{to}}, it was in {{from}}.", changes.currency)}</p>
         )}
+        {changes.costing && <VersionChanges next={changes.costing} />}
         {changes.amount && (
           <FactList>
             <FactRow label={tr("Total Before")} figure>{money(changes.amount.from, currency)}</FactRow>

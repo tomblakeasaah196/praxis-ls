@@ -153,6 +153,27 @@ describe("Review: what is shown", () => {
     expect(screen.getByText("3 other lines did not change.")).toBeInTheDocument();
   });
 
+  it("says what the next version of a costing changes, with its planned cost before and now (CST-39)", async () => {
+    const line = { key: "k", label: "Haulage", qty: 1, unit_cost: 350000, is_disbursement: false, amount: 350000, was_amount: 350000, delta: 0 };
+    const figures = { qty: 1, unit_cost: 350000, amount: 350000, supplier_vat: 0, is_disbursement: true };
+    tasks.t1 = task("t1", {
+      entity_ref: "costing:c1", paper: { doc_type: "COSTING", id: "c1" },
+      changes: {
+        reason: "The supplier charges VAT", by: "Awa Ndiaye", at: "2026-12-30", shown: "IN_FORCE",
+        costing: {
+          currency: "XAF", total: { from: 350000, to: 417375 }, added: [], removed: [], unchanged_count: 1,
+          changed: [{ ...line, was: figures, is: { ...figures, supplier_vat: 67375 } }],
+        },
+      },
+    });
+    open("t1");
+    const box = (await screen.findByText("What Changed")).closest("section")!;
+    expect(box).toHaveTextContent(/The supplier charges VAT.*Planned Cost350,000 XAF → 417,375 XAF\+67,375 XAF \(\+19\.25%\)/);
+    expect(within(box).getByRole("listitem")).toHaveTextContent("ChangedHaulage350,000 XAFSupplier's VAT was 0");
+    expect(box).toHaveTextContent("1 line unchanged");
+    expect(screen.queryByText("Total Before")).not.toBeInTheDocument();
+  });
+
   it("says why it was refused the last time", async () => {
     tasks.t1 = task("t1", { refused: { by: "Brice Ekwalla", at: "2026-12-28", note: "Wrong regime" } });
     open("t1");

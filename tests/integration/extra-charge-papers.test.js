@@ -25,6 +25,8 @@ const d = hasDb ? describe : describe.skip;
 const service = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.service");
 const papers = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.papers");
 const costings = require("../../src/modules/costing/costing/costing.service");
+const version = require("../../src/modules/costing/costing/costing.version");
+const { changesOf } = require("../../src/modules/workflow/approval-changes");
 const quotations = require("../../src/modules/commercial/quotation/quotation.service");
 const signingProof = require("../../src/modules/vault/document_signature/signing-proof.service");
 const { nested } = require("./helpers/nested-transaction");
@@ -175,6 +177,17 @@ d("extra charges on a costing and a quotation (15872)", () => {
   });
 
   describe("on an approved costing", () => {
+    it("says the supplier's VAT that moves alone: on the line, and in the planned cost", async () => {
+      const { costingId } = await approvedFile();
+      const { lines: now, total_ttc: before } = await costings.get(c, costingId);
+      const [paid, ...rest] = [...now].sort((a, b) => Number(b.is_disbursement) - Number(a.is_disbursement));
+      expect(paid.is_disbursement).toBe(true);
+      await version.propose(c, { costingId, reason: "The supplier charges VAT", actor: actor("maker"), lines: [{ ...paid, upstream_vat_rate_percent: null, upstream_vat_amount: 1900 }, ...rest] });
+      const { next_version: next } = await costings.get(c, costingId);
+      expect(next.total).toEqual({ from: Number(before), to: Number(before) + 1900 });
+      expect(next.changed).toMatchObject([{ label: paid.label, delta: 0, was: { supplier_vat: 0 }, is: { supplier_vat: 1900 } }]);
+    });
+
     it("asks why, then leaves it as it is and sends a new version for approval", async () => {
       const { id, costingId } = await approvedFile();
       const before = await costings.get(c, costingId);
@@ -199,6 +212,14 @@ d("extra charges on a costing and a quotation (15872)", () => {
       });
       expect(Number(demurrage.unit_cost)).toBe(await charge(id, "DEMURRAGE"));
       expect(now.next_version.totals.total_ttc).toBe(now.next_version.total_ttc);
+      // CST-39: what it costs before and now is the planned cost, as on the costing itself, here and in Review.
+      const total = { from: Number(before.total_ttc), to: now.next_version.total_ttc };
+      expect(now.next_version).toMatchObject({ currency: "XAF", total });
+      expect(now.next_version).not.toHaveProperty("before_ht");
+      expect(await changesOf(c, "costing:" + costingId, "COSTING")).toEqual({
+        reason: "The gate-out moved", by: "maker", at: now.next_version.requested_at, shown: "IN_FORCE",
+        costing: { currency: "XAF", total, added: now.next_version.added, changed: now.next_version.changed, removed: [], unchanged_count: 1 },
+      });
       expect(now.next_version.dropped).toEqual([]);
       expect(now.totals.total_ttc).toBe(Number(before.total_ttc));
       // Whoever proposed it is who asked, and who hears the answer.
