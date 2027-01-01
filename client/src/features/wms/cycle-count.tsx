@@ -27,7 +27,7 @@ import * as api from "@/lib/wms-api";
 import { useCan } from "@/lib/route-access";
 import type { Picked } from "@/lib/picked";
 import { CycleCount360 } from "./cycle-count-360";
-import { COUNTS_LIST, countRef, countResult, countTitle, signed } from "./cycle-count-words";
+import { COUNTS_LIST, countResult, countTitle, signed } from "./cycle-count-words";
 
 function CountSheet({
   onClose,
@@ -201,7 +201,7 @@ export function CycleCountsPage() {
   const [creating, setCreating] = React.useState(false);
 
   const cols: Column<api.CycleCount>[] = [
-    { key: "doc_number", label: tr("Number"), render: (c) => <span className="num font-medium text-foreground">{countRef(c)}</span> },
+    { key: "doc_number", label: tr("Number"), render: (c) => <span className="num font-medium text-foreground">{countTitle(c)}</span> },
     { key: "loc", label: trc("Location", "warehouse"), render: (c) => <span className="font-medium text-foreground">{api.slotLabel(c)}</span> },
     { key: "when", label: tr("Counted"), sort: "created_at", render: (c) => <span className="num">{dateFmt(c.created_at)}</span> },
     { key: "who", label: tr("Counted By"), render: (c) => <span className="text-muted-foreground">{c.counted_by_name || ""}</span> },

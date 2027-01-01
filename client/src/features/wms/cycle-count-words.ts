@@ -5,9 +5,8 @@ import type { CycleCount } from "@/lib/wms-api";
 
 export const COUNTS_LIST = "/wms/cycle-counts";
 
-/** Its number, or the start of its id on one made before they were numbered. */
-export const countRef = (c: Pick<CycleCount, "doc_number" | "cycle_count_id">): string => c.doc_number || c.cycle_count_id.slice(0, 8);
-export const countTitle = (c: Pick<CycleCount, "doc_number" | "cycle_count_id">): string => c.doc_number || `${tr("Stock Count")} ${countRef(c)}`;
+/** Its number, or words on one made before they were numbered: never its id (D1). */
+export const countTitle = (c: Pick<CycleCount, "doc_number">): string => c.doc_number || tr("Stock Count");
 
 /** A signed difference, "+3" or "-2". */
 export const signed = (n: number): string => (n > 0 ? `+${num(n)}` : num(n));

@@ -27,7 +27,7 @@ import * as api from "@/lib/wms-api";
 import { useCan } from "@/lib/route-access";
 import type { Picked } from "@/lib/picked";
 import { Inbound360 } from "./inbound-360";
-import { INBOUND_LIST, QA_TONE, qaState, receiptRef, receiptTitle } from "./inbound-words";
+import { INBOUND_LIST, QA_TONE, qaState, receiptTitle } from "./inbound-words";
 
 type TypedLine = {
   item: Picked;
@@ -191,7 +191,7 @@ export function InboundPage() {
   const [creating, setCreating] = React.useState(false);
 
   const cols: Column<api.GrnInbound>[] = [
-    { key: "id", label: tr("Number"), render: (g) => <span className="num font-medium text-foreground">{receiptRef(g)}</span> },
+    { key: "id", label: tr("Number"), render: (g) => <span className="num font-medium text-foreground">{receiptTitle(g)}</span> },
     { key: "client", label: tr("Client"), render: (g) => g.client_name || "" },
     { key: "file", label: tr("File"), render: (g) => <span className="num text-muted-foreground">{g.dossier_ref || ""}</span> },
     { key: "qa", label: tr("Quality Check"), render: (g) => <Pill tone={QA_TONE[g.qa_status] || "mute"}>{qaState(g.qa_status)}</Pill> },
@@ -246,7 +246,7 @@ export function InboundPage() {
         />
       )}
       {sheetId ? (
-        <RecordSheet title={sheetRecord ? receiptTitle(sheetRecord) : trc("Receipt", "goods")} onClose={closeSheet}>
+        <RecordSheet title={sheetRecord ? receiptTitle(sheetRecord) : tr("Goods Receipt")} onClose={closeSheet}>
           {(named) => <Inbound360 id={sheetId} variant="modal" onNamed={named} onChanged={receipts.reload} />}
         </RecordSheet>
       ) : null}
