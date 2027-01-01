@@ -2318,7 +2318,7 @@ export type DossierOverview = {
       created_at?: string;
       updated_at?: string;
     }[];
-    vault: DossierVaultDocument[];
+    vault: DossierVaultRow[];
   } | null;
 };
 /** 360° rollup for one operation file; money fields are role-masked server-side. */
@@ -2349,9 +2349,9 @@ export type SupportingDocument = {
   charge_fr?: string | null;
   added_at?: string | null;
   added_by_name?: string | null;
-  can_open: boolean;
 };
-/** The proofs of a file's costs, cost line by cost line; the last group, with no label, is on none. */
+/** The proofs of a file's costs this person may open, cost line by cost line; the last group, with no label, is on none.
+ *  `closed_to_reader` of the `count` are not open to them, and that is all the server says of those. */
 export const getSupportingDocuments = (fileId: string) =>
   tenant<{ count: number; closed_to_reader: number; groups: { label: string | null; documents: SupportingDocument[] }[] }>(
     `/operations/${fileId}/supporting-documents`,
@@ -2379,8 +2379,16 @@ export type DossierVaultDocument = {
   original_name?: string | null;
   created_at?: string | null;
 };
+/** One this reader may not open: that it exists is all the server says of it (INV-45). */
+export type ClosedDocument = { closed_to_reader: true };
+export type DossierVaultRow = DossierVaultDocument | ClosedDocument;
+/** The documents they may open, and how many they may not. */
+export function byAccess(rows: DossierVaultRow[] = []): { open: DossierVaultDocument[]; closed: number } {
+  const open = rows.filter((r): r is DossierVaultDocument => !("closed_to_reader" in r));
+  return { open, closed: rows.length - open.length };
+}
 export const listDossierDocuments = (id: string) =>
-  tenant<DossierVaultDocument[]>(`/operations/${id}/documents`);
+  tenant<DossierVaultRow[]>(`/operations/${id}/documents`);
 
 /* ── The Shared Shipment/Service Detail Component (SSDC) ────────────────────
  *

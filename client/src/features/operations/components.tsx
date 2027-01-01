@@ -12,7 +12,7 @@ import { ErrorState } from "@/components/ui/states";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
-import { localName, tr, tv } from "@/lib/i18n";
+import { localName, tn, tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { stageName } from "@/features/workspace/labels";
 import { docTypeLabel } from "@/features/vault/signature-vocab";
@@ -118,12 +118,23 @@ export function PersonRow({
   );
 }
 
+/** That papers are there which this reader may not open: how many, and nothing else of them (INV-45). */
+export function ClosedDocuments({ n }: { n: number }) {
+  if (!n) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {tn(n, "{{n}} document is not open to you.", "{{n}} documents are not open to you.")}
+    </p>
+  );
+}
+
 /** A titled group of document rows, with its own empty copy. */
 export function DocGroup<T>({
   title,
   count,
   action,
   rows,
+  closed = 0,
   empty,
   render,
   keyOf,
@@ -137,11 +148,13 @@ export function DocGroup<T>({
   /** What starts a new one. */
   action?: React.ReactNode;
   rows: T[];
+  /** How many more there are that this reader may not open. */
+  closed?: number;
   empty: string;
   render: (r: T) => React.ReactNode;
   keyOf: (r: T) => string;
 }) {
-  const total = Math.max(count ?? 0, rows.length);
+  const total = Math.max(count ?? 0, rows.length + closed);
   return (
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -158,11 +171,16 @@ export function DocGroup<T>({
             <li key={keyOf(r)}>{render(r)}</li>
           ))}
         </ul>
-      ) : lead ? null : (
+      ) : lead || closed ? null : (
         <p className="text-sm text-muted-foreground">{empty}</p>
       )}
-      {!lead && total > rows.length && rows.length > 0 && (
-        <p className="micro mt-1.5">{tv("The {{n}} latest are shown.", { n: rows.length })}</p>
+      {!lead && total > rows.length + closed && rows.length > 0 && (
+        <p className="micro mt-1.5">{tv("The {{n}} latest are shown.", { n: rows.length + closed })}</p>
+      )}
+      {closed > 0 && (
+        <div className="mt-1.5">
+          <ClosedDocuments n={closed} />
+        </div>
       )}
     </section>
   );
@@ -199,8 +217,8 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
 
   if (error) return <ErrorState message={error} />;
 
-  const rows = data || [];
-  if (!loading && rows.length === 0)
+  const { open: rows, closed } = api.byAccess(data || []);
+  if (!loading && rows.length === 0 && closed === 0)
     return (
       <p className="text-sm text-muted-foreground">
         {tr("Nothing is attached to this file yet.")}
@@ -242,6 +260,11 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
           </div>
         );
       })}
+      {closed > 0 && (
+        <div className="px-3 py-1.5">
+          <ClosedDocuments n={closed} />
+        </div>
+      )}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );

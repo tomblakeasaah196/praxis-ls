@@ -762,6 +762,8 @@ export type JournalRow = {
   entry_date?: string | null;
   description?: string | null;
   source_doc_ref?: string | null;
+  /** The same with the paper's number in place of its id, when it has one (INV-60). */
+  source_paper?: string | null;
   status: string;
   source?: string | null;
 };

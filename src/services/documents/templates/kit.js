@@ -243,6 +243,21 @@ function words(amount, lang = "en", decimals = 2) {
   return neg ? "MOINS " + body : body;
 }
 
+/** The CFA franc in words, [one, many] in each language. */
+const CFA_WORDS = { fr: ["FRANC CFA", "FRANCS CFA"], en: ["CFA FRANC", "CFA FRANCS"] };
+
+/**
+ * The name of a currency beside an amount: `unit` is [one, many], or a code that
+ * never changes. French keeps the singular below two ("ZÉRO FRANC CFA"); English
+ * has it for one alone. The amount is counted as it is printed, so 1.6 in a
+ * currency without cents is two.
+ */
+function unitFor(amount, unit, lang, decimals = 0) {
+  if (!Array.isArray(unit)) return unit;
+  const n = Math.abs(Number(Number(amount || 0).toFixed(decimals)));
+  return (lang === "fr" ? n < 2 : n === 1) ? unit[0] : unit[1];
+}
+
 /** A figure in words with its currency: French says "un million DE francs CFA", but "un million deux cent mille francs CFA". */
 function wordsWithUnit(body, unit, lang) {
   if (lang !== "fr" || !/(?:million|milliard)s?$/i.test(body)) return `${body} ${unit}`;
@@ -1257,7 +1272,7 @@ function shellMm(entity = {}, cfg = {}, opts = {}) {
 }
 
 module.exports = {
-  accentInk, esc, money, figure, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit,
+  accentInk, esc, money, figure, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit, unitFor, CFA_WORDS,
   shell, tick, factsGrid, ruledBlock, pairRow, docName, signStrip, fitScale, sheetHeightMm, fitBudgetMm, FIT_FLOOR,
   sealBlock, sealsOrReserve, SEAL_MM, printBarcode, barcodeMm, formatPrintCode, verifyBlock, verifyHost, formatVerifyCode, watermark, watermarkFor,
   standardHead, standardFoot, shellMm, composed, zoneHtml, blocks,

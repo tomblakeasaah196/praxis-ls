@@ -78,6 +78,11 @@ async function listLines(client, entryId) {
 /** What Accounting › Journals counts above its list. */
 const FIGURES = { validated: "COUNT(*) FILTER (WHERE status = 'validated')" };
 
+/** The entry that reversed this one, and the one it reverses, by their numbers (INV-60), as the treasury account shows them. */
+const REVERSAL_COLS =
+  "(SELECT rev.entry_no FROM journal_entry rev WHERE rev.corrects_entry_id = journal_entry.entry_id AND rev.status = 'validated') AS reversed_by_entry_no, " +
+  "(SELECT orig.entry_no FROM journal_entry orig WHERE orig.entry_id = journal_entry.corrects_entry_id) AS reverses_entry_no";
+
 const ORDER = sortable("journal_entry", "journal_entry", { entry_date: "entry_date" });
 
 /**
@@ -116,7 +121,7 @@ async function listEntries(client, q = {}) {
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const first = focusFirst(q, params, "entry_id");
   const { rows } = await client.query(
-    `SELECT *, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)} FROM journal_entry ` + where +
+    `SELECT *, ${REVERSAL_COLS}, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)} FROM journal_entry ` + where +
       ` ORDER BY ${first}${ORDER.by(q, "entry_date DESC, entry_no DESC")}, entry_id LIMIT $1 OFFSET $2`,
     params,
   );

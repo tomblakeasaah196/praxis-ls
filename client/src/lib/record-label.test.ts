@@ -81,6 +81,7 @@ describe("the document behind a ledger entry", () => {
     await inFrench();
     expect(sourceDocument("treasury_transfer:TR-0002")).toBe("Virement interne TR-0002");
     expect(sourceDocument("cash_request:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11")).toBe("Demande de décaissement");
+    expect(sourceDocument("STMT-0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11")).toBe("Relevé bancaire");
     expect(sourceDocument("dossier_reconciliation:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11:settle")).toBe("Rapprochement");
   });
 

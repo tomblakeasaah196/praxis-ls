@@ -9,8 +9,8 @@
  *   2. BY COST LINE, in the order of the budget; what is on no line comes last,
  *      and a document that has a line is not listed there again.
  *   3. ONE DOWNLOAD holds them all, named after their line. A document this
- *      reader may not open, or that cannot be read, is named and never dropped
- *      in silence.
+ *      reader may not open is counted and nothing more (INV-45); one that cannot
+ *      be read is named. Neither is dropped in silence.
  *
  * One transaction, rolled back. Needs DATABASE_URL and TEST_ENTITY_ID, as CI's
  * `migrations` job sets them.
@@ -132,7 +132,7 @@ d("the supporting documents of a file (real Postgres)", () => {
       [null, ["fuel.pdf"]],
     ]);
     expect(view).toMatchObject({ count: 5, closed_to_reader: 0 });
-    expect(view.groups[0].documents[0]).toMatchObject({ source: "REQUEST", paper: `DF-${tag}-1`, can_open: true });
+    expect(view.groups[0].documents[0]).toMatchObject({ source: "REQUEST", paper: `DF-${tag}-1` });
     expect(view.groups[1].documents[0]).toMatchObject({ source: "SHEET", name: "Customs receipt", added_by_name: "Example Accountant" });
     expect((await overview(c, file.dossierId)).documents.supporting).toBe(5);
   }));
@@ -182,20 +182,57 @@ d("the supporting documents of a file (real Postgres)", () => {
     expect(zip.buffer.toString("utf8")).toContain("Customs Duties: lost.pdf (it cannot be opened right now)");
   }));
 
-  test("a reader is offered, and sent, only the documents they may open", isolated(async () => {
+  test("a reader is offered, and sent, only the documents they may open; of the others, only how many there are (INV-45)", isolated(async () => {
     const file = await budgeted();
     const mine = await receipt(file, "mine.pdf");
+    const theirs = await receipt(file, "theirs.pdf");
     await onSheet(file, "port", mine);
-    await onSheet(file, "duties", await receipt(file, "theirs.pdf"));
+    await onSheet(file, "duties", theirs, "Secret note");
     const { user_id: clerk } = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Example Clerk', 'x') RETURNING user_id", [`clerk-${tag}@tenant.test`]);
     await c.query("UPDATE document_vault SET uploaded_by = $1 WHERE doc_id = $2", [clerk, mine]);
     const user = { user_id: clerk, is_ceo: false, role_ids: [] };
     const reach = await require("../../src/modules/vault/document_vault/document_vault.service").readerReach(c, user);
     const view = await read(file, user, reach);
     expect(view).toMatchObject({ count: 2, closed_to_reader: 1 });
-    expect(view.groups.flatMap((g) => g.documents.map((x) => [x.original_name, x.can_open]))).toEqual([["mine.pdf", true], ["theirs.pdf", false]]);
+    expect(shape(view)).toEqual([["Port Dues", ["mine.pdf"]]]);
+    // Not its name, its note, its cost line, who added it, nor its id.
+    const secrets = ["theirs", "Secret note", "Customs Duties", "Duties Item", theirs];
+    const said = JSON.stringify(view);
+    expect(secrets.filter((word) => said.includes(word))).toEqual([]);
+
+    // The assistant reads the same answer.
+    jest.spyOn(require("../../src/services/ai/action-authz"), "allows").mockResolvedValue(true);
+    const { service } = require("../../src/modules/operations/operations_file/operations_file.ai").reads.find((r) => r.key === "dossier_supporting_documents");
+    const told = JSON.stringify(await service(c, { dossier_id: file.dossierId }, user));
+    jest.restoreAllMocks();
+    expect(told).toContain("mine.pdf");
+    expect(secrets.filter((word) => told.includes(word))).toEqual([]);
+
     const zip = await supporting.pack(await supporting.archive(c, { id: file.dossierId, user, reach, lang: "fr" }));
     expect(namesIn(zip.buffer)).toEqual(["00 Non inclus.txt", "01 Port Dues, mine.pdf"]);
     expect(zip.name).toBe(`${file.ref}-pieces-justificatives.zip`);
+    const inside = zip.buffer.toString("utf8");
+    expect(inside).toContain("1 document auquel vous n'avez pas accès");
+    expect(secrets.filter((word) => inside.includes(word))).toEqual([]);
+
+    // Somebody who may open none of them is told how many there are.
+    const { user_id: other } = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Example Visitor', 'x') RETURNING user_id", [`visitor-${tag}@tenant.test`]);
+    const visitor = { user_id: other, is_ceo: false, role_ids: [] };
+    const theirReach = await require("../../src/modules/vault/document_vault/document_vault.service").readerReach(c, visitor);
+    expect(await read(file, visitor, theirReach)).toEqual({ count: 2, closed_to_reader: 2, groups: [] });
+
+    // The file lists them on its Documents tab and beside its transit order too.
+    const files = require("../../src/modules/operations/operations_file/operations_file.service");
+    for (const [reader, names] of [[{ user, reach }, ["mine.pdf"]], [{ user: visitor, reach: theirReach }, []], [undefined, []]]) {
+      const page = await overview(c, file.dossierId, reader);
+      const rows = [page.document_rows.vault, await files.listDocuments(c, file.dossierId, reader)];
+      expect(page.documents.vault).toBe(2);
+      for (const list of reader ? rows : rows.slice(1)) {
+        expect(list).toHaveLength(2);
+        expect(list.filter((r) => !r.closed_to_reader).map((r) => r.original_name)).toEqual(names);
+        expect(list.filter((r) => r.closed_to_reader)).toEqual(Array(2 - names.length).fill({ closed_to_reader: true }));
+      }
+      if (!reader) expect(page.document_rows.vault).toEqual([]);
+    }
   }));
 });

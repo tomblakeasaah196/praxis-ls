@@ -11,9 +11,10 @@
  * line somewhere is never repeated under none.
  *
  * WHO. The route lets in whoever reads the money of a file. Opening a document
- * is the library's own question, asked of each one: a document this reader may
- * not open is listed, so nobody believes the proof is missing, and stays out of
- * their download, which says so.
+ * is the library's own question, asked of each one. Of a document this reader may
+ * not open, the answer says that it exists, so nobody believes the proof is
+ * missing, and nothing else: not its name, its cost line, who added it, nor its
+ * id (INV-45). It stays out of their download, which says how many there are.
  */
 "use strict";
 
@@ -60,29 +61,43 @@ function byLine(rows, budget) {
     .map((g) => ({ ...g, documents: [...g.documents.values()] }));
 }
 
+/** The groups with the documents this reader may open. A line with none of them is not named either. */
+const openTo = (open, groups) => groups
+  .map((g) => ({ ...g, documents: g.documents.filter((r) => open.has(r.doc_id)) }))
+  .filter((g) => g.documents.length);
+
 async function gather(client, { id, user, reach }) {
   const file = await files.get(client, id);
   if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
   const groups = byLine(await repo.proofs(client, id), await repo.budgetLines(client, id));
   const ids = [...new Set(groups.flatMap((g) => g.documents.map((r) => r.doc_id)))];
   const open = await vault.readableAmong(client, reach, ids, user);
-  return { file, groups, ids, open };
+  return { file, groups: openTo(open, groups), count: ids.length, closed: ids.filter((d) => !open.has(d)).length };
 }
 
-const documentView = (r, open) => ({
+/**
+ * A file's attached documents as one reader may see them (INV-45), wherever the
+ * file lists them: one they may not open says that it exists and nothing else.
+ */
+async function asSeenBy(client, rows, { user, reach = null } = {}) {
+  const open = await vault.readableAmong(client, reach, rows.map((r) => r.doc_id), user);
+  return rows.map((r) => (open.has(r.doc_id) ? r : { closed_to_reader: true }));
+}
+
+const documentView = (r) => ({
   doc_id: r.doc_id, name: r.note || r.original_name || null, original_name: r.original_name || null,
   doc_type: r.doc_type, doc_type_name_en: r.doc_type_name_en || null, doc_type_name_fr: r.doc_type_name_fr || null,
   source: r.source, paper: r.paper || null, charge_en: r.charge_en || null, charge_fr: r.charge_fr || null,
-  added_at: r.added_at, added_by_name: r.added_by_name || null, can_open: open.has(r.doc_id),
+  added_at: r.added_at, added_by_name: r.added_by_name || null,
 });
 
-/** What the tab shows: `closed_to_reader` is how many this reader may not open. */
+/** What the tab shows: `count` is every document, `closed_to_reader` how many of them this reader may not open. */
 async function list(client, { id, user, reach = null }) {
-  const { groups, ids, open } = await gather(client, { id, user, reach });
+  const { groups, count, closed } = await gather(client, { id, user, reach });
   return {
-    count: ids.length,
-    closed_to_reader: ids.filter((d) => !open.has(d)).length,
-    groups: groups.map((g) => ({ label: g.label, documents: g.documents.map((r) => documentView(r, open)) })),
+    count,
+    closed_to_reader: closed,
+    groups: groups.map((g) => ({ label: g.label, documents: g.documents.map(documentView) })),
   };
 }
 
@@ -90,23 +105,23 @@ const WORDS = {
   en: {
     file: "supporting-documents", none: "Not on a budget line", document: "Document", left: "Not included",
     intro: "These documents are on the file and are not in this download:",
-    closed: "you do not have access to it", lost: "it cannot be opened right now",
+    closed: (n) => `${n} ${n === 1 ? "document" : "documents"} you do not have access to`, lost: "it cannot be opened right now",
   },
   fr: {
     file: "pieces-justificatives", none: "Hors ligne budgétaire", document: "Document", left: "Non inclus",
     intro: "Ces documents sont sur le dossier et ne sont pas dans ce téléchargement :",
-    closed: "vous n'y avez pas accès", lost: "il ne peut pas être ouvert pour le moment",
+    closed: (n) => `${n} ${n === 1 ? "document auquel" : "documents auxquels"} vous n'avez pas accès`, lost: "il ne peut pas être ouvert pour le moment",
   },
 };
 const wordsOf = (lang) => (lang === "fr" ? WORDS.fr : WORDS.en);
 
 /** What the download will hold, read while the database is there. `pack` makes it once it is let go. */
 async function archive(client, { id, user, reach = null, lang = "en" }) {
-  const { file, groups, open } = await gather(client, { id, user, reach });
-  if (!groups.some((g) => g.documents.some((r) => open.has(r.doc_id)))) {
+  const { file, groups, closed } = await gather(client, { id, user, reach });
+  if (!groups.length) {
     throw new AppError("NOTHING_TO_DOWNLOAD", "There is no supporting document to download on this file.", 404);
   }
-  return { ref: file.ref, groups, open, lang };
+  return { ref: file.ref, groups, closed, lang };
 }
 
 /** "01 Port Dues, Receipt 4471.pdf": the folder reads line by line, in the order of the budget. Two alike are told apart by the writer. */
@@ -120,21 +135,19 @@ const entryName = (n, line, name, extension) => {
  * that cannot be read is written in the list that opens the folder: one lost
  * scan never holds back the others, and is never left out in silence.
  */
-async function pack({ ref, groups, open, lang }) {
+async function pack({ ref, groups, closed, lang }) {
   const words = wordsOf(lang);
   const entries = [];
-  const left = [];
+  const left = closed ? [words.closed(closed)] : [];
   const read = new Map();
   let total = 0;
   for (const [i, g] of groups.entries()) {
     const line = g.label || words.none;
     for (const r of g.documents) {
       const name = r.note || r.original_name || words.document;
-      const miss = (why) => left.push(`${line}: ${r.original_name || name} (${why})`);
-      if (!open.has(r.doc_id)) { miss(words.closed); continue; }
       if (!read.has(r.doc_id)) read.set(r.doc_id, await bytesOf(r));
       const data = read.get(r.doc_id);
-      if (!data) { miss(words.lost); continue; }
+      if (!data) { left.push(`${line}: ${r.original_name || name} (${words.lost})`); continue; }
       total += data.length;
       if (total > MAX_BYTES) {
         throw new AppError("BUNDLE_TOO_LARGE", "These documents are too large to download together. Open them one by one.", 413);
@@ -156,4 +169,4 @@ async function bytesOf(row) {
   }
 }
 
-module.exports = { list, count: repo.count, archive, pack, MAX_BYTES };
+module.exports = { asSeenBy, list, count: repo.count, archive, pack, MAX_BYTES };

@@ -394,16 +394,16 @@ function summary(cells, net, { under = 0 } = {}) {
   };
 }
 
-/** What a currency is called when an amount is written out. */
+/** What a currency is called when an amount is written out: one of it, and several. */
 const UNIT_WORDS = {
-  XAF: L("FRANCS CFA", "CFA FRANCS"), XOF: L("FRANCS CFA", "CFA FRANCS"), EUR: L("EUROS", "EUROS"),
-  USD: L("DOLLARS AMÉRICAINS", "US DOLLARS"), GBP: L("LIVRES STERLING", "POUNDS STERLING"),
+  XAF: k.CFA_WORDS, XOF: k.CFA_WORDS, EUR: L(["EURO", "EUROS"], ["EURO", "EUROS"]),
+  USD: L(["DOLLAR AMÉRICAIN", "DOLLARS AMÉRICAINS"], ["US DOLLAR", "US DOLLARS"]), GBP: L(["LIVRE STERLING", "LIVRES STERLING"], ["POUND STERLING", "POUNDS STERLING"]),
 };
 function amountInWords(amount, ccy, cfg = {}, decimals = null) {
   const lang = cfg.language === "fr" ? "fr" : "en";
   const code = String(ccy || "XAF").toUpperCase();
   const dec = Number.isInteger(decimals) ? decimals : k.isoDecimals(code);
-  const unit = UNIT_WORDS[code] ? UNIT_WORDS[code][lang] : code;
+  const unit = k.unitFor(amount, UNIT_WORDS[code] ? UNIT_WORDS[code][lang] : code, lang, dec);
   return k.wordsWithUnit(k.words(amount, lang, dec), unit, lang);
 }
 

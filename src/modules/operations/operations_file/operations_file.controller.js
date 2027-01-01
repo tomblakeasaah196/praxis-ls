@@ -15,6 +15,9 @@ const { logger } = require("../../../config/logger");
 const { sendPaged } = require("../../../shared/http/paged");
 const { fileHistory } = require("../_shared/paper-history");
 const actor = (req) => req.user || { user_id: null };
+/** Who reads the file's documents, and what they may open. Asked first: the two databases share one
+ *  connection, so they are never nested. */
+const readerOf = async (req) => ({ user: req.user, reach: await req.identityDb((c) => vault.readerReach(c, req.user)) });
 /** May this person close a file that is not finished, and what of its money may they read? */
 async function closingRights(req) {
   const [mayApprove, ...reads] = await readPermissions(req, [["MOD-29", "approve"], ...MONEY_MODULES.map((m) => [m, "view"])]);
@@ -57,16 +60,15 @@ module.exports = {
     const buffer = await pdf.renderHtml(html);
     res.type("application/pdf").set("Content-Disposition", `attachment; filename="${filename.replace(/[^\w.-]+/g, "-")}"`).send(buffer);
   }),
-  /** The proofs of the file's costs, cost line by cost line (BIL-04). What this person may open is
-   *  asked first: the two databases share one connection, so they are never nested. */
+  /** The proofs of the file's costs, cost line by cost line (BIL-04). */
   supportingDocuments: asyncHandler(async (req, res) => {
-    const reach = await req.identityDb((c) => vault.readerReach(c, req.user));
-    res.json({ data: await req.tenantDb((c) => supporting.list(c, { id: req.params.id, user: req.user, reach })) });
+    const reader = await readerOf(req);
+    res.json({ data: await req.tenantDb((c) => supporting.list(c, { id: req.params.id, ...reader })) });
   }),
   /** All of them in one ZIP. Read from the storage once the database is let go. */
   supportingDownload: asyncHandler(async (req, res) => {
-    const reach = await req.identityDb((c) => vault.readerReach(c, req.user));
-    const out = await supporting.pack(await req.tenantDb((c) => supporting.archive(c, { id: req.params.id, user: req.user, reach, lang: req.query.lang })));
+    const reader = await readerOf(req);
+    const out = await supporting.pack(await req.tenantDb((c) => supporting.archive(c, { id: req.params.id, ...reader, lang: req.query.lang })));
     res.type("application/zip").set("Content-Disposition", `attachment; filename="${out.name.replace(/[^\w.-]+/g, "-")}"`)
       .set("X-Content-Type-Options", "nosniff").send(out.buffer);
     // Each document's own history says who took it, as when it is downloaded from the library.
@@ -80,7 +82,10 @@ module.exports = {
   }),
   // 360° modal is role-gated on money (PRD §7.3/§11.3): Sales/Ops never see margin.
   // Data on the env client; masked field_keys resolved from the identity schema.
-  overview: asyncHandler(async (req, res) => res.json({ data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.overview(c, req.params.id))) })),
+  overview: asyncHandler(async (req, res) => {
+    const reader = await readerOf(req);
+    res.json({ data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.overview(c, req.params.id, reader))) });
+  }),
   itinerary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => itinerary.list(c, req.params.id)) })),
   replaceItinerary: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => itinerary.replace(c, req.params.id, req.body.legs)) })),
   addItineraryLeg: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => itinerary.addLeg(c, req.params.id, req.body)) })),
@@ -98,8 +103,10 @@ module.exports = {
   containers: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => containers.list(c, req.params.id)) })),
   /** The file's vault documents — what the transit-order checklist previews. */
-  documents: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.listDocuments(c, req.params.id)) })),
+  documents: asyncHandler(async (req, res) => {
+    const reader = await readerOf(req);
+    res.json({ data: await req.tenantDb((c) => service.listDocuments(c, req.params.id, reader)) });
+  }),
   replaceContainers: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => containers.replace(c, { dossierId: req.params.id, lines: req.body.lines, actor: actor(req) })) })),
 

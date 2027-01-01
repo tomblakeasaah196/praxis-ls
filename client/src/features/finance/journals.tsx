@@ -7,7 +7,7 @@
  * journal-line editor had to copy it).
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { dateFmt, amount, num, smartCell } from "@/lib/format";
 import { useDecimalsOf } from "@/lib/use-base-currency";
@@ -33,6 +33,8 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import * as fin from "@/lib/finance-api";
 import { useOptions, optionLabel } from "./shared";
 import { useCan } from "@/lib/route-access";
+import { sourceDocument } from "@/lib/record-label";
+import { Pill } from "@/components/ui/pill";
 
 /**
  * Post a journal entry — the first form on `<Form>` + a shared schema.
@@ -405,7 +407,7 @@ function JournalReverseForm({
   }
 
   const label = entry
-    ? String(entry.description ?? entry.source_doc_ref ?? id)
+    ? String(entry.description ?? (sourceDocument((entry.source_paper || entry.source_doc_ref) as string | null) || id))
     : "";
 
   if (!can("approve")) return null;
@@ -481,6 +483,7 @@ export function JournalsPage() {
   const isValidated = (r: Record<string, unknown>) =>
     String(r.status ?? "").toLowerCase() === "validated";
   const isReversal = (r: Record<string, unknown>) => !!r.corrects_entry_id;
+  const sourceOf = (r: Record<string, unknown>) => sourceDocument((r.source_paper || r.source_doc_ref) as string | null);
 
   const columns: Column<Record<string, unknown>>[] = [
     ...JOURNAL_COLS.map((c): Column<Record<string, unknown>> => ({
@@ -491,12 +494,7 @@ export function JournalsPage() {
         <span className="text-sm">
           {c.key === "entry_date"
             ? dateFmt(r[c.key] as string)
-            : smartCell(r[c.key])}
-          {c.key === "description" && isReversal(r) && (
-            <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-              reversal
-            </span>
-          )}
+            : smartCell(c.key === "source_doc_ref" ? sourceOf(r) : r[c.key])}
         </span>
       ),
     })),
@@ -504,7 +502,16 @@ export function JournalsPage() {
       key: "_a",
       label: "",
       render: (r) =>
-        // Reversing is a decision: the route asks `approve`, not `create`.
+        // One reversal to an entry: the server refuses a second (INV-60).
+        r.reversed_by_entry_no ? (
+          <div className="flex justify-end">
+            <Pill tone="mute">{tv("Reversed by #{{number}}", { number: r.reversed_by_entry_no as number })}</Pill>
+          </div>
+        ) : r.reverses_entry_no ? (
+          <div className="flex justify-end">
+            <Pill tone="blue">{tv("Reversal of #{{number}}", { number: r.reverses_entry_no as number })}</Pill>
+          </div>
+        ) : // Reversing is a decision: the route asks `approve`, not `create`.
         isValidated(r) && !isReversal(r) && can("approve") ? (
           <div className="flex justify-end">
             <Button

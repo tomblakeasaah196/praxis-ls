@@ -673,7 +673,7 @@ function Overview({
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Pill tone="warn">{tr("Advance")}</Pill>
                   <span className="num truncate text-sm font-medium text-foreground">
-                    {tv("Sign for your {{amount}} advance", { amount: money(r.amount) })}
+                    {tv("Sign for your {{amount}} advance", { amount: money(r.amount, r.currency) })}
                   </span>
                 </div>
                 <Button size="sm" onClick={() => onSign(r)}>

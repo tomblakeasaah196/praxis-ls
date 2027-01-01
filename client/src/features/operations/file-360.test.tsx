@@ -39,7 +39,10 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import * as operationsApi from "@/lib/operations-api";
+import type { DossierOverview } from "@/lib/operations-api";
 import { OperationFile360, OperationFile360Page } from "./file-360";
+import { DossierDocuments } from "./components";
+import { FileDocumentsTab } from "./file-documents-tab";
 import { OperationsFilesPage } from "./operation-files";
 
 /** Renders the router's current location, so a test can assert a navigation
@@ -280,6 +283,21 @@ describe("Operations File 360 · the page", () => {
     renderPage();
     await screen.findByRole("heading", { level: 1, name: "SBX-2026-0001" });
     expect(screen.queryByText("Port of loading missing")).toBeNull();
+  });
+
+  it("says that a paper they may not open exists, and nothing else of it (INV-45)", async () => {
+    const mine = { doc_id: "v-1", doc_type: "BILL_OF_LADING", original_name: "bill.pdf", created_at: "2026-12-10" };
+    renderScreen(
+      <>
+        <FileDocumentsTab d={{ ...OVERVIEW, document_rows: { ...OVERVIEW.document_rows, vault: [mine, { closed_to_reader: true }] }, documents: { ...OVERVIEW.documents, delivery_notes: 0, vault: 2 } } as unknown as DossierOverview} onChanged={() => {}} />
+        <DossierDocuments dossierId={ID} />
+      </>,
+      { routes: { [`/operations/${ID}/documents`]: [{ closed_to_reader: true }] } },
+    );
+    await waitFor(() => expect(screen.getAllByText("1 document is not open to you.")).toHaveLength(2));
+    expect(screen.getByText("bill.pdf")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing is attached to this file yet.")).toBeNull();
+    expect(screen.queryByText("The 1 latest are shown.")).toBeNull();
   });
 
   it("counts tabs from the response, not from the capped row lists", async () => {
