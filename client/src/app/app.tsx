@@ -88,6 +88,7 @@ const SecureLinkPage = lazyNamed(
   () => import("@/features/public/secure-link-page"),
   "SecureLinkPage",
 );
+const PageNotFound = lazyNamed(() => import("@/features/access/page-not-found"), "PageNotFound");
 // The public legal pages. Google's OAuth consent screen (Gmail) links to both,
 // and its verification review reads the privacy policy — see legal-content.ts.
 const PrivacyPage = lazyNamed(() => import("@/features/legal/legal-page"), "PrivacyPage");
@@ -1159,10 +1160,10 @@ export function App() {
                 path="settings/deliverability"
                 element={<Navigate to="/settings" replace />}
               />
-              {/* An address nobody knows. INSIDE the signed-in frame: outside it
-                  the whole frame went away for the length of the redirect, and
-                  the call somebody was on ended with it (31/12/2026). */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              {/* An address nobody knows: the page says so. INSIDE the signed-in
+                  frame: outside it the whole frame went away, and the call
+                  somebody was on ended with it (31/12/2026). */}
+              <Route path="*" element={<PageNotFound />} />
             </Route>
           </Routes>
         </Suspense>
