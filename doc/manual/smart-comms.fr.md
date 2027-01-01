@@ -7,7 +7,7 @@ Smart Comms (« Communications ») est l'endroit où votre entreprise communique
 **Calls** (« Appels »), avec l'extérieur dans **Mail** (« Messagerie »), et avec vos clients dans le **Client
 Inbox** (« Boîte de réception clients »). **Email Setup** (« Configuration e-mail ») connecte votre boîte aux lettres
 et compose votre signature e-mail. Chacun voit les onglets que son rôle autorise : vous n'avez donc peut-être
-pas les cinq.
+pas les cinq. **Calls** manque aussi quand votre entreprise a désactivé les appels.
 
 Les discussions, les appels et la messagerie sont toujours vos vraies conversations, que le sélecteur en haut indique **LIVE** ou
 **TEST** : un collègue est le même collègue dans les deux. La boîte de réception clients et la configuration e-mail suivent le
@@ -24,7 +24,7 @@ appeler un collègue depuis votre conversation directe avec lui.
 | Élément | Ce qu'il montre |
 |---|---|
 | Les onglets | **Chat** (« Discussions »), **Mail** (« Messagerie »), **Client Inbox** (« Boîte de réception clients »), **Calls** (« Appels ») et **Email Setup** (« Configuration e-mail ») : ceux que votre rôle peut ouvrir |
-| **Chats** (« Discussions ») | Vos conversations, les plus récentes d'abord. Le nombre à côté du titre compte celles qui ont des messages que vous n'avez pas lus |
+| **Chats** (« Discussions ») | Vos conversations, les plus récentes d'abord. Le nombre à côté du titre est celui des messages que vous n'avez pas lus |
 | **New** (« Nouvelle ») | Démarre une conversation directe ou un groupe ([Démarrer une conversation](#sc-chat-new)) |
 | **Search conversations** (« Rechercher des conversations ») | Trouve une conversation par le nom d'une personne, le nom du groupe ou un mot de ses messages |
 | Une conversation | La personne ou le groupe, l'heure du dernier message, ses premiers mots, et le nombre de messages que vous n'avez pas lus. Une épingle marque une conversation que vous avez épinglée. Un point devant le nom d'un collègue signifie qu'il est en ligne en ce moment |
@@ -70,12 +70,13 @@ nom de la page et s'ouvre de la même façon. Une personne dont le rôle n'ouvre
 
 1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur une conversation. Ses messages s'ouvrent à côté de la
    liste, et ils sont marqués comme lus pour vous. ![Une conversation de groupe](shot:sc-chat-thread)
-2. Saisissez votre message dans **Write a message** (« Écrire un message ») et envoyez-le.
-3. Pour répondre à un message précis, pointez-le et appuyez sur **Reply to this message** (« Répondre à ce
+2. Saisissez votre message dans **Write a message** (« Écrire un message »), puis appuyez sur **Send** (« Envoyer ») ou
+   sur la touche Entrée. Maj et Entrée ensemble commencent une nouvelle ligne.
+3. Pour répondre à un message précis, pointez-le (sur un téléphone, touchez-le) et appuyez sur **Reply to this message** (« Répondre à ce
    message »). Votre réponse affiche au-dessus d'elle le message auquel elle répond, comme sur l'image.
    Appuyez sur cette citation pour aller au message auquel elle répond : la conversation défile jusqu'à lui
    et l'entoure un instant, même s'il est loin en arrière.
-4. Pour réagir, pointez un message et appuyez sur l'un des six visages. Appuyez à nouveau dessus pour retirer
+4. Pour réagir, pointez un message (sur un téléphone, touchez-le) et appuyez sur l'un des six visages. Appuyez à nouveau dessus pour retirer
    votre réaction.
 
 | Dans un message | Ce que cela signifie |
@@ -86,7 +87,7 @@ nom de la page et s'ouvre de la même façon. Une personne dont le rôle n'ouvre
 | Deux coches colorées, **Read** (« Lu ») | Tout le monde l'a lu |
 | **(edited)** (« (modifié) ») | Il a été modifié après l'envoi |
 | **This message was deleted** (« Ce message a été supprimé ») | Son auteur l'a supprimé pour tout le monde |
-| **Not sent** (« Non envoyé ») avec **Retry** (« Réessayer ») | Il n'a pas quitté votre appareil. Appuyez sur **Retry** |
+| **Not sent** (« Non envoyé ») avec **Retry** (« Réessayer ») et **Delete** (« Supprimer ») | Il n'est pas parti. Si une raison est écrite à côté, corrigez-la d'abord. Appuyez sur **Retry** pour l'envoyer de nouveau, ou sur **Delete** pour l'abandonner |
 
 Quand de nouveaux messages arrivent pendant que vous lisez des messages plus anciens, un bouton affiche
 **1 new message, jump to the latest** (« 1 nouveau message, aller au dernier ») ; appuyez dessus pour
@@ -163,8 +164,10 @@ de ce collègue. Si vous modifiez un message pour y ajouter un nom, seule la per
    | **Insert Emoji** (« Insérer un émoji ») | Un émoji dans votre texte |
 
 3. Ajoutez du texte si vous le souhaitez, et envoyez.
-4. Pour une note vocale, appuyez sur **Record a voice note** (« Enregistrer une note vocale »), parlez, puis
-   envoyez-la. Une note vocale peut être transcrite pour pouvoir être lue.
+4. Pour une note vocale, laissez le champ du message vide et appuyez sur **Record a voice note** (« Enregistrer une note
+   vocale »). Parlez, puis appuyez sur **Stop and send** (« Arrêter et envoyer ») : elle part aussitôt. **Cancel**
+   (« Annuler ») l'abandonne. Une note dure deux minutes au plus, puis elle part toute seule. En dessous,
+   **Transcribe** (« Transcrire ») en écrit les mots.
 
 Tous les participants de la conversation peuvent ouvrir et télécharger ses fichiers. Une personne qui quitte
 la conversation ne peut plus les ouvrir.
@@ -173,20 +176,21 @@ la conversation ne peut plus les ouvrir.
 
 ### Agir sur un message {#sc-chat-message}
 
-Pointez un message et appuyez sur **Message actions** (« Actions sur le message ») ; sur un téléphone,
-appuyez longuement sur le message :
+Pointez un message (sur un téléphone, touchez-le) et appuyez sur **Message actions** (« Actions sur le message »), les
+trois points. La flèche à côté répond au message ([Lire une conversation et y répondre](#sc-chat-read)).
 
 | Action | Ce qu'elle fait |
 |---|---|
-| **Reply** (« Répondre ») | Répond à ce message ([Lire une conversation et y répondre](#sc-chat-read)) |
 | **Forward** (« Transférer ») | L'envoie dans d'autres conversations. Choisissez-en une ou plusieurs et appuyez sur **Forward** |
-| **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Le garde parmi vos messages marqués d'une étoile, pour vous seul |
-| **Message Info** (« Infos du message ») | À qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
+| **Star** (« Marquer d'une étoile ») / **Remove Star** (« Retirer l'étoile ») | Met sur le message une étoile que vous êtes seul à voir |
+| **Message Info** (« Infos du message ») | Sur un message que vous avez envoyé : à qui il a été distribué, **Delivered To** (« Distribué à »), qui l'a lu, **Read By** (« Lu par »), et qui est encore **Waiting** (« En attente ») |
 | {needs="MOD-64T edit"} **Edit** (« Modifier ») | Modifie votre propre message. Il affiche alors **(edited)** (« (modifié) ») |
 | {needs="MOD-64T edit"} **Delete** (« Supprimer ») | Supprime votre propre message pour tout le monde, et son texte dans les alertes déjà envoyées, après confirmation avec **Delete Message** (« Supprimer le message ») |
 | {needs="MOD-64T approve"} **Message History** (« Historique du message ») | Sur un message modifié ou supprimé : ce qu'il disait avant, et quand il a changé. Chaque consultation est inscrite au journal d'audit |
 
-Un fichier joint à un message peut aussi être enregistré dans le Coffre depuis son propre menu.
+Sous une image, **Save to Vault** (« Enregistrer dans le Coffre ») la garde dans le Coffre, puis affiche **Saved to the
+Vault** (« Enregistré dans le Coffre »). Vous le voyez si votre rôle peut modifier dans les discussions. Les documents
+envoyés dans les discussions y sont déjà gardés.
 
 Praxis garde un historique verrouillé de chaque conversation : chaque message tel qu'il a été envoyé,
 chaque modification et chaque suppression. Personne ne peut le changer, et c'est lui qui fait d'une
@@ -273,7 +277,7 @@ Personne dans la conversation n'est prévenu.
 
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
-1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouvelle »).
+1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouvelle »), ou sur le + sur un téléphone.
 2. Cherchez un collègue par son nom ou son poste, et appuyez sur son nom.
 3. Pour une conversation directe, appuyez sur **Start Chat** (« Démarrer la discussion »). Si vous en avez
    déjà une avec cette personne, elle s'ouvre.
@@ -371,6 +375,8 @@ conversation reste dans votre liste, en lecture seule.
 | Your message was corrected but not sent. Go back to the conversation to check it. (« Votre message a été corrigé, mais pas envoyé. Revenez à la conversation pour le vérifier. ») | Vous avez ouvert un autre écran pendant la correction du message, et quelque chose y est à regarder. | Ouvrez la conversation : le message est dans la zone de saisie, avec la note. |
 | The clean-up did not work. (« La correction n'a pas fonctionné. ») | L'IA Praxis n'a pas répondu, ou n'a pas rendu votre message. Rien n'a été envoyé. | Envoyez votre message tel quel, ou appuyez de nouveau sur **Clean Up and Send** (« Corriger et envoyer »). |
 | This month's AI budget is used up. (« Le budget IA de ce mois est épuisé. ») | Votre entreprise a dépensé ce qu'elle avait prévu pour l'IA Praxis ce mois-ci. Rien n'a été envoyé. | Envoyez votre message tel quel. |
+| Microphone access was refused. Allow it in your browser settings, or type instead. (« L'accès au microphone a été refusé. Autorisez-le dans les réglages du navigateur, ou tapez plutôt. ») | Votre navigateur ne laisse pas Praxis utiliser le micro. | Autorisez-le pour ce site dans les réglages de votre navigateur. |
+| That was too short to send. Hold on a moment longer. (« L'enregistrement est trop court pour être envoyé. Parlez un peu plus longtemps. ») | Rien n'a été envoyé. | Recommencez et parlez un peu plus longtemps. |
 | Couldn't delete that message. (« Impossible de supprimer ce message. ») | La suppression n'a pas abouti. | Réessayez. |
 | That file type isn't accepted here: choose a file instead. (« Ce type de fichier n'est pas accepté ici : choisissez plutôt un fichier accepté. ») | Ce que vous avez collé ou déposé n'est pas un fichier que les discussions acceptent. | Utilisez **Attach File** (« Joindre un fichier »). |
 | You left the group. (« Vous avez quitté le groupe. ») | Vous ne faites plus partie du groupe. | Rien. Demandez à son propriétaire ou à un administrateur de vous ajouter à nouveau si besoin. |
@@ -539,6 +545,9 @@ jour ») en envoie un nouveau.
 | **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Sans réponse »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Ligne occupée »), **Connection lost** (« Connexion perdue »), **Connection failed** (« Échec de la connexion »), **Could not connect** (« Connexion impossible »), **Ended at the time limit** (« Terminé à la limite de durée »), **Ended on hold** (« Terminé en attente ») ou **Became a group call** (« Devenu un appel de groupe ») |
 | **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Appel non enregistré ») ou **Transcript Failed** (« Transcription échouée »). Pour un appel de groupe, **Summary Ready** (« Résumé prêt ») quand vous pouvez le lire, et **Transcript Incomplete** (« Transcription incomplète ») quand il en manque une partie |
 
+Dans un appel à deux, **Summary to Review**, **Summary Sent** et **Update Available** ne s'affichent que chez la personne
+qui a appelé. Si c'est vous qui avez été appelé, ouvrez l'appel pour lire où en est son résumé.
+
 **Call Back** (« Rappeler »), au bout de la ligne d'un appel manqué, appelle ce collègue. **Call Settings**
 (« Paramètres des appels ») ouvre vos réglages d'appel ([Appels](#set-calls)), par exemple la sonnerie sur cet
 appareil.
@@ -550,6 +559,7 @@ appareil.
 | No calls yet (« Aucun appel pour l'instant ») | Vous n'avez passé ni reçu aucun appel. | Lancez-en un depuis une conversation directe. |
 | No answer (« Sans réponse ») | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
 | Call declined (« Appel refusé ») | Votre collègue a refusé l'appel. | Écrivez-lui. |
+| On another call. Waiting for an answer… (« Déjà en communication. En attente d'une réponse… ») | Votre collègue parle à quelqu'un d'autre, et voit que vous appelez. | Patientez : votre collègue peut vous répondre. Sinon, réessayez plus tard. |
 | That person is on another call (« Cette personne est sur un autre appel ») | Sa ligne est occupée. | Réessayez plus tard. Votre collègue lira que vous avez appelé. |
 | That person is not taking calls right now. Send them a message instead. (« Cette personne ne prend pas d'appels en ce moment. Envoyez-lui plutôt un message. ») | Elle a activé **Do not disturb** (« Ne pas déranger »). | Écrivez-lui. |
 | You are already on a call (« Vous êtes déjà en appel ») | Vous avez un appel en cours, peut-être sur un autre appareil. | Terminez-le d'abord. |
@@ -561,6 +571,9 @@ appareil.
 | Answered on another device (« Appel pris sur un autre appareil ») | Vous avez répondu sur un autre téléphone ou un autre ordinateur. | Rien. |
 | This call was not recorded, so there is no summary. (« Cet appel n'a pas été enregistré, il n'y a donc pas de résumé. ») | La personne qui a appelé a choisi de ne pas l'enregistrer, ou votre entreprise n'enregistre pas les appels. | Rien. |
 | The transcript could not be produced, so there is no summary. (« La transcription n'a pas pu être produite, il n'y a donc pas de résumé. ») | L'enregistrement n'a pas pu être transcrit. | Rien : l'appel lui-même figure dans la liste. |
+| The caller reviews and sends the summary; it appears in your conversation when they do. (« L'appelant relit et envoie le résumé ; il apparaîtra dans votre conversation à ce moment-là. ») | La personne qui a appelé ne l'a pas encore envoyé. | Patientez, ou demandez-le-lui. |
+| Tap to Hear (« Touchez pour entendre ») | Votre téléphone a bloqué le son de l'appel. | Appuyez dessus. |
+| Keep the screen on during this call. When it goes dark, this phone stops the microphone. (« Gardez l’écran allumé pendant cet appel. Quand il s’éteint, ce téléphone coupe le micro. ») | Votre téléphone ne peut pas garder le micro ouvert quand l'écran est éteint. | Gardez l'écran allumé pendant que vous parlez. |
 | Summary sent to the conversation (« Résumé envoyé dans la conversation ») | Votre résumé est publié. | Rien. |
 | Put away. The summary is waiting for you in Calls. (« Mis de côté. Le résumé vous attend dans Appels. ») | Vous avez appuyé sur **Later**. | Ouvrez l'appel dans **Calls** au moment voulu. |
 | Could not send the summary. Try again. (« Impossible d'envoyer le résumé. Réessayez. ») | Le résumé n'est pas parvenu à Praxis. | Appuyez à nouveau sur **Send to Conversation** (« Envoyer dans la conversation »). |
@@ -572,7 +585,9 @@ appareil.
 
 Mail est votre messagerie professionnelle dans Praxis : votre propre boîte aux lettres et les boîtes d'équipe qui
 vous ont été confiées, chaque message étant rattaché au client ou au dossier d'opérations qu'il concerne.
-Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
+Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup). La première fois, la page dit qu'aucune
+boîte n'est connectée : appuyez sur **Set Up My Mailbox** (« Configurer ma boîte aux lettres »), puis [connectez la
+vôtre](#sc-setup-mine).
 
 ![La messagerie](shot:sc-mail)
 
@@ -585,7 +600,7 @@ Elle affiche les boîtes aux lettres connectées dans [Email Setup](#sc-setup).
 | Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. À côté de **Drafts** et d'**Outbox**, le nombre est celui des e-mails qui s'y trouvent. **Outbox** contient ce qui est en cours d'envoi, et ce qui n'a pas pu partir, avec la raison. Un e-mail dont le fichier joint est introuvable y reste : il n'est pas envoyé sans lui |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
-| **Arrange By** (« Trier par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
+| **Arrange By** (« Trier par »), sous le bouton qui affiche *By Date* (« Tri : Date ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
 | Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et un drapeau. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
@@ -611,9 +626,9 @@ pas : il est dans **Notices** (« Avis »), sous chaque adresse.
 1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur une conversation. Ses messages s'ouvrent à côté de
    la liste.
    ![Une conversation dans Mail](shot:sc-mail-thread)
-2. Une coche dans un bouclier, **Verified Sender** (« Expéditeur vérifié »), signifie que l'adresse de
-   l'expéditeur a été vérifiée. Les images d'un expéditeur non vérifié sont retenues jusqu'à ce que vous
-   appuyiez sur **Show Images** (« Afficher les images »).
+2. Regardez le bouclier à côté de l'expéditeur : le tableau ci-dessous dit ce qu'il signifie. Les images d'une personne
+   nouvelle sont retenues, parce que les charger dit à l'expéditeur que vous avez ouvert l'e-mail. Appuyez sur **Show
+   Images** (« Afficher les images ») pour les voir.
 3. L'e-mail le plus récent est en haut et ouvert. Les plus anciens sont repliés en dessous, une ligne
    chacun : appuyez sur l'un d'eux pour l'ouvrir.
 4. Sous l'expéditeur, **To** (« À ») et **Cc** indiquent qui d'autre l'a reçu. Sur un e-mail que vous avez
@@ -622,12 +637,24 @@ pas : il est dans **Notices** (« Avis »), sous chaque adresse.
    e-mail sur un nouveau sujet écrit dans un ancien échange a sa propre place dans la liste, et ses
    réponses aussi.
 
+| Le bouclier | Ce qu'il signifie |
+|---|---|
+| **Verified Sender** (« Expéditeur vérifié ») | L'adresse appartient à un domaine que votre entreprise a confirmé |
+| **Not Verified** (« Non vérifié ») | Praxis ne connaît pas encore cette adresse. C'est normal la première fois que quelqu'un écrit |
+| **Check This Sender** (« Vérifiez cet expéditeur ») | Quelque chose dans l'adresse ne correspond pas à ce que Praxis connaît. Regardez-la de près avant de répondre |
+| **Likely Impersonation** (« Usurpation probable ») | L'adresse en imite une que vous connaissez. Ne payez rien et ne changez aucune coordonnée bancaire avant d'avoir téléphoné à la personne |
+
+Pour ne plus avoir à le demander pour un expéditeur, appuyez sur le bouton qui commence par *Always Show From*
+(« Toujours afficher les images de »). **Trusted Senders** (« Expéditeurs de confiance »), dans
+[Email Setup](#sc-setup-mine), liste ceux que vous avez autorisés, avec **Remove** (« Retirer »).
+
 | Bouton | Ce qu'il fait |
 |---|---|
-| **Reply** (« Répondre ») | Répond à l'expéditeur. Pour un **Unknown sender** (« Expéditeur inconnu »), vous saisissez le destinataire. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
-| **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans les archives |
+| {needs="MOD-72 create"} **Reply** (« Répondre ») | Répond à l'expéditeur. Pour un **Unknown sender** (« Expéditeur inconnu »), vous saisissez le destinataire. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
+| {needs="MOD-72 edit"} **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans les archives |
 | **Mark Unread** (« Marquer comme non lu ») / **Mark Read** (« Marquer comme lu ») | La marque pour vous, sans rien changer pour vos collègues |
-| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer la fiche liée »), **Turn Into a Record** (« Transformer en fiche »), par exemple en tâche, **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)), et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
+| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer la fiche liée »), **Turn Into a Record** (« Transformer en fiche »), par exemple en tâche, tant qu'elle n'est liée à rien, et **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)) |
+| {needs="MOD-72 delete"} **Delete for ever** (« Supprimer définitivement ») | Dans **Spam** et **Trash** (« Corbeille ») seulement, sous **Conversation actions** : supprime la conversation pour de bon |
 | **Message actions** (« Actions sur le message ») | Sur un seul message : **Make a Certified Copy** (« Créer une copie certifiée »), **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
 
 Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouvre sur son **Summary**
@@ -637,7 +664,9 @@ Votre entreprise peut choisir de n'avoir un résumé que si quelqu'un appuie sur
 ([Fonctions IA](#ctl-ai-features)).
 
 Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à la bonne
-fiche quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande laquelle.
+fiche quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il ne choisit pas : appuyez sur
+**Conversation actions**, puis sur **Link to a File or Client**. Il propose des fiches : appuyez sur **Link It**
+(« Lier ») sur la bonne ou sur **Not a Match** (« Rejeter la suggestion ») sur une mauvaise, ou cherchez-la vous-même.
 
 #### Quand personne ne répond
 
@@ -657,8 +686,8 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
 2. Choisissez **From** (« De ») quand vous pouvez envoyer depuis plusieurs boîtes aux lettres, dans un nouvel
    e-mail ou dans une réponse. Vous pouvez répondre depuis une autre adresse que celle qui a reçu
    l'e-mail : la conversation garde une copie de votre réponse, et les collègues qui la lisent savent
-   qu'elle a reçu une réponse. Depuis une boîte d'équipe, la signature montre l'équipe et vous ;
-   changez-la avant l'envoi si besoin. Un brouillon que vous rouvrez garde l'adresse que vous aviez
+   qu'elle a reçu une réponse. Depuis une boîte d'équipe, la signature montre l'équipe et vous :
+   pour retirer votre nom, appuyez sur **Team** (« Équipe ») à côté de **Sign** (« Signature »). Un brouillon que vous rouvrez garde l'adresse que vous aviez
    choisie, et la montre.
 3. Remplissez **To** (« À »), l'objet et votre message. Votre signature est ajoutée pour vous. Dans
    une réponse, gardez l'objet pour rester dans la conversation ; un nouvel objet en ouvre une
@@ -666,13 +695,19 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
    avec eux, cochez **Attach to an Existing Conversation** (« Rattacher à une conversation existante ») dans
    un nouvel e-mail et choisissez-la : l'e-mail part comme une réponse dans celle-ci, aux mêmes personnes et
    sous le même objet.
-4. Pour laisser l'IA l'écrire, saisissez ou dictez ce que vous voulez dire, puis appuyez sur **Write With
-   AI** (« Écrire avec l'IA ») : elle transforme vos mots en e-mail. Relisez-le avant l'envoi.
+4. Pour laisser l'IA l'écrire, appuyez sur **Write With AI** (« Écrire avec l'IA ») et choisissez un **Tone** (« Ton »).
+   Appuyez sur **Write It for Me** (« Rédiger à ma place »), ou sur **Rewrite in This Tone** (« Réécrire ») quand vous
+   avez déjà tapé quelque chose. Dans une réponse, **Draft a Reply** (« Rédiger une réponse ») écrit la réponse. Pour
+   parler plutôt que taper, appuyez sur **Dictate** (« Dicter »), dites ce que vous voulez, puis appuyez sur **Make It an
+   Email** (« En faire un e-mail »). Relisez-le avant l'envoi. Quand l'IA de Mail est désactivée, ces boutons n'y sont
+   pas.
 5. Joignez des fichiers si besoin.
-6. Appuyez sur **Send** (« Envoyer »). Pendant quelques secondes, vous pouvez encore annuler l'envoi ;
-   ensuite, l'e-mail part. **More send options** (« Autres options d'envoi ») propose **Send Later** (« Envoyer
-   plus tard ») : l'e-mail attend dans **Outbox** (« Boîte d'envoi ») jusqu'à l'heure choisie, et **Cancel**
-   (« Annuler ») l'y arrête.
+6. Appuyez sur **Send** (« Envoyer »). Pendant quelques secondes, une barre compte à rebours : appuyez sur **Undo**
+   (« Annuler ») dans cette barre et l'e-mail revient dans vos brouillons. Ensuite, il part.
+7. Pour l'envoyer plus tard, appuyez sur **More send options** (« Autres options d'envoi »), puis sur **Send Later**
+   (« Envoyer plus tard »). Remplissez **Send At** (« Date et heure d'envoi ») et appuyez sur **Schedule**
+   (« Programmer »), ou appuyez sur **Their Morning (09:00)** (« Matin du destinataire (09:00) »). Le bouton **Send**
+   affiche maintenant **Schedule** : appuyez dessus aussi. L'e-mail attend alors dans **Outbox** (« Boîte d'envoi »).
 
 La fenêtre qui envoie un document, un relevé ou une relance par e-mail, partout dans Praxis, a le même
 **From** et le même **Attach to an Existing Conversation**.
@@ -693,7 +728,16 @@ Version** (« Ouvrir la version récente »). Une fois l'e-mail envoyé, un brou
 #### Quand un e-mail n'est pas parti
 
 Il reste dans **Outbox**, avec la mention **Did Not Send** (« Non envoyé ») et, en dessous, la raison du
-serveur de messagerie. Corrigez-la et appuyez sur **Send Again** (« Renvoyer »).
+serveur de messagerie. Corrigez-la et appuyez sur **Send Again** (« Renvoyer »). Un e-mail marqué **Waiting** (« En
+attente ») n'est pas encore parti : **Cancel** (« Annuler ») l'arrête. Avec **Going Out** (« Départ imminent ») et
+**Sending** (« Envoi en cours »), il est trop tard.
+
+Quand *This send is blocked.* (« Cet envoi est bloqué. ») s'affiche, vous envoyez une facture, un relevé ou des
+coordonnées bancaires à une adresse qui semble fausse. Téléphonez d'abord à la personne. Si l'adresse est la bonne,
+écrivez pourquoi vous l'envoyez malgré tout : votre raison est conservée.
+
+Quand Praxis dit qu'un collègue a commencé à répondre à la même conversation, parlez-lui avant d'envoyer. Vous pouvez
+quand même envoyer votre réponse.
 
 [Vidéo : écrire un nouvel e-mail et chercher](video:sc2-mail-and-setup@01:39)
 
@@ -764,10 +808,12 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
-1. Cochez les conversations, ou **Select all conversations** (« Tout sélectionner »).
-2. Choisissez quoi en faire, par exemple **Archive** (« Archiver »), **Mark Read** (« Marquer lu ») ou
-   un dossier.
-3. Dans **Spam** ou **Trash** (« Corbeille »), **Empty Spam** (« Vider les spams ») et **Empty Trash**
+1. Cochez les conversations, ou **Select all conversations** (« Tout sélectionner »). Sur un téléphone, appuyez
+   longuement sur la première.
+2. Appuyez sur **Mark Read** (« Marquer lu »), **Mark Unread** (« Marquer non lu »), **Archive** (« Archiver »), **Move to
+   Spam** (« Vers les spams ») ou **Move to Trash** (« Vers la corbeille »). Dans **Spam**, **Trash** (« Corbeille ») et
+   **Archive**, **Move to Inbox** (« Remettre en réception ») les ramène.
+3. {needs="MOD-72 delete"} Dans **Spam** ou **Trash**, **Empty Spam** (« Vider les spams ») et **Empty Trash**
    (« Vider la corbeille ») suppriment définitivement tout le contenu de ce dossier. La confirmation indique ce
    qui sera supprimé avant toute suppression.
 
@@ -775,6 +821,7 @@ Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le jour
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
+| No mailbox is connected to your account yet. (« Aucune boîte aux lettres n'est encore connectée à votre compte. ») | Vous n'avez aucune boîte ici, ni la vôtre ni celle d'une équipe. | Appuyez sur **Set Up My Mailbox** (« Configurer ma boîte aux lettres »). |
 | Choose a conversation to read it. (« Choisissez une conversation pour la lire. ») | Aucune conversation n'est ouverte. | Appuyez sur une conversation de la liste. |
 | Nothing here (« Rien ici ») | Le dossier ou le filtre est vide. | Choisissez un autre dossier, ou effacez le filtre. |
 | No folders yet. They appear after the mailbox's first sync. (« Aucun dossier pour l'instant. Ils apparaissent après la première synchronisation de la boîte. ») | La boîte aux lettres vient d'être connectée. | Patientez une minute. |
@@ -810,12 +857,20 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
 2. Choisissez la conversation : **General** (« Général »), ou le dossier dont il a parlé, par exemple
    `SBX-2026-0001`.
 3. Saisissez votre réponse dans **Reply to the client…** (« Répondre au client… ») et envoyez-la. **Add to the Reply** (« Ajouter à la
-   réponse ») joint un fichier, et **Record a voice note** (« Enregistrer une note vocale ») enregistre une
+   réponse ») ajoute une **Photo or Document** (« Photo ou document »), un lieu (**Share a Location**, « Partager une
+   position »), un émoji ou l'une de vos **Quick Replies** (« Réponses rapides »), et **Record a voice note** (« Enregistrer une note vocale ») enregistre une
    note vocale.
 4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
 
 **Conversation Info** (« Infos de la conversation ») montre qui est l'**Account
-manager** du client (« Chargé de clientèle ») et les personnes prévenues de ses messages.
+manager** du client (« Chargé de clientèle ») et les personnes prévenues de ses messages. **Assign** (« Attribuer »), ou
+**Change** (« Modifier »), désigne le chargé de clientèle, et **Add a Person** (« Ajouter une personne ») sous **Also
+Notify** (« Autres personnes à prévenir ») fait prévenir quelqu'un d'autre.
+
+Pour un client qui n'ouvre pas le portail, appuyez sur l'enveloppe à côté de votre message, **Send by Email** (« Envoyer
+par e-mail » ; sur un téléphone, sous les trois points) : le message lui parvient aussi par e-mail. Sous la photo ou le PDF
+d'un client, **File on a quote request** (« Classer sur une demande de devis ») le range sur l'une de ses demandes de
+devis, si votre rôle peut les modifier.
 
 ### Imprimer et authentifier la conversation d'un client {#sc-client-certify}
 
@@ -842,7 +897,7 @@ certificats ») garde ceux que vous avez imprimés.
 |---|---|---|
 | Nothing waiting: every client has an answer (« Rien en attente : chaque client a reçu une réponse ») | Aucun client n'attend de réponse. | Rien, ou appuyez sur **All** (« Tous »). |
 | No conversations (« Aucune conversation ») | Aucun client n'a encore écrit. | Rien. |
-| No account manager (« Aucun chargé de clientèle ») | Personne ne s'occupe de ce client. | Demandez à votre administrateur d'en désigner un dans la fiche du client. |
+| No account manager (« Aucun chargé de clientèle ») | Personne n'est désigné pour ce client : toute l'équipe de la boîte de réception clients est donc prévenue de ses messages. | Appuyez sur **Conversation Info** (« Infos de la conversation »), puis sur **Assign** (« Attribuer »), et choisissez un collègue. |
 | Showing the most recent conversations. Older ones are on each client's Messages tab. (« Les conversations les plus récentes. Les plus anciennes sont dans l'onglet Messages de chaque client. ») | La liste ne montre que les conversations récentes. | Ouvrez la fiche du client pour voir les plus anciennes. |
 
 
@@ -867,7 +922,11 @@ Mail, Email Setup n'affiche que **My Signature** (« Ma signature »).
    Zoho Mail, ou **Use Your Own Mail Server** (« Utiliser votre serveur ») pour cPanel,
    un hébergeur ou un relais SMTP. Une option que votre entreprise n'a pas activée l'indique et ne peut pas
    être choisie.
-3. Avec Microsoft ou Zoho, vous vous connectez chez eux : aucun mot de passe n'est saisi dans Praxis.
+3. Avec Microsoft, vous vous connectez sur sa propre page : aucun mot de passe n'est saisi dans Praxis. **Sign In with
+   Google** (« Se connecter avec Google ») s'affiche quand votre entreprise l'a, et fonctionne de même. Avec Zoho,
+   saisissez votre **Email Address** (« Adresse e-mail ») et votre **Password** (« Mot de passe »), puis appuyez sur
+   **Connect and Test** (« Connecter et tester ») : les paramètres du serveur sont remplis pour vous. Si Zoho vous
+   demande un code à la connexion, saisissez à la place du vôtre un mot de passe d'application créé dans Zoho Accounts.
 4. Avec votre propre serveur de messagerie, saisissez **Your Work Email Address** (« Votre adresse e-mail
    professionnelle »), puis indiquez comment elle est hébergée : **My company uses cPanel** (« Mon entreprise
    utilise cPanel »), **Work it out for me** (« Détecter les paramètres ») ou **I will type the settings** (« Je
@@ -881,13 +940,15 @@ l'endroit où la corriger. Zoho refuse tant qu'IMAP n'est pas activé pour votre
 nouveau ou réinitialisé tant que vous ne vous êtes pas connecté une fois à Zoho Mail dans un navigateur pour
 définir votre propre **Password**.
 
-Chaque boîte aux lettres que vous avez connectée a **Mailbox actions** (« Actions sur la boîte ») : **Test**,
-**Sync Now** (« Synchroniser maintenant »), **Edit Settings** (« Modifier les paramètres »), **Make Default**
-(« Définir par défaut »), qui en fait la boîte depuis laquelle les e-mails partent, et **Disconnect**
-(« Déconnecter »). **Shared Mailboxes You Can Work** (« Boîtes partagées auxquelles vous avez accès ») liste les
+À côté de chaque boîte aux lettres que vous avez connectée se trouvent **Test** et **Sync Now** (« Synchroniser
+maintenant »). **Mailbox actions** (« Actions sur la boîte ») propose **Edit Settings** (« Modifier les paramètres »), sauf
+pour Microsoft ou Google, **Make Default** (« Définir par défaut »), qui en fait la boîte depuis laquelle les e-mails
+partent, quand vous en avez plusieurs, et **Disconnect** (« Déconnecter »). **Add Mailbox** (« Ajouter une boîte »)
+connecte une autre adresse : cochez **Make this my default** (« En faire ma boîte par défaut ») si les e-mails doivent en
+partir. **Shared Mailboxes You Can Work** (« Boîtes partagées auxquelles vous avez accès ») liste les
 boîtes d'équipe qui vous ont été confiées, avec ce que vous pouvez faire dans chacune : **Read only**
-(« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager** (« Gestionnaire »). Un gestionnaire voit **People**
-(« Personnes »), pour ajouter ou retirer les personnes qui traitent la boîte.
+(« Lecture seule »), **Can send** (« Peut envoyer ») ou **Manager** (« Gestionnaire »). Pour changer les personnes qui traitent une
+boîte d'équipe, adressez-vous à un administrateur.
 
 **Sync Now** (« Synchroniser maintenant ») récupère une boîte aux lettres à la fois, pour toutes les organisations :
 une boîte peut donc attendre son tour. Pendant l'attente, le bouton affiche **Waiting…** (« En attente… »),
@@ -904,9 +965,10 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
    ![Les boîtes aux lettres de l'entreprise](shot:sc-setup-company)
 2. **Not Set Up Yet** (« Pas encore configurées ») propose les adresses d'équipe qu'une entreprise de
    logistique utilise d'habitude, par exemple operations@ et billing@. Appuyez sur l'une d'elles, ou sur
-   **New Shared Mailbox** (« Nouvelle boîte aux lettres partagée »), pour la configurer avec son **Display
-   Name** (« Nom affiché »), son **Department** (« Département ») et ses paramètres de serveur, puis appuyez
-   sur **Create and Test** (« Créer et tester »).
+   **New Shared Mailbox** (« Nouvelle boîte aux lettres partagée »), puis choisissez où se trouve son courrier, comme
+   pour [votre propre boîte](#sc-setup-mine). Avec Microsoft, connectez-vous avec l'adresse de l'équipe, pas avec la
+   vôtre. Avec votre propre serveur de messagerie, remplissez son **Display Name** (« Nom affiché »), son **Department**
+   (« Département ») et les paramètres du serveur, puis appuyez sur **Create and Test** (« Créer et tester »).
 3. **Mailboxes** (« Boîtes aux lettres ») liste chaque boîte aux lettres avec son **Status** (« Statut ») :
    **Healthy** (« En bon état »), **Needs a Look** (« À vérifier ») ou **Not Working** (« Hors service »),
    avec la raison, et le nombre de personnes qui la traitent, **People** (« Personnes »). **Mailbox actions**
@@ -916,6 +978,10 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 4. **Sending Addresses** (« Adresses d'envoi ») indique depuis quelle adresse chaque partie de Praxis envoie
    ses e-mails, par exemple **Documents** ou **Operations** (« Opérations »). Appuyez sur **Change**
    (« Modifier ») pour en choisir une autre.
+5. **Undo Window** (« Délai d'annulation ») fixe le nombre de secondes dont chacun dispose pour reprendre un e-mail
+   envoyé. **System Email** (« E-mails du système ») est le serveur qui envoie les messages de Praxis lui-même :
+   **Setup Guide** (« Guide de configuration ») le vérifie en quatre étapes et envoie un test. **Signatures** contient les
+   modèles de signature de l'entreprise, si votre rôle peut ouvrir les paramètres.
 
 [Vidéo : les boîtes aux lettres de l'entreprise](video:sc2-mail-and-setup@03:32)
 
@@ -928,10 +994,11 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
    **Signatory Name** (« Nom de signature ») si les RH l'ont renseigné, et sinon votre nom complet. Une modification faite par les
    RH apparaît d'elle-même dans votre prochain e-mail.
 3. Sous **What You Can Set** (« Ce que vous pouvez régler »), saisissez votre **Desk Phone** (« Téléphone
-   fixe »), votre **Mobile** (« Portable ») et votre **WhatsApp**. Ils sont enregistrés dans votre dossier du
-   personnel.
-4. **Some details are missing** (« Certaines informations manquent ») liste ce qui manque à votre signature,
-   chaque élément avec un lien vers l'endroit où le renseigner.
+   fixe »), votre **Mobile** (« Portable ») et votre **WhatsApp**. Chacun est enregistré quand vous quittez son
+   champ. Les deux téléphones vont dans votre dossier du personnel. WhatsApp ne sert qu'à votre signature, et s'affiche si
+   la signature de votre entreprise lui réserve une place.
+4. **Some details are missing** (« Certaines informations manquent ») liste ce qui manque à votre signature :
+   chaque élément a un lien quand vous pouvez le renseigner, ou dit à qui demander.
 5. **Live Preview** (« Aperçu en direct ») montre la signature en **English** (« Anglais ») ou en **French**
    (« Français »). Pour une société immatriculée en Allemagne, une petite ligne en dessous donne ce que la
    loi allemande exige sur chaque e-mail : forme juridique, siège social, tribunal et numéro du registre,
@@ -947,8 +1014,9 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 |---|---|---|
 | You have not connected your mailbox yet (« Vous n'avez pas encore connecté votre boîte aux lettres ») | Aucune de vos boîtes aux lettres n'est dans Praxis. | [Connecter votre boîte aux lettres](#sc-setup-mine). |
 | Not synced yet. (« Pas encore synchronisée. ») | La boîte aux lettres vient d'être connectée. | Patientez une minute, ou appuyez sur **Sync Now** (« Synchroniser maintenant »). |
+| No staff record linked (« Aucun dossier du personnel lié ») | Votre compte n'est lié à aucune personne dans les RH, vos téléphones ne peuvent donc pas être enregistrés. | Demandez à votre administrateur de le lier. |
 | Failing to connect: (« Échec de connexion : ») | Praxis n'arrive pas à joindre votre serveur de messagerie. La raison suit, par exemple un nom d'hôte ou un port incorrect. | Appuyez sur **Edit Settings** (« Modifier les paramètres ») et vérifiez-les, ou adressez-vous à votre administrateur. |
-| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. (« En pause : le serveur de messagerie a refusé le mot de passe de cette boîte, et la synchronisation automatique s'est arrêtée. Saisissez de nouveau le mot de passe pour la reprendre. ») | Le mot de passe a été refusé. | Appuyez sur **Edit Settings** et saisissez à nouveau le mot de passe. |
+| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. (« En pause : le serveur de messagerie a refusé le mot de passe de cette boîte, et la synchronisation automatique s'est arrêtée. Saisissez de nouveau le mot de passe pour la reprendre. ») | Le mot de passe a été refusé. | Appuyez sur **Edit Settings** et saisissez à nouveau le mot de passe. Pour Microsoft ou Google, connectez de nouveau la boîte. |
 | Saved, but the test failed: (« Enregistré, mais le test a échoué : ») | Les paramètres sont conservés, mais le test a échoué. | Lisez la raison, modifiez les paramètres et relancez **Test**. |
 | Nobody has been added yet. Only the owner can see this mailbox. (« Personne n'a encore été ajouté. Seul le propriétaire voit cette boîte aux lettres. ») | Personne ne traite encore cette boîte d'équipe. | Ajoutez des personnes avec **Add Someone** (« Ajouter une personne »). |
 

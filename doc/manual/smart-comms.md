@@ -7,7 +7,8 @@ covers: client/src/features/comms, client/src/components/mail, client/src/featur
 
 Smart Comms is where your company talks: to each other in **Chat** and **Calls**, to the outside world in
 **Mail**, and to your clients in the **Client Inbox**. **Email Setup** connects your mailbox and builds
-your email signature. Everyone sees the tabs their role allows, so you may not have all five.
+your email signature. Everyone sees the tabs their role allows, so you may not have all five. **Calls** is also missing when
+your company has switched calls off.
 
 Chat, Calls and Mail are always your real conversations, whether the switch at the top says **LIVE** or
 **TEST**: a colleague is the same colleague in both. The Client Inbox and Email Setup follow the switch,
@@ -24,7 +25,7 @@ conversation with them.
 | Part | What it shows |
 |---|---|
 | The tabs | **Chat**, **Mail**, **Client Inbox**, **Calls** and **Email Setup**: the ones your role can open |
-| **Chats** | Your conversations, newest first. The number beside the title counts the ones with messages you have not read |
+| **Chats** | Your conversations, newest first. The number beside the title is how many messages you have not read |
 | **New** | Starts a direct conversation or a group ([Start a Conversation](#sc-chat-new)) |
 | **Search conversations** | Finds a conversation by a person's name, the group's name or a word in its messages |
 | A conversation | The person or group, the time of the last message, its first words, and a count of what you have not read. A pin marks one you pinned. A dot before a colleague's name means they are online now |
@@ -64,11 +65,11 @@ and opens the same way. Somebody whose role does not open that page reads its na
 
 1. Open [Smart Comms · Chat](/comms) and press a conversation. Its messages open beside the list, and
    they are marked read for you. ![A group conversation](shot:sc-chat-thread)
-2. Type in **Write a message** and send.
-3. To answer one message in particular, point at it and press **Reply to this message**. Your answer
+2. Type in **Write a message**, then press **Send** or the Enter key. Shift and Enter together start a new line.
+3. To answer one message in particular, point at it (on a phone, tap it) and press **Reply to this message**. Your answer
    shows the message it replies to above it, as in the picture. Press that quote to go to the message
    it answers: the conversation scrolls to it and rings it for a moment, even if it is far back.
-4. To react, point at a message and press one of the six faces. Press it again to take it back.
+4. To react, point at a message (on a phone, tap it) and press one of the six faces. Press it again to take it back.
 
 | In a message | What it means |
 |---|---|
@@ -78,7 +79,7 @@ and opens the same way. Somebody whose role does not open that page reads its na
 | Two coloured ticks, **Read** | Everyone has read it |
 | **(edited)** | It was changed after it was sent |
 | **This message was deleted** | Its writer deleted it for everyone |
-| **Not sent** with **Retry** | It did not leave your device. Press **Retry** |
+| **Not sent** with **Retry** and **Delete** | It did not go. If a reason is written beside it, put that right first. Press **Retry** to send it again, or **Delete** to drop it |
 
 When new messages arrive while you are reading older ones, a button says **1 new message, jump to the
 latest**; press it to go to the bottom.
@@ -149,8 +150,9 @@ card. If you edit a message to add a name, only the person you added is told.
    | **Insert Emoji** | An emoji in your text |
 
 3. Add words if you want, and send.
-4. For a voice note, press **Record a voice note**, speak, then send it. A voice note can be transcribed
-   so it can be read.
+4. For a voice note, leave the message box empty and press **Record a voice note**. Speak, then press **Stop and
+   send**: it leaves at once. **Cancel** drops it. A note lasts up to two minutes, then it is sent by itself.
+   **Transcribe** under it writes out its words.
 
 Everyone in the conversation can open and download its files. Someone who leaves the conversation
 can no longer open them.
@@ -159,19 +161,20 @@ can no longer open them.
 
 ### Act on a Message {#sc-chat-message}
 
-Point at a message and press **Message actions** (on a phone, press and hold it):
+Point at a message (on a phone, tap it) and press **Message actions**, the three dots. The arrow beside them answers the
+message ([Read and Answer a Conversation](#sc-chat-read)).
 
 | Action | What it does |
 |---|---|
-| **Reply** | Answers that message ([Read and Answer a Conversation](#sc-chat-read)) |
 | **Forward** | Sends it to other conversations. Choose one or more and press **Forward** |
-| **Star** / **Remove Star** | Keeps it in your starred messages, for you only |
-| **Message Info** | Who it was **Delivered To** and **Read By**, and who is still **Waiting** |
+| **Star** / **Remove Star** | Puts a star on the message that only you see |
+| **Message Info** | On a message you sent: who it was **Delivered To** and **Read By**, and who is still **Waiting** |
 | {needs="MOD-64T edit"} **Edit** | Changes your own message. It then shows **(edited)** |
 | {needs="MOD-64T edit"} **Delete** | Deletes your own message for everyone, and its words in the alerts it sent, after you confirm with **Delete Message** |
 | {needs="MOD-64T approve"} **Message History** | On an edited or deleted message: what it said before, and when it changed. Each look is written to the audit log |
 
-A file in a message can also be saved to the Vault from its own menu.
+Under a picture, **Save to Vault** keeps it in the Document Vault, and then reads **Saved to the Vault**. You see it if
+your role can edit in Chat. Documents sent in Chat are kept there already.
 
 Praxis keeps a locked history of every conversation: each message as it was sent, each edit and each
 deletion. Nobody can change it, and it is what makes a printed conversation proof
@@ -249,7 +252,7 @@ gives you the same PDF again. Only you can download them. Nobody in the conversa
 
 ### Start a Conversation {#sc-chat-new needs="MOD-64T create"}
 
-1. Open [Smart Comms · Chat](/comms) and press **New**.
+1. Open [Smart Comms · Chat](/comms) and press **New** (on a phone, the +).
 2. Search for a colleague by name or job title and press them.
 3. For a direct conversation, press **Start Chat**. If you already have one with that person, it opens.
 4. For a group, add more people, type a **Group Name** such as Ops: Douala corridor, and press
@@ -338,6 +341,8 @@ When the auditor's access ends, the conversation stays in your list, read only.
 | Your message was corrected but not sent. Go back to the conversation to check it. | You opened another screen while the message was being corrected, and there is something in it to look at. | Open the conversation: the message is in the box, with the note. |
 | The clean-up did not work. | Praxis AI did not answer, or did not give back your message. Nothing was sent. | Send your message as it is, or press **Clean Up and Send** again. |
 | This month's AI budget is used up. | Your company has spent what it set aside for Praxis AI this month. Nothing was sent. | Send your message as it is. |
+| Microphone access was refused. Allow it in your browser settings, or type instead. | Your browser does not let Praxis use the microphone. | Allow it for this site in your browser's settings. |
+| That was too short to send. Hold on a moment longer. | Nothing was sent. | Record it again and speak a little longer. |
 | Couldn't delete that message. | The deletion did not go through. | Try again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted or dropped is not a file Chat takes. | Use **Attach File**. |
 | You left the group. | You are out of the group. | Nothing. Ask its owner or an admin to add you back if you need it. |
@@ -487,6 +492,9 @@ after you sent a summary, **Post Updated Summary** sends a new one.
 | **Outcome** | **Ended**, **Missed**, **No answer**, **Declined**, **Cancelled**, **Busy**, **Connection lost**, **Connection failed**, **Could not connect**, **Ended at the time limit**, **Ended on hold** or **Became a group call** |
 | **Summary** | **Summary to Review** (yours to send), **Summary Sent**, **Update Available**, **Transcribing…**, **Not Recorded** or **Transcript Failed**. For a group call, **Summary Ready** when you can read it, and **Transcript Incomplete** when part of it is missing |
 
+In a call of two, **Summary to Review**, **Summary Sent** and **Update Available** show only to the person who called.
+If you were called, open the call to read where its summary is.
+
 **Call Back**, at the end of the line of a missed call, calls that colleague. **Call Settings** opens your
 call settings ([Calls](#set-calls)), such as ringing on this device.
 
@@ -497,6 +505,7 @@ call settings ([Calls](#set-calls)), such as ringing on this device.
 | No calls yet | You have not made or received a call. | Start one from a direct conversation. |
 | No answer | Nobody answered within a minute. | Try later, or write to them. |
 | Call declined | They declined the call. | Write to them. |
+| On another call. Waiting for an answer… | They are talking to someone else, and they see that you are calling. | Wait: they can answer you. If they do not, try later. |
 | That person is on another call | Their line is busy. | Try again later. They read that you called. |
 | That person is not taking calls right now. Send them a message instead. | They turned on **Do not disturb**. | Write to them. |
 | You are already on a call | You have a call on, perhaps on another device. | End it first. |
@@ -508,6 +517,9 @@ call settings ([Calls](#set-calls)), such as ringing on this device.
 | Answered on another device | You answered on another phone or computer. | Nothing. |
 | This call was not recorded, so there is no summary. | The caller chose not to record it, or your company does not record calls. | Nothing. |
 | The transcript could not be produced, so there is no summary. | The recording could not be turned into words. | Nothing: the call itself is listed. |
+| The caller reviews and sends the summary; it appears in your conversation when they do. | The person who called has not sent it yet. | Wait, or ask them. |
+| Tap to Hear | Your phone blocked the sound of the call. | Press it. |
+| Keep the screen on during this call. When it goes dark, this phone stops the microphone. | Your phone cannot keep the microphone on with the screen off. | Keep the screen on while you talk. |
 | Summary sent to the conversation | Your summary is posted. | Nothing. |
 | Put away. The summary is waiting for you in Calls. | You pressed **Later**. | Open the call in **Calls** when you are ready. |
 | Could not send the summary. Try again. | The summary did not reach Praxis. | Press **Send to Conversation** again. |
@@ -519,7 +531,8 @@ call settings ([Calls](#set-calls)), such as ringing on this device.
 
 Mail is your work email inside Praxis: your own mailbox and the team mailboxes you were given, with each
 message tied to the client or operations file it is about. It shows the mailboxes connected in
-[Email Setup](#sc-setup).
+[Email Setup](#sc-setup). The first time, the page says that no mailbox is connected: press **Set Up My Mailbox**, then
+[connect yours](#sc-setup-mine).
 
 ![Mail](shot:sc-mail)
 
@@ -532,7 +545,7 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | The folders | **Inbox**, **Notices**, **Drafts**, **Outbox**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail. Beside **Drafts** and **Outbox**, the number is how many there are. **Outbox** holds what is on its way out, and what could not leave, with the reason. An email whose attached file cannot be found stays there and is not sent without it |
 | **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
 | **Filter** | Shows **All Mail**, or only **Unread**, **Flagged**, **Mentioned** (somebody wrote your name with an @, in the email or in a note) or **With Attachments** |
-| **Arrange By** | Puts the whole folder in order by **Date**, **From**, **To**, **Subject** or **Attachments**. Each folder keeps the order you gave it. Arranged by a name or a subject, press a letter to go to it |
+| **Arrange By**, under the button that reads *By Date* | Puts the whole folder in order by **Date**, **From**, **To**, **Subject** or **Attachments**. Each folder keeps the order you gave it. Arranged by a name or a subject, press a letter to go to it |
 | **Select all conversations** | Ticks every conversation on the page, to act on them together |
 | A conversation | Who wrote last (**You** when it was you), how long ago, the subject, its first words, and a flag. Someone whose mail carries no name is shown by the name Praxis has for their address, such as a client contact, or else by the whole address. **Unknown sender** means the mail server did not say who sent it. Point at the name to see everyone in it. Bold is unread |
 
@@ -555,20 +568,31 @@ under each address.
 
 1. Open [Smart Comms · Mail](/comms/mail) and press a conversation. Its messages open beside the list.
    ![A conversation in Mail](shot:sc-mail-thread)
-2. A tick in a shield, **Verified Sender**, means the sender's address checked out. An unverified sender's
-   pictures are held back until you press **Show Images**.
+2. Look at the shield beside the sender: the table below says what it means. Pictures from someone new are held back,
+   because loading them tells the sender you opened the email. Press **Show Images** to see them.
 3. The newest email is on top and open. Older ones are folded underneath, one line each: press one to
    open it.
 4. Under the sender, **To** and **Cc** say who else received it. On an email you sent, **Bcc** shows too.
 5. A reply whose subject was changed is a new conversation, as in Outlook. Mail about a new subject
    written inside an old exchange gets its own place in the list, and so do the answers to it.
 
+| The shield | What it means |
+|---|---|
+| **Verified Sender** | The address is on a domain your company confirmed |
+| **Not Verified** | Praxis does not know this address yet. That is normal the first time someone writes |
+| **Check This Sender** | Something in the address does not match what Praxis knows. Look closely before you answer |
+| **Likely Impersonation** | The address imitates one you know. Do not pay, and do not change bank details, before you have phoned the person |
+
+To stop being asked about a sender's pictures, press the button that starts with *Always Show From*. **Trusted Senders**
+in [Email Setup](#sc-setup-mine) lists the ones you allowed, with **Remove**.
+
 | Button | What it does |
 |---|---|
-| **Reply** | Answers the sender. For an **Unknown sender**, you type who it goes to. **More reply options** has **Reply All** and **Forward** |
-| **Archive** | Moves it out of the **Inbox** into **Archive** |
+| {needs="MOD-72 create"} **Reply** | Answers the sender. For an **Unknown sender**, you type who it goes to. **More reply options** has **Reply All** and **Forward** |
+| {needs="MOD-72 edit"} **Archive** | Moves it out of the **Inbox** into **Archive** |
 | **Mark Unread** / **Mark Read** | Marks it for you, without changing it for your colleagues |
-| **Conversation actions** | **Move to** a folder, **Move to Notices** or **Not a notice: move to Inbox**, **Link to a File or Client**, **Change the Linked Record**, **Turn Into a Record** (such as a task), **Make a Certified Copy** ([a PDF that can be checked](#sc-mail-certified)), and **Delete for ever** in **Trash** |
+| **Conversation actions** | **Move to** a folder, **Move to Notices** or **Not a notice: move to Inbox**, **Link to a File or Client**, **Change the Linked Record**, **Turn Into a Record** (such as a task) while it is linked to nothing, and **Make a Certified Copy** ([a PDF that can be checked](#sc-mail-certified)) |
+| {needs="MOD-72 delete"} **Delete for ever** | In **Spam** and **Trash** only, under **Conversation actions**: deletes the conversation for good |
 | **Message actions** | On one message: **Make a Certified Copy**, **Message Source** and **Download Original** |
 
 When your administrator has turned on Mail's AI, a long conversation opens on its **Summary** and its
@@ -577,7 +601,9 @@ conversation is too short to need it. Your company can choose to have a summary 
 **Summarise** ([AI Features](#ctl-ai-features)).
 
 An email from a client, a lead or about an operations file attaches itself to that record when Praxis is
-certain whose it is. When several are possible, it asks you which one.
+certain whose it is. When several are possible, it does not choose: press **Conversation actions**, then
+**Link to a File or Client**. It suggests records: press **Link It** on the right one or **Not a Match** on a wrong one,
+or search for it yourself.
 
 #### When Nobody Answers
 
@@ -596,19 +622,23 @@ Answering stops the reminder. Nothing is ever sent without you.
 2. Choose **From** when you can send from more than one mailbox, in a new email or in a reply. You can
    answer an email sent to one address from another: the conversation keeps a copy of your answer, so
    the colleagues who read it know it was answered. From a team mailbox, the signature shows the team
-   and you; change it before you send if you need to. A draft you reopen keeps the address you had
+   and you: to leave your name out, press **Team** beside **Sign**. A draft you reopen keeps the address you had
    chosen, and shows it.
 3. Fill in **To**, the subject and your message. Your signature is added for you. In a reply, keep
    the subject to stay in the conversation; a new subject starts a new one, for you and for the
    people you write to. To write in a conversation you already have with them, tick **Attach to an
    Existing Conversation** in a new email and choose it: the email leaves as a reply in it, to the same
    people and under the same subject.
-4. To let the AI write it, type or dictate what you want to say, then press **Write With AI**: it
-   turns your words into the email. Read it before you send.
+4. To let the AI write it, press **Write With AI** and choose a **Tone**. Press **Write It for Me**, or **Rewrite in This
+   Tone** when you have already typed something. In a reply, **Draft a Reply** writes the answer. To speak instead,
+   press **Dictate**, say what you want, then press **Make It an Email**. Read it before you send. When Mail's AI is off,
+   these buttons are not there.
 5. Attach files if you need to.
-6. Press **Send**. For a few seconds you can still undo it; after that it leaves. **More send options**
-   has **Send Later**: the email waits in **Outbox** until the time you chose, and **Cancel** there stops
-   it.
+6. Press **Send**. For a few seconds a bar counts down: press **Undo** in it and the email is back in your drafts. After
+   that it leaves.
+7. To send it later instead, press **More send options**, then **Send Later**. Fill in **Send At** and press **Schedule**,
+   or press **Their Morning (09:00)**. The **Send** button now reads **Schedule**: press it too. The email then waits in
+   **Outbox**.
 
 The window to send a document, a statement or a reminder by email, anywhere in Praxis, has the same
 **From** and the same **Attach to an Existing Conversation**.
@@ -627,7 +657,14 @@ press **Open Newer Version**. Once the email is sent, a draft written elsewhere 
 #### When an Email Did Not Leave
 
 It stays in **Outbox**, marked **Did Not Send**, with the mail server's reason under it. Put it right and press
-**Send Again**.
+**Send Again**. An email marked **Waiting** has not left yet: **Cancel** stops it. **Going Out** and **Sending** are too late
+to stop.
+
+When *This send is blocked.* shows, you are sending an invoice, a statement or bank details to an address that looks
+false. Phone the person first. If the address is right, write why you are sending it anyway: your reason is kept.
+
+When Praxis says that a colleague started replying to the same conversation, ask them before you send. You can still
+send yours.
 
 [Watch: writing a new email and searching](video:sc2-mail-and-setup@01:39)
 
@@ -694,15 +731,17 @@ Every copy made, downloaded, checked or withdrawn is in the audit log.
 
 ### Act on Several Conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
-1. Tick the conversations, or **Select all conversations**.
-2. Choose what to do with them, such as **Archive**, **Mark Read** or a folder.
-3. In **Spam** or **Trash**, **Empty Spam** and **Empty Trash** delete everything in that folder for ever.
+1. Tick the conversations, or **Select all conversations**. On a phone, press and hold the first one.
+2. Press **Mark Read**, **Mark Unread**, **Archive**, **Move to Spam** or **Move to Trash**. In **Spam**, **Trash** and
+   **Archive**, **Move to Inbox** brings them back.
+3. {needs="MOD-72 delete"} In **Spam** or **Trash**, **Empty Spam** and **Empty Trash** delete everything in that folder for ever.
    The confirmation says what will be deleted before anything is.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
+| No mailbox is connected to your account yet. | You have no mailbox here, of your own or a team's. | Press **Set Up My Mailbox**. |
 | Choose a conversation to read it. | No conversation is open. | Press one in the list. |
 | Nothing here | The folder or filter is empty. | Choose another folder, or clear the filter. |
 | No folders yet. They appear after the mailbox's first sync. | The mailbox was just connected. | Wait a minute. |
@@ -735,11 +774,16 @@ A client stays under **Waiting** until someone answers it: opening the conversat
 1. Open [Smart Comms · Client Inbox](/comms/clients) and press a client.
    ![A client's conversation](shot:sc-client-conversation)
 2. Choose the conversation: **General**, or the file they wrote about, such as `SBX-2026-0001`.
-3. Type in **Reply to the client…** and send. **Add to the Reply** attaches a file, and **Record a voice
-   note** records one.
+3. Type in **Reply to the client…** and send. **Add to the Reply** adds a **Photo or Document**, a place
+   (**Share a Location**), an emoji or one of your **Quick Replies**, and **Record a voice note** records one.
 4. Your answer appears in their portal, and the client leaves **Waiting**.
 
-**Conversation Info** shows the client's **Account manager** and who is told about their messages.
+**Conversation Info** shows the client's **Account manager** and who is told about their messages. **Assign**, or
+**Change**, sets the account manager, and **Add a Person** under **Also Notify** has someone else told too.
+
+For a client who does not open the portal, press the envelope beside your message, **Send by Email** (on a phone, it is
+under the three dots): it also reaches them by email. Under a client's photo or PDF, **File on a quote request** puts it
+on one of their quote requests, if your role can edit those.
 
 ### Print and Authenticate a Client's Conversation {#sc-client-certify}
 
@@ -762,7 +806,7 @@ that proves it is genuine. The client is not told. **Your Certificates** keeps t
 |---|---|---|
 | Nothing waiting: every client has an answer | No client is waiting. | Nothing, or press **All**. |
 | No conversations | No client has written yet. | Nothing. |
-| No account manager | Nobody looks after this client. | Ask your administrator to set one in the client's record. |
+| No account manager | Nobody is named for this client, so the whole client inbox team is told about their messages. | Press **Conversation Info**, then **Assign**, and choose a colleague. |
 | Showing the most recent conversations. Older ones are on each client's Messages tab. | The list shows recent conversations only. | Open the client's record for older ones. |
 
 
@@ -784,7 +828,10 @@ Setup shows only **My Signature**.
 2. Choose where your company's email is: **Sign In with Microsoft** (Microsoft 365 or Outlook), **Sign In
    with Zoho** (Zoho Mail), or **Use Your Own Mail Server** (cPanel, a host or an SMTP relay). A route
    your company has not switched on says so and cannot be pressed.
-3. With Microsoft or Zoho, you sign in with them: no password is typed in Praxis.
+3. With Microsoft, you sign in on its own page: no password is typed in Praxis. **Sign In with Google** shows when your
+   company has it, and works the same way. With Zoho, type your **Email Address** and your **Password**, then press
+   **Connect and Test**: the server settings are filled in for you. If Zoho asks you for a code when you sign in, type
+   an app password made in Zoho Accounts instead of your own.
 4. With your own mail server, type **Your Work Email Address**, then say how it is hosted: **My company
    uses cPanel**, **Work it out for me**, or **I will type the settings**.
 5. Check the **Incoming Server (IMAP)** and **Outgoing Server (SMTP)**, type your **Password** and press
@@ -794,10 +841,11 @@ When a mail server refuses to connect and says why, the window says that one rea
 it. Zoho refuses until IMAP is switched on for your address, and refuses a new or reset account until
 you have signed in to Zoho Mail in a browser once and set your own **Password**.
 
-Each mailbox you connected has **Mailbox actions**: **Test**, **Sync Now**, **Edit Settings**, **Make
-Default** (the one mail is sent from) and **Disconnect**. **Shared Mailboxes You Can Work** lists the
+Beside each mailbox you connected are **Test** and **Sync Now**. **Mailbox actions** has **Edit Settings** (not for
+Microsoft or Google), **Make Default** (the one mail is sent from) when you have several, and **Disconnect**. **Add
+Mailbox** connects another address: tick **Make this my default** if mail should leave from it. **Shared Mailboxes You Can Work** lists the
 team mailboxes you were given, with what you may do in each: **Read only**, **Can send** or
-**Manager**. A manager sees **People**, to add or remove who works the mailbox.
+**Manager**. To change who works a team mailbox, ask an administrator.
 
 **Sync Now** collects one mailbox at a time, for every organisation, so a mailbox may wait its turn. While
 it waits the button reads **Waiting…**, and while it is read **Syncing…**; you cannot press it again until
@@ -811,13 +859,17 @@ large mailbox is collected in batches: the rest keeps arriving by itself, every 
 1. Open [Smart Comms · Email Setup](/comms/setup) and press **Company Mail**.
    ![Company Mail](shot:sc-setup-company)
 2. **Not Set Up Yet** suggests the team addresses a logistics company usually runs, such as operations@
-   and billing@. Press one, or **New Shared Mailbox**, to set one up with its **Display Name**,
-   **Department** and server settings, then **Create and Test**.
+   and billing@. Press one, or **New Shared Mailbox**, then choose where its email is, as for
+   [your own mailbox](#sc-setup-mine). With Microsoft, sign in as the team address, not as yourself. With your own mail
+   server, fill in its **Display Name**, its **Department** and the server settings, then press **Create and Test**.
 3. **Mailboxes** lists every mailbox with its **Status** (**Healthy**, **Needs a Look** or **Not
    Working**, with the reason) and how many **People** work it. **Mailbox actions** has **Test**, **Sync
    Now**, **Edit Settings**, **Limits**, **Hand Over** and **Retire**.
 4. **Sending Addresses** says which address each part of Praxis sends from, such as **Documents** or
    **Operations**. Press **Change** to choose another.
+5. **Undo Window** sets how many seconds everyone has to take back an email they sent. **System Email** is the mail server
+   that sends the messages of Praxis itself: **Setup Guide** checks it in four steps and sends a test. **Signatures**
+   holds the company's signature templates, if your role can open Settings.
 
 [Watch: the company's mailboxes](video:sc2-mail-and-setup@03:32)
 
@@ -828,10 +880,11 @@ large mailbox is collected in batches: the rest keeps arriving by itself, every 
 1. Open [Smart Comms · Email Setup](/comms/setup) and go to **My Signature**.
 2. **Your Details** come from HR: your name and job title. The name is your **Signatory Name** when HR
    has filled one in, and your full name otherwise. A change there reaches your next email by itself.
-3. Under **What You Can Set**, type your **Desk Phone**, **Mobile** and **WhatsApp**. They are saved to
-   your staff record.
-4. **Some details are missing** lists what your signature lacks, each with a link to where it is filled
-   in.
+3. Under **What You Can Set**, type your **Desk Phone**, **Mobile** and **WhatsApp**. Each is saved when you
+   leave its box. The two phones go to your staff record. WhatsApp is only for your signature, and shows if your
+   company's signature has a place for it.
+4. **Some details are missing** lists what your signature lacks: each has a link when you can fill it in, or
+   says who to ask.
 5. **Live Preview** shows the signature in **English** or **French**. For a company registered in Germany,
    a small line under it gives the details German law asks for on every email: legal form, registered
    office, register court and number, and managing directors. Praxis adds it by itself, in the language of
@@ -845,8 +898,9 @@ large mailbox is collected in batches: the rest keeps arriving by itself, every 
 |---|---|---|
 | You have not connected your mailbox yet | No mailbox of yours is in Praxis. | [Connect Your Mailbox](#sc-setup-mine). |
 | Not synced yet. | The mailbox was just connected. | Wait a minute, or press **Sync Now**. |
+| No staff record linked | Your account is not tied to a person in HR, so your phones cannot be saved. | Ask your administrator to link it. |
 | Failing to connect: | Praxis cannot reach your mail server. The reason follows, such as a wrong host name or port. | Press **Edit Settings** and check them, or ask your administrator. |
-| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. | The password was refused. | Press **Edit Settings** and type the password again. |
+| Paused: the mail server refused this mailbox's password, so automatic syncing has stopped. Enter the password again to resume. | The password was refused. | Press **Edit Settings** and type the password again. For Microsoft or Google, connect the mailbox again. |
 | Saved, but the test failed: | The settings are kept, but the test did not pass. | Check the reason, change the settings and **Test** again. |
 | Nobody has been added yet. Only the owner can see this mailbox. | Nobody works this team mailbox yet. | Add people with **Add Someone**. |
 
