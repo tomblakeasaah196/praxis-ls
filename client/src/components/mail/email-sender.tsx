@@ -109,6 +109,7 @@ export function Recipients({
   many = false,
   to = true,
   copiesAbout,
+  copiesHint,
 }: {
   sender: Sender;
   people: RecipientsOf;
@@ -118,6 +119,8 @@ export function Recipients({
   to?: boolean | "optional";
   /** What people in copy get, where it is not the whole email. */
   copiesAbout?: string;
+  /** What people in copy can DO with the email, said under Cc and not behind the ⓘ: it changes whom one puts there (MAI-43). */
+  copiesHint?: string;
   /** The record's own people, offered in Cc. */
   extra?: ExtraRecipient[];
   /** The subject of a new email; a conversation has its own. */
@@ -140,7 +143,7 @@ export function Recipients({
         </Field>
       )}
       {/* min-w-0: in a grid, a long address would widen the whole window on a phone. */}
-      <Field className="min-w-0" label={tr("Cc")} htmlFor={`${id}-cc`} about={copiesAbout} error={errors.cc}>
+      <Field className="min-w-0" label={tr("Cc")} htmlFor={`${id}-cc`} about={copiesAbout} hint={copiesHint} error={errors.cc}>
         <RecipientField id={`${id}-cc`} value={people.cc} onChange={(cc) => people.set({ cc })} extra={extra} search={search} />
       </Field>
       {sender.attach ? null : (

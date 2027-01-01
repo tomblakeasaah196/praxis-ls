@@ -166,6 +166,11 @@ describe("the Documents tab checklist", () => {
     const to = await within(dialog).findByRole("textbox", { name: /^To/ });
     expect(to).toHaveValue("line@example.test");
     expect(within(dialog).getByRole("textbox", { name: "From" })).toHaveValue("hr@company.test");
+    // Said beside Cc before anybody is added, and not behind an ⓘ: it changes whom one puts there (MAI-43).
+    const hint = "People in copy open the same link and can send papers too.";
+    expect(within(dialog).getByText(hint)).toBeVisible();
+    expect(within(dialog).getByRole("combobox", { name: /^Cc/ })).toHaveAccessibleDescription(hint);
+    expect(within(dialog).queryByRole("button", { name: "About Cc" })).toBeNull();
     await userEvent.clear(to);
     await userEvent.type(to, "not one");
     await userEvent.click(within(dialog).getByRole("button", { name: "Request Document" }));

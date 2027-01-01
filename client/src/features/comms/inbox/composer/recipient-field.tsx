@@ -86,6 +86,7 @@ export function RecipientField({
   placeholder,
   disabled,
   search = true,
+  "aria-describedby": describedBy,
 }: {
   id: string;
   value: string;
@@ -95,6 +96,8 @@ export function RecipientField({
   disabled?: boolean;
   /** False for somebody without Mail, whom the address books would refuse. */
   search?: boolean;
+  /** What is said beside the field. `<Field>` passes it by itself. */
+  "aria-describedby"?: string;
 }) {
   const [results, setResults] = React.useState<api.Recipient[]>([]);
   const [open, setOpen] = React.useState(false);
@@ -349,7 +352,7 @@ export function RecipientField({
           aria-controls={`${id}-listbox`}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
-          aria-describedby={bad.length ? `${id}-invalid` : undefined}
+          aria-describedby={[bad.length ? `${id}-invalid` : "", describedBy].filter(Boolean).join(" ") || undefined}
           aria-invalid={bad.length ? true : undefined}
         />
       </div>
