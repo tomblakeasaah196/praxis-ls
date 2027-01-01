@@ -34,7 +34,6 @@ import { SplitButton } from "@/components/ui/split-button";
 import {
   ArchiveIcon,
   ForwardIcon,
-  ImageIcon,
   MailIcon,
   MailOpenIcon,
   ReplyIcon,
@@ -77,13 +76,14 @@ import {
   hasVisibleContent,
   matchInlineParts,
   referencedCids,
-  remoteImageRefs,
   renderBody,
   splitQuotedHtml,
   splitQuotedText,
   styleBlocks,
 } from "./message-body";
+import { useInlineImages, useRemoteImages } from "./use-mail-images";
 import { EmailFrame } from "./email-frame";
+import { ImagesHeld } from "./images-held";
 import type { Mailto } from "./email-doc";
 import { useEmailPalette, type EmailPalette } from "./email-ink";
 
@@ -147,123 +147,8 @@ function useMessageAttachments(messageId: string, wanted: boolean) {
   return { rows, failed };
 }
 
-/**
- * Object URLs for the inline images the body references, revoked on unmount.
- *
- * Only the parts the body actually draws are fetched, and they are fetched
- * whether or not remote images are allowed: an inline part arrived WITH the
- * message and is served from our own store, so it reports to nobody.
- */
-function useInlineImages(rows: Attachment[] | null, html: string) {
-  const cids = React.useMemo(() => referencedCids(html), [html]);
-  const matches = React.useMemo(() => matchInlineParts(rows || [], cids), [rows, cids]);
-  const [urls, setUrls] = React.useState<Record<string, string>>({});
-
-  React.useEffect(() => {
-    if (!matches.length) {
-      setUrls({});
-      return undefined;
-    }
-    let live = true;
-    const controller = new AbortController();
-    const made: string[] = [];
-    Promise.all(
-      matches.map(({ cid, part }) =>
-        attachmentObjectUrl(part.email_attachment_id, controller.signal)
-          .then((url) => {
-            made.push(url);
-            return [cid, url] as const;
-          })
-          .catch(() => {
-            /* @silent:parse the defined fallback: this cid stays unresolved and
-               draws as the broken image it always was, without costing the
-               other images in the message */
-            return null;
-          }),
-      ),
-    ).then((pairs) => {
-      if (!live) return;
-      setUrls(Object.fromEntries(pairs.filter((p): p is readonly [string, string] => p !== null)));
-    });
-    return () => {
-      live = false;
-      controller.abort();
-      for (const u of made) URL.revokeObjectURL(u);
-    };
-  }, [matches]);
-
-  const drawn = React.useMemo(() => new Set(matches.map((m) => m.part.email_attachment_id)), [matches]);
-  return { urls, drawn };
-}
-
-/** How many remote images are fetched at once: a newsletter can carry sixty. */
-const REMOTE_IMAGE_CONCURRENCY = 6;
-/** Images that land within this long of each other are drawn in one redraw of the frame. */
-const REMOTE_IMAGE_BATCH_MS = 150;
-
-/**
- * Object URLs for the remote images the body draws, fetched through OUR server
- * once they are shown, and revoked on unmount.
- *
- * The reader's browser never contacts the sender: each image comes from
- * `GET /mail/thread/:id/remote-image`, which serves only a URL this message
- * references (`remote-image.service.js`). Results are drawn as they land, a
- * short batch at a time, because every change to the frame's document reloads
- * it and sixty reloads for sixty images would flicker. An image that fails
- * stays an empty box and costs the others nothing.
- */
-function useRemoteImages(messageId: string, html: string, wanted: boolean) {
-  const refs = React.useMemo(() => (wanted && html ? remoteImageRefs(html) : []), [wanted, html]);
-  const [urls, setUrls] = React.useState<Record<string, string>>({});
-
-  React.useEffect(() => {
-    setUrls({});
-    if (!refs.length) return undefined;
-    let live = true;
-    const controller = new AbortController();
-    const made: string[] = [];
-    let pending: Record<string, string> = {};
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const flush = () => {
-      timer = null;
-      const batch = pending;
-      pending = {};
-      if (live) setUrls((prev) => ({ ...prev, ...batch }));
-    };
-
-    let next = 0;
-    const worker = async () => {
-      while (live && next < refs.length) {
-        const url = refs[next];
-        next += 1;
-        try {
-          const objectUrl = await remoteImageObjectUrl(messageId, url, controller.signal);
-          if (!live) {
-            URL.revokeObjectURL(objectUrl);
-            return;
-          }
-          made.push(objectUrl);
-          pending[url] = objectUrl;
-          if (!timer) timer = setTimeout(flush, REMOTE_IMAGE_BATCH_MS);
-        } catch {
-          /* @silent:parse the defined fallback: an image the proxy would not
-             serve (refused, gone, not an image) is dropped from the frame and
-             draws as its empty box, without costing the other images */
-        }
-      }
-    };
-    for (let i = 0; i < Math.min(REMOTE_IMAGE_CONCURRENCY, refs.length); i += 1) void worker();
-
-    return () => {
-      live = false;
-      controller.abort();
-      if (timer) clearTimeout(timer);
-      for (const u of made) URL.revokeObjectURL(u);
-    };
-  }, [messageId, refs]);
-
-  return urls;
-}
+/** One identity for the life of the page: a new one would fetch the pictures again. */
+const loadRemote = (messageId: string, url: string, signal: AbortSignal) => remoteImageObjectUrl(messageId, url, signal);
 
 const isImage = (a: Attachment) => /^image\//i.test(String(a.content_type || ""));
 
@@ -455,8 +340,8 @@ function MessageBody({
   const trusted = !held && (Boolean(trust?.trusted) || trustedSenders.has(sender));
   const showRemote = asked || trusted;
 
-  const { urls } = useInlineImages(attachments, html);
-  const remoteUrls = useRemoteImages(message.email_message_id, html, showRemote);
+  const { urls } = useInlineImages(attachments, html, attachmentObjectUrl);
+  const remoteUrls = useRemoteImages(message.email_message_id, html, showRemote, loadRemote);
   const parts = React.useMemo(
     () => (html ? splitQuotedHtml(html) : splitQuotedText(message.body_text || "")),
     [html, message.body_text],
@@ -497,31 +382,18 @@ function MessageBody({
   return (
     <div className="space-y-2">
       {blocked > 0 && !showRemote && (
-        // Named and counted. "Images blocked" with no number reads as a setting;
-        // "3 images" reads as a message that has something in it. The way to
-        // see them is a real button, not underlined small print: at the demo of
-        // 3 Dec 2026 a signature hidden behind the old link read as a broken
-        // email (B-12).
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-          <span className="min-w-0 flex-1">
-            {held
-              ? tr("Images are held back: this sender could not be verified.")
-              : blocked === 1
-                ? tr("One image was not loaded. Remote images can tell the sender you opened this.")
-                : `${blocked} ${tr("images were not loaded. Remote images can tell the sender you opened this.")}`}
-            {trusting === "failed" && <span className="block">{tr("Could not remember this sender. Try again.")}</span>}
-          </span>
-          <span className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" icon={<ImageIcon width={16} height={16} />} onClick={() => setAsked(true)}>
-              {tr("Show Images")}
+        <ImagesHeld
+          count={blocked}
+          unverified={held}
+          onShow={() => setAsked(true)}
+          note={trusting === "failed" ? tr("Could not remember this sender. Try again.") : undefined}
+        >
+          {canTrust && (
+            <Button size="sm" variant="ghost" loading={trusting === "busy"} onClick={trustSender}>
+              {tv("Always Show From {{sender}}", { sender: message.from_address })}
             </Button>
-            {canTrust && (
-              <Button size="sm" variant="ghost" loading={trusting === "busy"} onClick={trustSender}>
-                {tv("Always Show From {{sender}}", { sender: message.from_address })}
-              </Button>
-            )}
-          </span>
-        </div>
+          )}
+        </ImagesHeld>
       )}
 
       {blank ? (

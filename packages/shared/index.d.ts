@@ -2540,6 +2540,7 @@ export declare namespace lead {
   const mailsQuery: z.ZodTypeAny;
   const mailParams: z.ZodTypeAny;
   const mailFileParams: z.ZodTypeAny;
+  const mailImageParams: z.ZodTypeAny;
 }
 
 export type QuotationFromCosting = {

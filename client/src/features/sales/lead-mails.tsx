@@ -11,10 +11,12 @@
  * The packing list a client sent is one of the request's documents. One tap
  * puts it there, on the request it is for; the file is linked, never copied.
  *
- * ── REMOTE IMAGES STAY HELD ─────────────────────────────────────────────────
+ * ── THE PICTURES, AS IN MAIL (LED-13) ───────────────────────────────────────
  *
- * They are fetched through the reader's own mailbox, which this reader may not
- * have, and a client must not learn from a tracking pixel who opened the lead.
+ * A picture that came with the email is drawn. One on somebody's website waits
+ * for Show Images, unless Mail would show it at once for this sender; our server
+ * fetches it, through the lead, so a reader with no mailbox sees it too and the
+ * sender does not learn who opened the lead.
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
@@ -24,6 +26,8 @@ import {
   downloadLeadMailFile,
   fetchLeadMail,
   fileMailOnRequest,
+  leadMailImage,
+  leadMailPart,
   type LeadMailDetail,
   type LeadMailMessage,
   type LeadMailThread,
@@ -38,7 +42,9 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { EmailFrame } from "@/features/comms/inbox/email-frame";
 import { useEmailPalette } from "@/features/comms/inbox/email-ink";
+import { ImagesHeld } from "@/features/comms/inbox/images-held";
 import { renderBody, splitQuotedHtml, splitQuotedText } from "@/features/comms/inbox/message-body";
+import { useInlineImages, useRemoteImages } from "@/features/comms/inbox/use-mail-images";
 
 type Filing = { requests: RequestCard[]; canFile: boolean };
 
@@ -120,14 +126,27 @@ function People({ label, people, names }: { label: string; people: string[] | nu
 function Mail({ leadId, mail, names, filing }: { leadId: string; mail: LeadMailMessage; names: Record<string, string>; filing: Filing }) {
   const palette = useEmailPalette();
   const [history, setHistory] = React.useState(false);
+  const [asked, setAsked] = React.useState(false);
   const parts = React.useMemo(
     () => (mail.body_html ? splitQuotedHtml(mail.body_html) : splitQuotedText(mail.body_text || "")),
     [mail.body_html, mail.body_text],
   );
+  const showRemote = asked || Boolean(mail.image_trust?.trusted);
+  const loadPart = React.useCallback((id: string, signal: AbortSignal) => leadMailPart(leadId, id, signal), [leadId]);
+  const loadImage = React.useCallback((id: string, url: string, signal: AbortSignal) => leadMailImage(leadId, id, url, signal), [leadId]);
+  const files = React.useMemo(() => [...(mail.inline_parts || []), ...mail.attachments], [mail]);
+  const { urls: cidUrls } = useInlineImages(files, mail.body_html || "", loadPart);
+  const remoteUrls = useRemoteImages(mail.email_message_id, mail.body_html || "", showRemote, loadImage);
+  const rendered = React.useMemo(() => {
+    if (!mail.body_html) return null;
+    const render = (body: string) => renderBody(body, { showRemote, remoteUrls, cidUrls, dark: palette.dark });
+    return { visible: render(parts.visible), quoted: parts.quoted ? render(parts.quoted) : null };
+  }, [mail.body_html, parts, showRemote, remoteUrls, cidUrls, palette]);
+  const blocked = (rendered?.visible.blocked || 0) + (rendered?.quoted?.blocked || 0);
   const who = mail.from_name ? `${mail.from_name} <${mail.from_address}>` : mail.from_address;
-  const draw = (body: string, title: string) =>
-    mail.body_html ? (
-      <EmailFrame html={renderBody(body, { showRemote: false, dark: palette.dark }).html} title={title} ink={palette.ink} scheme={palette.scheme} />
+  const draw = (html: string | undefined, body: string, title: string) =>
+    html !== undefined ? (
+      <EmailFrame html={html} title={title} ink={palette.ink} scheme={palette.scheme} />
     ) : (
       <div className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">{body || tr("(no content)")}</div>
     );
@@ -149,13 +168,16 @@ function Mail({ leadId, mail, names, filing }: { leadId: string; mail: LeadMailM
           ))}
         </ul>
       ) : null}
-      {draw(parts.visible, who)}
+      {blocked > 0 && !showRemote ? (
+        <ImagesHeld count={blocked} unverified={mail.image_trust?.reason === "held"} onShow={() => setAsked(true)} />
+      ) : null}
+      {draw(rendered?.visible.html, parts.visible, who)}
       {parts.quoted ? (
         <div className="space-y-2">
           <Button size="sm" variant="ghost" aria-expanded={history} onClick={() => setHistory((v) => !v)}>
             {history ? tr("Hide Earlier Messages") : tr("Show Earlier Messages")}
           </Button>
-          {history ? <div className="border-l-2 border-border pl-3">{draw(parts.quoted, tr("Earlier messages"))}</div> : null}
+          {history ? <div className="border-l-2 border-border pl-3">{draw(rendered?.quoted?.html, parts.quoted, tr("Earlier messages"))}</div> : null}
         </div>
       ) : null}
     </article>

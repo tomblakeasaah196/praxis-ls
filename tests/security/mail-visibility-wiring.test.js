@@ -255,7 +255,7 @@ describe("a lead's emails are read through the lead, and only through it", () =>
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) walk(p);
-        else if (e.name.endsWith(".js") && /\blinked(Threads?|Attachment)\(/.test(fs.readFileSync(p, "utf8"))) hits.push(path.basename(p));
+        else if (e.name.endsWith(".js") && /\blinked(Threads?|Attachment|Message)\(/.test(fs.readFileSync(p, "utf8"))) hits.push(path.basename(p));
       }
     })(SRC);
     expect(hits.sort()).toEqual(["lead.mail.js", "thread.repo.js"]);
@@ -263,5 +263,6 @@ describe("a lead's emails are read through the lead, and only through it", () =>
     expect(routes).toMatch(/"\/:id\/mails", requirePermission\(MODULE, "view"\)/);
     expect(routes).toMatch(/"\/:id\/mails\/:threadId", requirePermission\(MODULE, "view"\)/);
     expect(routes).toMatch(/"\/:id\/mails\/attachments\/:attachmentId", requirePermission\(MODULE, "view"\)/);
+    expect(routes).toMatch(/"\/:id\/mails\/messages\/:messageId\/remote-image", requirePermission\(MODULE, "view"\)/);
   });
 });
