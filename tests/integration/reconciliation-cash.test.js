@@ -418,6 +418,7 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await svc.sheet.submit(c, file.step);
     const refused = await svc.sheet.settle(c, { ...file.step, returned: { [file.lineOf(pass).costing_line_id]: 3000 } }).catch((e) => e);
     expect(refused).toMatchObject({ code: "REGIE_OVER_RETIRED", details: { returned_amount: 5000, return_target: 3000 } });
+    expect(refused.message.replace(/\s/g, " ")).toMatch(/^5,000 XAF of payment request \S+ was already handed back, and this sheet now says 3,000 XAF\. Type at least what was already handed back\.$/);
     await svc.sheet.settle(c, { ...file.step, returned: { [file.lineOf(pass).costing_line_id]: 8000 } });
     expect((await balance(till.coa_code)) - before).toBe(3000);
     expect(await figures(id)).toEqual([20000, 12000, 8000]);
@@ -428,6 +429,43 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await type(file, pass, 18000);
     await settle(file, { [pass]: 12000 });
     expect([await figures(id), await figures(second)]).toEqual([[20000, 12000, 8000], [10000, 6000, 4000]]);
+  }));
+
+  test("a line corrected under what was already settled says so at once, and before the sheet leaves Operations", () => isolated(async () => {
+    const file = await newFile();
+    const id = await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    const other = await paid(file, truck, [40000], { isCashAdvance: true, from: till });
+    await receiptOn(file, pass);
+    expect((await settle(file)).under_books).toEqual([]);
+    await svc.sheet.reopen(c, { ...file.step, reason: "A figure was wrong" });
+
+    const { cash_request_ref: ref, ...said } = (await type(file, pass, 22000)).under_books[0];
+    expect(said).toEqual({
+      cash_request_id: id, justified: 30000, accounted: 22000, missing: 8000, costing_line_ids: [file.lineOf(pass).costing_line_id],
+    });
+    const refused = await svc.sheet.submit(c, file.step).catch((e) => e);
+    expect(refused).toMatchObject({ code: "SUBMISSION_BLOCKED", details: { blockers: [{ kind: "BOOKS", costing_line_id: file.lineOf(pass).costing_line_id }] } });
+    expect(refused.message.replace(/\s/g, " ")).toBe(
+      `30,000 XAF of payment request ${ref} is already justified in the books, and this sheet now accounts for 22,000 XAF of it. What is in the books cannot be taken back here. `
+        + "If the 8,000 XAF missing was spent on another line, add it there. If it came back in cash, put the amount back on its line and hand the cash to Finance: it goes into the books with the next cash count of the till.",
+    );
+
+    // Either way out is a real one: on the line it was spent on, or back where it was.
+    const moved = await type(file, truck, 48000);
+    expect([moved.under_books, moved.blockers.filter((b) => b.kind === "BOOKS")]).toEqual([[], []]);
+    await type(file, truck, 40000);
+    expect((await type(file, pass, 30000)).under_books).toEqual([]);
+    await settle(file);
+    expect([await figures(id), await figures(other)]).toEqual([[30000, 30000, 0], [40000, 40000, 0]]);
+    // As the line promises: 8,000 put back in the till and counted there is in the books.
+    const counts = require("../../src/modules/master/reconciliation/reconciliation.service");
+    const before = await balance(till.coa_code);
+    const { cash_count_id: cashCountId } = await counts.recordCashCount(c, {
+      treasuryAccountId: till.treasury_account_id, countedOn: today, countedTotal: 500000 + before + 8000, varianceReason: "Cash brought back after the settlement", actor,
+    });
+    await counts.attestCashCount(c, { cashCountId, actor });
+    await counts.approveCashCount(c, { cashCountId, actor });
+    expect((await balance(till.coa_code)) - before).toBe(8000);
   }));
 
   test("more cash handed back than there was is said, not dropped", () => isolated(async () => {

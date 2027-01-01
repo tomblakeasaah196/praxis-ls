@@ -41,7 +41,7 @@ import { FullViewDrawer, GradesStrip } from "./reconciliation-full-view";
 import { VarianceOverTime } from "./reconciliation-variance";
 import { useReconView } from "./reconciliation-views";
 import { StatementWindow } from "./reconciliation-statement";
-import { budgetLineName, costName, costPaper, notInBooks, recordedBy } from "./cost-words";
+import { budgetLineName, costName, costPaper, notInBooks, recordedBy, underBooks, waysOut } from "./cost-words";
 import { budgetWord, signed, varianceRule } from "./budget-words";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -575,6 +575,7 @@ type Keeping = "saving" | "saved" | "failed";
 function LineRow({
   line,
   kept,
+  noted,
   editable,
   currency,
   decimals,
@@ -588,6 +589,8 @@ function LineRow({
   line: api.ReconLine;
   /** Whether the figure typed here has reached the server. */
   kept: Keeping | undefined;
+  /** A note about it follows, in a row of its own. */
+  noted: boolean;
   editable: boolean;
   currency: string;
   decimals: number;
@@ -610,7 +613,7 @@ function LineRow({
     (line.advanced ?? line.disbursed) > 0 &&
     cashSpent(line, line.actual_ttc) > 0;
   return (
-    <tr className="border-b border-border/60 last:border-0">
+    <tr className={noted ? undefined : "border-b border-border/60 last:border-0"}>
       <td className="min-w-[9rem] py-2 pr-3">
         <button type="button" className="text-left font-medium text-foreground hover:text-primary-ink" onClick={onOpen}>
           {lineName(line)}
@@ -693,6 +696,25 @@ function LineRow({
         ) : (
           <span className="micro">—</span>
         )}
+      </td>
+    </tr>
+  );
+}
+
+/** Under a line lowered below what the books already hold: nothing takes that back, and only Settle used to say so (01/01/2027). */
+function UnderBooksRow({ under, currency, withFinance }: { under: api.ReconUnderBooks[]; currency: string; withFinance: boolean }) {
+  if (!under.length) return null;
+  return (
+    <tr className="border-b border-border/60 last:border-0">
+      <td colSpan={7} className="pb-3">
+        {/* Held to the left of the grid, which scrolls on a phone. */}
+        <Callout tone="bad" className="sticky left-0 max-w-[min(100%,calc(100vw-5rem))]">
+          {under.map((u) => (
+            <p key={u.cash_request_id}>
+              {underBooks(u, currency)} {withFinance ? tr("Send the sheet back to Operations, who correct the line.") : waysOut(u, currency)}
+            </p>
+          ))}
+        </Callout>
       </td>
     </tr>
   );
@@ -827,6 +849,8 @@ function FileSheet() {
    * server's UNACCOUNTED_SPEND error carries the whole list, one list, §5.
    */
   const unaccounted = s?.unaccounted ?? [];
+  const lowered = s?.under_books ?? [];
+  const loweredOn = (l: api.ReconLine) => lowered.filter((u) => u.costing_line_ids.includes(l.costing_line_id));
   const [unaccountedPick, setUnaccountedPick] = React.useState<Record<string, string>>({});
   /** The budget line offered for a cost: the one picked, else the only line of
    *  the sheet that carries the same charge. A person still confirms it. */
@@ -1185,9 +1209,10 @@ function FileSheet() {
           {actionError && <ErrorState message={actionError} />}
 
           {editable &&
-            (s.totals.reasons_missing > 0 || s.totals.proofs_missing > 0 || (s.totals.days_missing ?? 0) > 0 || s.receipt_missing || unaccounted.length > 0) && (
+            (s.totals.reasons_missing > 0 || s.totals.proofs_missing > 0 || (s.totals.days_missing ?? 0) > 0 || s.receipt_missing || unaccounted.length > 0 || lowered.length > 0) && (
               <Callout tone="warn" title={tr("Before It Can Go to Finance")}>
                 <ul className="list-disc pl-5">
+                  {lowered.map((u) => <li key={u.cash_request_id}>{underBooks(u, currency)}</li>)}
                   {unaccounted.length > 0 && (
                     <li>
                       {tn(
@@ -1322,23 +1347,26 @@ function FileSheet() {
                 </thead>
                 <tbody>
                   {lines.map((l) => (
-                    <LineRow
-                      key={l.costing_line_id}
-                      line={l}
-                      editable={editable}
-                      currency={currency}
-                      decimals={decimals}
-                      draft={drafts[l.costing_line_id]}
-                      kept={keeping[l.costing_line_id]}
-                      onDraft={(v) => {
-                        setDrafts((d) => ({ ...d, [l.costing_line_id]: v }));
-                        setKeeping((k) => ({ ...k, [l.costing_line_id]: undefined }));
-                      }}
-                      onCommit={() => commitLine(l)}
-                      onConfirm={() => void saveActual(l, l.actual_ttc)}
-                      onOpen={() => setOpenLine(l.costing_line_id)}
-                      onReason={() => setToExplain([{ id: l.costing_line_id, asked: false }])}
-                    />
+                    <React.Fragment key={l.costing_line_id}>
+                      <LineRow
+                        line={l}
+                        editable={editable}
+                        currency={currency}
+                        decimals={decimals}
+                        draft={drafts[l.costing_line_id]}
+                        kept={keeping[l.costing_line_id]}
+                        noted={loweredOn(l).length > 0}
+                        onDraft={(v) => {
+                          setDrafts((d) => ({ ...d, [l.costing_line_id]: v }));
+                          setKeeping((k) => ({ ...k, [l.costing_line_id]: undefined }));
+                        }}
+                        onCommit={() => commitLine(l)}
+                        onConfirm={() => void saveActual(l, l.actual_ttc)}
+                        onOpen={() => setOpenLine(l.costing_line_id)}
+                        onReason={() => setToExplain([{ id: l.costing_line_id, asked: false }])}
+                      />
+                      <UnderBooksRow under={loweredOn(l)} currency={currency} withFinance={s.status === "SUBMITTED"} />
+                    </React.Fragment>
                   ))}
                 </tbody>
                 <tfoot>
@@ -1642,19 +1670,21 @@ function SettleModal({
   onClose: () => void;
   onSettle: (returned: Record<string, number>) => void;
 }) {
-  const owing = lines.filter((l) => l.outstanding > 0);
-  const [returned, setReturned] = React.useState<Record<string, string>>(() => {
-    // Offered up to what the file still has to account for: cash left on one line
-    // may have paid for another.
-    let left = owed(lines.reduce((s, l) => s + l.outstanding, 0));
-    return Object.fromEntries(
-      owing.map((l) => {
-        const back = Math.min(l.outstanding, left);
-        left = Math.round((left - back) * 100) / 100;
-        return [l.costing_line_id, String(back)];
-      }),
-    );
-  });
+  // Asked up to what the file still has to account for: cash left on one line may
+  // have paid for another, and then nobody has it to hand back.
+  const fileLeft = owed(Math.round(lines.reduce((s, l) => s + l.outstanding, 0) * 100) / 100);
+  const owing = fileLeft > 0 ? lines.filter((l) => l.outstanding > 0) : [];
+  let notPlaced = fileLeft;
+  const due = new Map(
+    owing.map((l) => {
+      const back = Math.min(l.outstanding, notPlaced);
+      notPlaced = Math.round((notPlaced - back) * 100) / 100;
+      return [l.costing_line_id, back];
+    }),
+  );
+  const [returned, setReturned] = React.useState<Record<string, string>>(() =>
+    Object.fromEntries([...due].map(([id, back]) => [id, String(back)])),
+  );
   const total = Object.values(returned).reduce((s, v) => s + Number(v || 0), 0);
   // The server counts all that came back on a line, an earlier settlement's cash included.
   const figures = Object.fromEntries(
@@ -1688,31 +1718,36 @@ function SettleModal({
                 </tr>
               </thead>
               <tbody>
-                {owing.map((l) => (
-                  <tr key={l.costing_line_id} className="border-b border-border/60 last:border-0">
-                    <td className="py-2 pr-3 text-foreground">
-                      {budgetLineName(l)}
-                      {l.returned_amount > 0 && <div className="micro">{tv("{{amount}} handed back before.", { amount: money(l.returned_amount, currency) })}</div>}
-                    </td>
-                    <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">
-                      {money(l.outstanding, currency)}
-                    </td>
-                    <td className="py-2 text-right">
-                      <AmountInput
-                        className="num ml-auto w-[8.5rem] text-right"
-                        value={returned[l.costing_line_id] ?? "0"}
-                        onChange={(v) => setReturned((r) => ({ ...r, [l.costing_line_id]: v }))}
-                        decimals={decimals}
-                        aria-label={tv("Handed back on {{line}}", { line: budgetLineName(l) })}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {owing.map((l) => {
+                  const toAccount = due.get(l.costing_line_id) ?? 0;
+                  const elsewhere = Math.round((l.outstanding - toAccount) * 100) / 100;
+                  return (
+                    <tr key={l.costing_line_id} className="border-b border-border/60 last:border-0">
+                      <td className="py-2 pr-3 text-foreground">
+                        {budgetLineName(l)}
+                        {elsewhere > 0 && <div className="micro">{tv("{{amount}} of its cash paid for other lines.", { amount: money(elsewhere, currency) })}</div>}
+                        {l.returned_amount > 0 && <div className="micro">{tv("{{amount}} handed back before.", { amount: money(l.returned_amount, currency) })}</div>}
+                      </td>
+                      <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">
+                        {money(toAccount, currency)}
+                      </td>
+                      <td className="py-2 text-right">
+                        <AmountInput
+                          className="num ml-auto w-[8.5rem] text-right"
+                          value={returned[l.costing_line_id] ?? "0"}
+                          onChange={(v) => setReturned((r) => ({ ...r, [l.costing_line_id]: v }))}
+                          decimals={decimals}
+                          aria-label={tv("Handed back on {{line}}", { line: budgetLineName(l) })}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="font-medium">
-                  <td className="py-2 pr-3">{tr("Total Handed Back")}</td>
-                  <td />
+                  <td className="py-2 pr-3">{tr("Total")}</td>
+                  <td className="num py-2 pr-3 text-right tabular-nums">{money(fileLeft, currency)}</td>
                   <td className="num py-2 text-right tabular-nums">{money(total, currency)}</td>
                 </tr>
               </tfoot>

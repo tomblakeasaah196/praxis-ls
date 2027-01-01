@@ -876,8 +876,18 @@ export type ReconBlocker = {
   /** Null for what the whole sheet lacks (RECEIPT). */
   costing_line_id: string | null;
   label: string | null;
-  kind: "REASON" | "PROOF" | "DAY" | "RECEIPT";
+  kind: "REASON" | "PROOF" | "DAY" | "RECEIPT" | "BOOKS";
   detail: string;
+};
+
+/** A payment request the sheet accounts for less of than the books already hold, and the lines that were lowered. */
+export type ReconUnderBooks = {
+  cash_request_id: string;
+  cash_request_ref: string | null;
+  justified: number;
+  accounted: number;
+  missing: number;
+  costing_line_ids: string[];
 };
 
 export type ReconStatus = "OPEN" | "SUBMITTED" | "SETTLED";
@@ -937,6 +947,8 @@ export type ReconSheet = {
   unaccounted?: ReconUnaccounted[];
   /** Cash was spent, and no document on the sheet shows it. */
   receipt_missing?: boolean;
+  /** Settled before for more than the sheet now says: it cannot go to Finance until it accounts for it. */
+  under_books?: ReconUnderBooks[];
   /** How far over its budget a line may go without a reason, in the currency of the sheet. */
   allowance: { amount: number };
   blockers?: ReconBlocker[];
