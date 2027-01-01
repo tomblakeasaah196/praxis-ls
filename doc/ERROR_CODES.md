@@ -202,7 +202,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_LOCKED` | 409 | — |
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
+| `BILL_ALREADY_A_PROOF` | — | — |
 | `BILL_ALREADY_ENTERED` | — | — |
+| `BILL_LINE_COVERED` | — | — |
 | `BILL_NUMBER_ALIKE` | — | — |
 | `BONUS_NOT_REACHED` | 409 | — |
 | `BONUS_OFF` | 409 | — |
@@ -299,6 +301,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
 | `CONVERSATION_ELSEWHERE` | 422 | — |
 | `CONVERSATION_GONE` | — | — |
+| `CONVERSATION_SHARED` | — | — |
 | `COPY_ANSWERED` | 409 | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
@@ -312,6 +315,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COPY_TOO_LONG` | 422 | — |
 | `COSTING_EMPTY` | 422 | — |
 | `COSTING_EXISTS` | 409 | — |
+| `COSTING_LINE_NOT_ON_FILE` | 422 | — |
+| `COSTING_LINE_REQUIRED` | — | — |
 | `COSTING_NOT_APPROVED` | 403 | — |
 | `COSTING_NOT_READY` | 422 | — |
 | `COSTING_REQUEST_EXISTS` | — | — |
@@ -522,8 +527,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVITE_FAILED` | 502 | — |
 | `INVITE_NOT_SENT` | 502 | — |
 | `INVOICE_INCOMPLETE` | 422 | — |
+| `INVOICE_IN_PAYABLES` | — | — |
 | `INVOICE_NOT_ISSUED` | 409 | — |
 | `INVOICE_NOT_OPEN` | 422 | — |
+| `INVOICE_ON_OTHER_FILE` | 409 | — |
 | `INVOICE_POSTED` | 422 | — |
 | `IN_CHARGE_INACTIVE` | 422 | — |
 | `IN_USE` | 409 | — |
@@ -576,6 +583,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAILBOX_AUTH_FAILED` | — | — |
 | `MAILBOX_FORBIDDEN` | 403 | — |
 | `MAILBOX_OAUTH_REQUIRED` | — | — |
+| `MAILBOX_SHARED` | — | — |
 | `MAILBOX_UNREACHABLE` | — | — |
 | `MAIL_FROM_MISSING` | 422 | — |
 | `MAIL_ROUTE_TRAPPED` | 422 | — |
@@ -627,8 +635,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
 | `NOTHING_OVERPAID` | — | — |
+| `NOTHING_PAID_YET` | — | — |
 | `NOTHING_RECEIVED` | 422 | — |
 | `NOTHING_REQUESTED` | 409 | — |
+| `NOTHING_SPENT` | 422 | — |
 | `NOTHING_TO_BILL` | — | — |
 | `NOTHING_TO_CONFIRM` | 409 | — |
 | `NOTHING_TO_DECIDE` | 409 | — |
@@ -912,6 +922,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYROLL_NOT_POSTED` | — | — |
 | `PAYSLIP_HIDDEN` | — | — |
 | `PAYSLIP_NOT_ISSUED` | 422 | — |
+| `PAY_HIDDEN` | — | — |
 | `PAY_THROUGH_REQUEST` | — | — |
 | `PDF_TIMEOUT` | 503 | — |
 | `PERIOD_CLOSED` | — | — |
@@ -1309,6 +1320,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VALIDATOR_NOT_LINE_MANAGER` | — | — |
 | `VARIANCE_UNEXPLAINED` | — | — |
 | `VAT_REASON_REQUIRED` | 422 | — |
+| `VAT_TOO_HIGH` | 422 | — |
 | `VAT_TOTAL_MISMATCH` | — | — |
 | `VAULT_DOC_FOREIGN` | 422 | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | — |

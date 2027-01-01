@@ -17,14 +17,13 @@
  * 27/12/2026). Only an approved draft is sent; a change after approval takes the
  * approval and our signature off. A sent quotation is revised into a new version.
  *
- * Record Acceptance, Revise and Revoke are irreversible, so each says what it
- * does first: Revise and Revoke in a `useConfirm()`, Record Acceptance in the
- * window that asks for its proof (accept-dialog.tsx).
+ * Its buttons are the shared worksheet's (quotation-actions.tsx): Approve and
+ * Reject for whoever it waits for, one next step for everybody else.
  */
 import * as React from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import type { QuotationLanguage } from "@shared";
-import { lineMoney, quotation as shared, transitionActions } from "@praxis/shared";
+import { lineMoney, quotation as shared } from "@praxis/shared";
 import { tr, trc, tv } from "@/lib/i18n";
 import { costingName } from "@/lib/record-label";
 import { pageShell } from "@/lib/layout";
@@ -38,19 +37,18 @@ import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { Tabs } from "@/components/ui/tabs";
-import { MoreMenu } from "@/components/ui/more-menu";
-import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { DraftBanner } from "@/components/ui/draft-banner";
-import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { CurrencySelect } from "@/components/currency-select";
 import { RecordDetails } from "@/components/record-details";
-import { useCan, useCanMove } from "@/lib/route-access";
+import { WorksheetHeader } from "@/components/worksheet";
+import { approvalTurn } from "@/lib/approval-state";
+import { useCan } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
 import { useFormDraft } from "@/lib/form-draft";
 import { useFamilyRegistry } from "@/lib/client-families-state";
@@ -63,17 +61,10 @@ import { usePaperLanguage } from "@/lib/paper-languages";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import { asksVatReason } from "@/lib/vat";
 import {
-  convertQuotation,
-  downloadQuotationPdf,
   getQuotation,
-  proFormaHref,
   quotationHref,
-  reviseQuotation,
-  revokeQuotationLink,
-  shareQuotation,
   submitQuotationForApproval,
   updateQuotation,
-  withdrawQuotationApproval,
   type FromCostingPreview,
   type Quotation,
   type QuotationPatch,
@@ -81,22 +72,17 @@ import {
 import { headingLabel, resolveHeading } from "@/lib/client-headings";
 import { SignatureSides } from "@/features/operations/paper-signatures";
 import { requestHref } from "@/features/sales/old-links";
-import { SignDocumentModal } from "@/features/vault/sign-document";
 import { ImportCostingDialog } from "./quotation-lines";
 import { QuotationRate } from "./quotation-rate";
 import { cleanLines, linesAtCost, partyName, toQLine, useCopy } from "./quotation-model";
-import { Accepted, AcceptDialog } from "./accept-dialog";
-import { ProFormaDialog } from "./pro-forma-dialog";
-import { DepositInvoiceDialog } from "@/features/finance/deposit-invoice-dialog";
-import { startFrom } from "@/lib/deposit-invoice-api";
-import { useDepositRights } from "@/features/finance/deposit-views";
-import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
+import { Accepted } from "./accept-dialog";
+import { QuotationActions } from "./quotation-actions";
+import { QuotationPreview } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
 import { importLines, type Sheet } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
 
 type Lang = "EN" | "FR";
-type DialogKind = null | "send" | "sign" | "accept" | "pro-forma" | "deposit" | "decline" | "views" | "import";
 type Tab = "worksheet" | "margin" | "preview";
 
 /** A long quotation is document-sized; the shared cap would drop its rescue copy. */
@@ -125,15 +111,10 @@ const sheetOf = (q: Quotation, decimals: number): Sheet => ({
 const bodyOf = (s: Sheet) => ({ lines: cleanLines(s.lines), family_order: s.familyOrder, family_billing: s.billing, family_prices: s.prices, family_units: s.units });
 
 function QuotationEditor({ id }: { id: string }) {
-  const navigate = useNavigate();
   const toast = useToast();
   const can = useCan("MOD-27");
-  // The signature engine is the Vault's: signing for the company is `approve` there.
-  const canSign = useCan("MOD-64");
-  const mayMove = useCanMove("MOD-27", transitionActions.quotationTransition);
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
-  const copy = useCopy();
   const copyNotes = useCopy("notes");
   const decimalsOf = useDecimalsOf();
   // Read when a quotation arrives: the currency table arriving later loads nothing again.
@@ -146,8 +127,7 @@ function QuotationEditor({ id }: { id: string }) {
   const registry = useFamilyRegistry();
   const [dirty, setDirty] = React.useState(false);
   const [tab, setTab] = React.useState<Tab>("worksheet");
-  const [dialog, setDialog] = React.useState<DialogKind>(null);
-  const deposits = useDepositRights();
+  const [importing, setImporting] = React.useState(false);
   /** The families open in the worksheet, and whether the reasons for no VAT were asked for. */
   const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
   const [reasonsAsked, setReasonsAsked] = React.useState(false);
@@ -285,6 +265,11 @@ function QuotationEditor({ id }: { id: string }) {
     }
     // Asked of the lines the server will hold: an empty one at the end is not a charge.
     const kept = cleanLines(lines);
+    if (kept.length === 0) {
+      setTab("worksheet");
+      toast.info(tr("Add at least one line before sending this quotation for approval."));
+      return;
+    }
     if (toSave && !(await save(bodyOf(sheet)))) return;
     // A line of a family sold at one price comes to its share, not to its price for one.
     const shares = lines.filter((l) => l.label.trim());
@@ -317,146 +302,14 @@ function QuotationEditor({ id }: { id: string }) {
     await act(() => submitQuotationForApproval(id), tr("Sent for approval"));
   }
 
-  async function onWithdraw() {
-    const ok = await confirm({
-      title: tr("Withdraw from approval?"),
-      body: tr("The approval request is cancelled and you can change the quotation again. Send it for approval when it is ready."),
-      confirmLabel: tr("Withdraw"),
-      cancelLabel: tr("Keep Waiting"),
-    });
-    if (!ok) return;
-    await act(() => withdrawQuotationApproval(id), tr("Withdrawn from approval"));
-  }
-
-  async function onRevise() {
-    if (!q) return;
-    const ok = await confirm({
-      title: tv("Revise {{number}} into version {{next}}?", { number: q.doc_number || tr("this quotation"), next: (q.version || 1) + 1 }),
-      body: tr("A draft copy opens with the same lines, notes and terms, to be approved again. Sending it withdraws this version and its link."),
-      confirmLabel: tr("Revise Quotation"),
-    });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      const next = await reviseQuotation(id);
-      navigate(quotationHref(next.quotation_id));
-    } catch (e) {
-      toast.error(errMsg(e));
-      setBusy(false);
-    }
-  }
-
-  async function onRevoke() {
-    if (!q) return;
-    const ok = await confirm({
-      title: tr("Revoke the link?"),
-      body: `${party}: ${tr("the link stops working at once, for everyone who has it.")}`,
-      confirmLabel: tr("Revoke Link"),
-      cancelLabel: tr("Keep It"),
-      destructive: true,
-    });
-    if (!ok) return;
-    await act(() => revokeQuotationLink(id), tr("Link revoked"));
-  }
-
-  async function onCopyLink() {
-    if (!q) return;
-    // The token is shown once and stored only as a hash, so copying a link
-    // means making a new one, which retires the one already sent.
-    if (q.share_active) {
-      const ok = await confirm({
-        title: tr("Make a new link?"),
-        body: tr("The new link is copied, and the one already sent stops working."),
-        confirmLabel: tr("Make New Link"),
-      });
-      if (!ok) return;
-    }
-    setBusy(true);
-    try {
-      const out = await shareQuotation(id);
-      await copy(out.url);
-      await load();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   /** The worksheet with a costing's lines in the place of its own, the prices typed for its families kept where they can be. */
   const imported = (p: FromCostingPreview) => {
     const decimals = decimalsOf(ccy);
     return importLines(sheet, p.lines.map((l) => toQLine(l, decimals)), { registry, taxCodes: tax.codes, decimals });
   };
 
-  const answerable = status === "SENT" && !superseded;
   const approved = q.approval_state === "APPROVED";
   const accepted = ["ACCEPTED", "CONVERTED"].includes(status);
-  let primary: React.ReactNode = null;
-  if (status === "DRAFT" && !superseded) {
-    if (pending && can("edit")) {
-      primary = (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void onWithdraw()}>
-          {tr("Withdraw")}
-        </Button>
-      );
-    } else if (q.awaits_our_signature) {
-      primary = canSign("approve") ? (
-        <Button size="sm" disabled={toSave || busy} title={toSave ? tr("Save the worksheet first") : undefined} onClick={() => setDialog("sign")}>
-          {tr("Sign")}
-        </Button>
-      ) : null;
-    } else if (approved && mayMove("SENT")) {
-      primary = (
-        <Button size="sm" disabled={toSave || busy} title={toSave ? tr("Save the worksheet first") : undefined} onClick={() => setDialog("send")}>
-          {tr("Send")}
-        </Button>
-      );
-    } else if (!approved && can("edit")) {
-      primary = (
-        <Button size="sm" disabled={busy || lines.length === 0} onClick={() => void onSubmitForApproval()}>
-          {tr("Send for Approval")}
-        </Button>
-      );
-    }
-  } else if (status === "SENT" && !superseded && mayMove("SENT")) {
-    primary = (
-      <Button size="sm" disabled={busy} onClick={() => setDialog("send")}>
-        {tr("Send Again")}
-      </Button>
-    );
-  } else if (accepted) {
-    // The paper to pay on (BIL-01). The deposit is asked for once, then changed beside the paper.
-    primary = (
-      <Button size="sm" disabled={busy} onClick={() => (can("edit") && !q.deposit_asked?.basis ? setDialog("pro-forma") : navigate(proFormaHref(id)))}>
-        {tr("Pro Forma")}
-      </Button>
-    );
-  }
-
-  const menu = (
-    <MoreMenu label={tr("Quotation actions")}>
-      <DropdownItem onSelect={() => void downloadQuotationPdf(id, language, q.doc_number || "quotation").catch((e) => toast.error(errMsg(e)))}>
-        {tr("Download PDF")}
-      </DropdownItem>
-      {q.sent_at ? <DropdownItem onSelect={() => setDialog("views")}>{tr("Views")}</DropdownItem> : null}
-      {accepted && q.dossier_id && deposits.ask ? <DropdownItem onSelect={() => setDialog("deposit")}>{tr("Ask for a Deposit")}</DropdownItem> : null}
-      {status === "SENT" && !superseded && can("edit") ? <DropdownItem onSelect={() => void onCopyLink()}>{tr("Copy Link")}</DropdownItem> : null}
-      {answerable && can("approve") ? <DropdownItem onSelect={() => setDialog("accept")}>{tr("Record Acceptance")}</DropdownItem> : null}
-      {answerable && mayMove("REJECTED") ? <DropdownItem onSelect={() => setDialog("decline")}>{tr("Record Decline")}</DropdownItem> : null}
-      {["SENT", "REJECTED", "EXPIRED"].includes(status) && !q.open_revision_id && can("create") ? (
-        <DropdownItem onSelect={() => void onRevise()}>{tr("Revise")}</DropdownItem>
-      ) : null}
-      {status === "ACCEPTED" && can("edit") ? (
-        <DropdownItem onSelect={() => void act(() => convertQuotation(id), tr("Invoice draft created"))}>{tr("Create Invoice Draft")}</DropdownItem>
-      ) : null}
-      {q.share_active && can("edit") ? (
-        <DropdownItem destructive onSelect={() => void onRevoke()}>
-          {tr("Revoke Link")}
-        </DropdownItem>
-      ) : null}
-    </MoreMenu>
-  );
 
   // Why the language cannot change, said beside the switch: it is never dead without a reason.
   const languageLock =
@@ -499,9 +352,8 @@ function QuotationEditor({ id }: { id: string }) {
         </Callout>
       ) : null}
       {status === "DRAFT" && pending ? (
-        <Callout tone="info" title={tr("Waiting for approval.")}>
-          {tr("It is locked while the approver decides. Withdraw it to change it.")}
-        </Callout>
+        // Whose turn it is, by name: nobody is left to wonder (APP-50).
+        <Callout tone="info" title={approvalTurn(q.approval ?? { waits_for: null, may_decide: false })} />
       ) : null}
       {status === "DRAFT" && q.approval_state && q.loss_reason ? (
         <Callout tone="warn" title={tr("Priced at or below its cost.")}>
@@ -555,7 +407,7 @@ function QuotationEditor({ id }: { id: string }) {
           <h2 id="q-lines" className="text-base font-semibold">{tr("Worksheet")}</h2>
           {editable ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => setDialog("import")}>
+              <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
                 {tr("Import From Costing")}
               </Button>
               <Button size="sm" disabled={!toSave} onClick={() => void save(bodyOf(sheet))}>
@@ -662,16 +514,19 @@ function QuotationEditor({ id }: { id: string }) {
 
   return (
     <section className={pageShell.wide}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Quotations" to="/sales/quotations" />}
+      <div className="micro mb-3">
+        <HubCrumb area="Quotations" to="/sales/quotations" />
+      </div>
+      <WorksheetHeader
         title={`${q.doc_number || tr("Draft Quotation")}${q.version > 1 ? ` v${q.version}` : ""}`}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
+        titleClassName={q.doc_number ? "num" : undefined}
+        pills={
+          <>
             {/* Once sent for approval, that alone, as on a transit order. */}
-            {status === "DRAFT" && q.approval_state === "PENDING" ? null : <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>}
+            {pending ? null : <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>}
             {status === "DRAFT" && q.approval_state ? <Pill tone={approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
             {!oneLanguage && (
-              <div className="flex items-center gap-1">
+              <span className="flex items-center gap-1">
                 {/* Locked, the language it is in stays readable and the other one is greyed. */}
                 <Segmented
                   label={tr("Language")}
@@ -680,41 +535,51 @@ function QuotationEditor({ id }: { id: string }) {
                   onChange={(v) => editable && void save({ language: v })}
                 />
                 {languageLock ? <InfoHint label={tr("About the language")}>{languageLock}</InfoHint> : null}
-              </div>
+              </span>
             )}
-            {/* One piece: on a phone the menu never falls to a line of its own. */}
-            <div className="flex items-center gap-2">
-              {primary}
-              {menu}
-            </div>
-          </div>
+          </>
+        }
+        subtitle={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+            {q.lead ? (
+              <AccessLink to={`/sales/leads/${q.lead.lead_id}`} whenDenied="text" className="font-medium text-primary-ink underline">
+                {party}
+              </AccessLink>
+            ) : (
+              <span className="font-medium text-foreground">{party}</span>
+            )}
+            {q.quote_request ? (
+              <AccessLink to={requestHref(q.quote_request.lead_id, q.quote_request.quote_request_id)} whenDenied="text" className="text-primary-ink underline">
+                {q.quote_request.public_ref || q.quote_request.title || tr("Request")}
+              </AccessLink>
+            ) : null}
+            {q.costing ? (
+              <AccessLink to={`/costing/costing/${q.costing.costing_id}`} whenDenied="text" className="text-primary-ink underline">
+                {q.costing.doc_number ? `${trc("Costing", "sheet")} ${q.costing.doc_number}` : costingName()}
+              </AccessLink>
+            ) : null}
+            {q.valid_until ? <span>{`${tr("Valid until")} ${dateFmt(q.valid_until)}`}</span> : null}
+            {status === "SENT" && !superseded ? <span>{tr("Waiting for the client's answer")}</span> : null}
+            {q.viewed_at ? <span>{`${tr("Viewed")} ${dateFmt(q.viewed_at)}`}</span> : q.sent_at ? <span>{tr("Not viewed yet")}</span> : null}
+          </span>
+        }
+        actions={
+          <QuotationActions
+            q={q}
+            language={language}
+            unsaved={toSave}
+            busy={busy}
+            onSave={() => save(bodyOf(sheet))}
+            onSubmit={() => void onSubmitForApproval()}
+            act={act}
+            onChanged={() => void load()}
+            onSent={adopt}
+          />
         }
       />
-
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        {q.lead ? (
-          <AccessLink to={`/sales/leads/${q.lead.lead_id}`} whenDenied="text" className="font-medium text-primary-ink underline">
-            {party}
-          </AccessLink>
-        ) : (
-          <span className="font-medium text-foreground">{party}</span>
-        )}
-        {q.quote_request ? (
-          <AccessLink to={requestHref(q.quote_request.lead_id, q.quote_request.quote_request_id)} whenDenied="text" className="text-primary-ink underline">
-            {q.quote_request.public_ref || q.quote_request.title || tr("Request")}
-          </AccessLink>
-        ) : null}
-        {q.costing ? (
-          <AccessLink to={`/costing/costing/${q.costing.costing_id}`} whenDenied="text" className="text-primary-ink underline">
-            {q.costing.doc_number ? `${trc("Costing", "sheet")} ${q.costing.doc_number}` : costingName()}
-          </AccessLink>
-        ) : null}
-        {q.valid_until ? <span>{`${tr("Valid until")} ${dateFmt(q.valid_until)}`}</span> : null}
-        {q.viewed_at ? <span>{`${tr("Viewed")} ${dateFmt(q.viewed_at)}`}</span> : q.sent_at ? <span>{tr("Not viewed yet")}</span> : null}
-        <span className="ml-auto" role="status" aria-live="polite">
-          {saving === "saving" ? tr("Saving…") : saving === "saved" ? tr("Saved") : dirty ? tr("Not saved yet") : ""}
-        </span>
-      </div>
+      <p className="mb-3 mt-2 min-h-5 text-right text-sm text-muted-foreground" role="status" aria-live="polite">
+        {saving === "saving" ? tr("Saving…") : saving === "saved" ? tr("Saved") : dirty ? tr("Not saved yet") : ""}
+      </p>
       {saving === "error" && saveError ? <ErrorState message={saveError} /> : null}
       <div className="mb-4 space-y-2">
         {draft.pending ? (
@@ -759,41 +624,9 @@ function QuotationEditor({ id }: { id: string }) {
 
       <RecordDetails kind="quotation" id={id} readWith={q} className="mt-6" />
 
-      <SendDialog open={dialog === "send"} onClose={() => setDialog(null)} q={q} language={language} onSent={(r) => adopt(r.quotation)} />
-      <SignDocumentModal
-        open={dialog === "sign"}
-        entityRef={`quotation:${id}`}
-        docType="QUOTATION"
-        reasonCode="APPROVED"
-        onClose={() => setDialog(null)}
-        onSaved={() => void load()}
-      />
-      <AcceptDialog
-        open={dialog === "accept"}
-        onClose={() => setDialog(null)}
-        q={q}
-        onDone={() => {
-          setDialog(null);
-          toast.success(tr("Acceptance recorded"));
-          void load();
-        }}
-      />
-      <ProFormaDialog open={dialog === "pro-forma"} onClose={() => setDialog(null)} q={q} opens onSaved={() => navigate(proFormaHref(id))} />
-      <DepositInvoiceDialog open={dialog === "deposit"} start={startFrom(q)} onClose={() => setDialog(null)} />
-      <DeclineDialog
-        open={dialog === "decline"}
-        onClose={() => setDialog(null)}
-        q={q}
-        onDone={() => {
-          setDialog(null);
-          toast.success(tr("Decline recorded"));
-          void load();
-        }}
-      />
-      <ViewsDialog open={dialog === "views"} onClose={() => setDialog(null)} q={q} />
       <ImportCostingDialog
-        open={dialog === "import"}
-        onClose={() => setDialog(null)}
+        open={importing}
+        onClose={() => setImporting(false)}
         prices={(p) => {
           const { kept, cleared } = imported(p);
           const name = (key: string) => {
@@ -803,7 +636,7 @@ function QuotationEditor({ id }: { id: string }) {
           return { kept: kept.map(name), cleared: cleared.map(name) };
         }}
         onImport={(p) => {
-          setDialog(null);
+          setImporting(false);
           void save({ ...bodyOf(imported(p).sheet), costing_id: p.costing.costing_id, margin_percent: null });
         }}
       />

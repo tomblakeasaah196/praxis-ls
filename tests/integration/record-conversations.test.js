@@ -187,4 +187,20 @@ d("a paper sent inside a conversation", () => {
     const kept = await one("SELECT t.subject, m.has_attachment FROM email_message m JOIN email_thread t USING (email_thread_id) WHERE m.subject = $1", [`Transit order TRO-9 ${tag}`]);
     expect(kept).toEqual({ subject: `Transit order TRO-9 ${tag}`, has_attachment: true });
   });
+
+  test("a record's own window: to several people, with copies, in the conversation or from the mailbox", async () => {
+    const emailWindow = require("../../src/modules/mail/mail/email-window");
+    const ctx = { actor: person.ops, mail: (fn) => fn(c), env: "live", slug: null };
+    const email = { to: [AMA, `second.${tag}@client.test`], subject: `Your papers ${tag}`, html: "<p>Hello</p>", text: "Hello" };
+    left.length = 0;
+    const choice = { conversation_id: thread.latest, cc: [`boss.${tag}@client.test`, AMA] };
+    const into = await emailWindow.chosen({ ctx, choice });
+    await emailWindow.post(c, { ctx, choice, into, sendPoint: "employee.documents_requested", email });
+    expect(left[0]).toMatchObject({ to: email.to, cc: [`boss.${tag}@client.test`], subject: `Re: Invoice question ${tag}` });
+    const own = { from_connection_id: box.mine, subject: `Mine ${tag}` };
+    await emailWindow.post(c, { ctx, choice: own, into: await emailWindow.chosen({ ctx, choice: own }), sendPoint: "employee.documents_requested", email });
+    expect(left[1]).toMatchObject({ to: email.to, subject: `Mine ${tag}` });
+    await expect(emailWindow.chosen({ ctx, choice: { from_connection_id: box.theirs } })).rejects.toMatchObject({ code: "MAILBOX_FORBIDDEN" });
+    expect(conversations.addressesOf(`${AMA},not one, "x"@,`)).toEqual([AMA]);
+  });
 });

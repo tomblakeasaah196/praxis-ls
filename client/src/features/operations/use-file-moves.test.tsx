@@ -193,7 +193,7 @@ describe("moving a file", () => {
     expect(await within(asked).findByText("A cancelled file cannot be opened again.")).toBeInTheDocument();
     const why = within(asked).getByRole("textbox", { name: /Why Is It Being Cancelled/ });
     await user.type(why, "The client withdrew the booking");
-    await user.click(within(asked).getByRole("button", { name: "Cancel the File" }));
+    await user.click(within(asked).getByRole("button", { name: "Cancel File" }));
     expect(await within(asked).findByText("This file was already cancelled.")).toBeInTheDocument();
     expect(why).toHaveValue("The client withdrew the booking");
     expect(onMoved).not.toHaveBeenCalled();

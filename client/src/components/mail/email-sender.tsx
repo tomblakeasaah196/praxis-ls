@@ -84,11 +84,17 @@ export function Recipients({
   onSubject,
   errors,
   many = false,
+  to = true,
+  copiesAbout,
 }: {
   sender: Sender;
   people: RecipientsOf;
   /** To takes several people, as a request for documents does. */
   many?: boolean;
+  /** False where the window says itself whom it writes to; "optional" where it may write to nobody. */
+  to?: boolean | "optional";
+  /** What people in copy get, where it is not the whole email. */
+  copiesAbout?: string;
   /** The record's own people, offered in Cc. */
   extra?: ExtraRecipient[];
   /** The subject of a new email; a conversation has its own. */
@@ -101,16 +107,16 @@ export function Recipients({
   const joined = sender.conversation;
   return (
     <>
-      {many ? (
-        <Field label={tr("To")} htmlFor={`${id}-to`} required error={errors.to}>
+      {!to ? null : many ? (
+        <Field label={tr("To")} htmlFor={`${id}-to`} required={to === true} error={errors.to}>
           <RecipientField id={`${id}-to`} value={people.to} onChange={(to) => people.set({ to })} extra={extra} search={search} />
         </Field>
       ) : (
-        <Field label={tr("To")} required error={errors.to}>
+        <Field label={tr("To")} required={to === true} error={errors.to}>
           <Input type="email" value={people.to} onChange={(e) => people.set({ to: e.target.value })} autoComplete="off" />
         </Field>
       )}
-      <Field label={tr("Cc")} htmlFor={`${id}-cc`} error={errors.cc}>
+      <Field label={tr("Cc")} htmlFor={`${id}-cc`} about={copiesAbout} error={errors.cc}>
         <RecipientField id={`${id}-cc`} value={people.cc} onChange={(cc) => people.set({ cc })} extra={extra} search={search} />
       </Field>
       {sender.attach ? null : (

@@ -24,12 +24,16 @@ import { Modal } from "@/components/ui/modal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { EmailWindowFields } from "@/components/mail/email-window";
+import { useEmailWindow, type EmailOpening } from "@/components/mail/use-email-window";
 import { deliveryLines, type DeliveryPerson } from "./client-message-delivery";
 import { serverWords } from "@/lib/server-words";
 
 export type { DeliveryPerson, DeliveryState } from "./client-message-delivery";
 
 type Recipient = { email: string; full_name: string | null; signed_in: boolean; emails_off: boolean };
+type MessageWindow = { recipients: Recipient[]; email: EmailOpening & { refs: string[] } };
+type MessageToSend = { message_id: string; body: string; created_at: string };
 
 export function DeliveryLine({ people }: { people: DeliveryPerson[] | undefined | null }) {
   const lines = deliveryLines(people);
@@ -50,39 +54,51 @@ function mintKey(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-export function SendByEmailDialog({
-  message,
-  onClose,
-  onSent,
-}: {
-  message: { message_id: string; body: string; created_at: string } | null;
-  onClose: () => void;
-  onSent: () => void;
-}) {
-  const toast = useToast();
-  const id = message?.message_id || null;
-  const recipients = useResource(
-    () => (id ? tenant<{ recipients: Recipient[] }>(`/portal/chat/messages/${id}/recipients`) : Promise.resolve({ recipients: [] })),
-    [id],
-    { fresh: true },
+/** One team message, by email now, to the client's people who can see its conversation. */
+export function SendByEmailDialog({ message, ...rest }: { message: MessageToSend | null; onClose: () => void; onSent: () => void }) {
+  // By message: a second one opens on its own people, mailbox and key.
+  return message ? <SendMessage key={message.message_id} message={message} {...rest} /> : null;
+}
+
+function SendMessage({ message, onClose, onSent }: { message: MessageToSend; onClose: () => void; onSent: () => void }) {
+  const path = `/portal/chat/messages/${message.message_id}/recipients`;
+  const { data, loading, error } = useResource(() => tenant<MessageWindow>(path), [path], { fresh: true });
+  if (data?.recipients.length) return <MessageForm message={message} opening={data} onClose={onClose} onSent={onSent} />;
+  return (
+    <Modal open onClose={onClose} title={tr("Send by Email")}>
+      <div className="grid gap-3">
+        <Quoted message={message} />
+        {loading ? <LoadingRow /> : error ? <ErrorState message={error} /> : (
+          <p className="text-sm text-muted-foreground">{tr("Nobody at the client can see this conversation yet: give them portal access first.")}</p>
+        )}
+      </div>
+    </Modal>
   );
-  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+}
+
+const Quoted = ({ message }: { message: MessageToSend }) => (
+  <blockquote className="max-h-32 overflow-y-auto rounded-lg border-l-2 border-primary bg-muted px-3 py-2 text-sm text-foreground">
+    <p className="whitespace-pre-wrap break-words">{message.body || tr("(a file or a location)")}</p>
+    <p className="mt-1 text-[11px] text-muted-foreground">{dateTimeFmt(message.created_at)}</p>
+  </blockquote>
+);
+
+function MessageForm({ message, opening, onClose, onSent }: { message: MessageToSend; opening: MessageWindow; onClose: () => void; onSent: () => void }) {
+  const toast = useToast();
+  const list = opening.recipients;
+  const everybody = React.useMemo(() => list.map((r) => r.email.toLowerCase()), [list]);
+  // Everyone who can see the conversation, pre-ticked.
+  const [picked, setPicked] = React.useState<Set<string>>(() => new Set(everybody));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const key = React.useMemo(() => (id ? mintKey() : ""), [id]);
-  const list = recipients.data?.recipients || [];
-
-  // Everyone who can see the conversation, pre-ticked.
-  React.useEffect(() => {
-    setPicked(new Set(list.map((r) => r.email.toLowerCase())));
-    setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipients.data]);
-
-  if (!message) return null;
+  const [key] = React.useState(mintKey);
+  const to = everybody.filter((e) => picked.has(e));
+  const email = useEmailWindow({ opening: opening.email, to: everybody[0], only: to });
 
   async function send() {
-    const body = { recipients: [...picked], request_key: key };
+    const mail = email.choice();
+    if (!mail) return;
+    const body = { recipients: to, request_key: key, mail };
     const ok = clientPortal.messageEmail.safeParse(body);
     if (!ok.success) {
       setError(serverWords(ok.error.issues[0]?.message) || tr("Choose who receives it."));
@@ -91,7 +107,7 @@ export function SendByEmailDialog({
     setBusy(true);
     setError(null);
     try {
-      const out = await tenant<{ emailed: string[]; already: string[] }>(`/portal/chat/messages/${message!.message_id}/email`, {
+      const out = await tenant<{ emailed: string[]; already: string[] }>(`/portal/chat/messages/${message.message_id}/email`, {
         method: "POST",
         body: ok.data,
       });
@@ -117,22 +133,14 @@ export function SendByEmailDialog({
           <Button variant="outline" onClick={onClose}>
             {tr("Cancel")}
           </Button>
-          <Button loading={busy} disabled={!picked.size || recipients.loading} onClick={() => void send()}>
+          <Button loading={busy} disabled={!to.length} onClick={() => void send()}>
             {tr("Send Email")}
           </Button>
         </div>
       }
     >
       <div className="grid gap-3">
-        <blockquote className="max-h-32 overflow-y-auto rounded-lg border-l-2 border-primary bg-muted px-3 py-2 text-sm text-foreground">
-          <p className="whitespace-pre-wrap break-words">{message.body || tr("(a file or a location)")}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">{dateTimeFmt(message.created_at)}</p>
-        </blockquote>
-        {recipients.loading ? <LoadingRow /> : null}
-        {recipients.error ? <ErrorState message={recipients.error} /> : null}
-        {!recipients.loading && !list.length && !recipients.error ? (
-          <p className="text-sm text-muted-foreground">{tr("Nobody at the client can see this conversation yet: give them portal access first.")}</p>
-        ) : null}
+        <Quoted message={message} />
         <ul className="grid gap-2" aria-label={tr("Recipients")}>
           {list.map((r) => {
             const k = r.email.toLowerCase();
@@ -159,6 +167,13 @@ export function SendByEmailDialog({
             );
           })}
         </ul>
+        <EmailWindowFields
+          email={email}
+          refs={opening.email.refs.join(",")}
+          to={false}
+          copiesAbout={tr("With somebody in copy, or in a conversation, everybody ticked is on the same email. Otherwise each of them gets their own.")}
+          disabled={busy}
+        />
         {error ? <ErrorState message={error} /> : null}
       </div>
     </Modal>

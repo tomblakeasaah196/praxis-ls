@@ -13,6 +13,7 @@
 import type * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
@@ -83,7 +84,7 @@ const sheet = (status: string) => ({
   blocked_reason: null,
   lines: [LINE],
   documents: [],
-  allowance: { amount: 1000, percent: 2 },
+  allowance: { amount: 1000 },
   blockers: [],
   totals: {
     budget_ttc: 119250, committed: 119250, disbursed: 119250, actual_ttc: 119250,
@@ -104,6 +105,9 @@ async function reconButtons(status: string, actions: Who) {
   });
   await screen.findAllByText("Port Charges");
   const names = screen.queryAllByRole("button").map((b) => b.textContent?.trim() || "");
+  // And what waits behind the three dots.
+  await userEvent.click(screen.getByRole("button", { name: "Reconciliation actions" }));
+  names.push(...(await screen.findAllByRole("menuitem")).map((i) => i.textContent?.trim() || ""));
   unmount();
   return names;
 }

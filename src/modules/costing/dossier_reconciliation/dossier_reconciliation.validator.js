@@ -42,12 +42,22 @@ const schemas = {
     costing_line_ids: z.array(UUID).min(1).max(200),
   }),
 
+  sameDay: z.object({ spent_on: ISO_DATE }).strict(),
+
   attachDocument: z.object({
     doc_id: UUID,
     note: z.string().trim().max(500).optional(),
     // What this document proves of the line, in the currency of the sheet: asked
     // when a line has several, so an invoice can be checked bill by bill (BIL-05).
     amount: MONEY.nullish(),
+    // A supplier's invoice, and not a receipt: whose, its number, and the VAT it
+    // shows for this line (INV-61).
+    invoice: z.object({
+      supplier_id: UUID,
+      supplier_ref: z.string().trim().min(1).max(120),
+      invoice_date: ISO_DATE.nullish(),
+      vat_amount: MONEY.nullish(),
+    }).strict().nullish(),
   }),
 
   submit: z.object({ note: z.string().trim().max(2000).optional() }),
@@ -103,6 +113,7 @@ module.exports = {
   mapUnaccounted: mw("mapUnaccounted"),
   patchLine: mw("patchLine"),
   applyReason: mw("applyReason"),
+  sameDay: mw("sameDay"),
   attachDocument: mw("attachDocument"),
   submit: mw("submit"),
   reject: mw("reject"),

@@ -266,7 +266,8 @@ export function DataList<T extends Record<string, unknown>>({
   /**
    * The ONE button a row may carry, where doc/FRONTEND_GUIDE.md §3.2 allows one:
    * the next step of a record nobody has started, a flag's first action. It is
-   * drawn at the end of the row, and at the foot of the card on a phone.
+   * drawn at the end of the row, in view however wide the table is, and at the
+   * foot of the card on a phone.
    * Everything else a person can do to the record is on its own page. Null for
    * a row that has none; the column goes when no row on the page has one.
    */
@@ -375,6 +376,7 @@ export function DataList<T extends Record<string, unknown>>({
           sticky={sticky}
           freezeFirstColumn={freezeFirstColumn}
           maxHeight={maxHeight}
+          containerClassName={columns === shown ? undefined : "table-action"}
         >
           <THead>
             <TR>

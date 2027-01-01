@@ -165,7 +165,8 @@ const ALLOW_LOCAL_SCHEMA = {
   "src/modules/vault/signature_request/signature_request.validator.js":
     "Send for Signature: `signatory`, the person named in the window, is "
     + "`@praxis/shared` partySignatory.named, the rule every Send window and the "
-    + "Signatories tab use. The rest of the request is this API's own, and the "
+    + "Signatories tab use; the choices of the email window are emailWindow.choice "
+    + "(MAI-40). The rest of the request is this API's own, and the "
     + "override cap is read here by tests/security/signature-signing-wiring.",
   // The Learning library: every body is the shared schema. What is local is
   // the ids in the address and ?as=download, which no form posts.
@@ -261,6 +262,16 @@ const ALLOW_LOCAL_SCHEMA = {
     + "document are `@praxis/shared` fileClosing.advance / "
     + "fileClosing.stageDocument. Templates, stages, the promised date and the "
     + "public details have never been shared and are still declared here.",
+  "src/modules/hr/hr_contract/hr_contract.validator.js":
+    "Partly migrated (MAI-40). What the sender chose at the top of the email "
+    + "window (From, the conversation, the copies, the subject) is "
+    + "`@praxis/shared` emailWindow.choice, the same for every window that "
+    + "writes to somebody outside. The contract's own shapes (terms, clauses, "
+    + "templates, signing) have never been shared and are still declared here.",
+  "src/modules/sales/inbound_intake/inbound_intake.validator.js":
+    "Partly migrated (MAI-40). The choices of the email window are "
+    + "`@praxis/shared` emailWindow.choice. The website message's own shapes "
+    + "have never been shared and are still declared here.",
   "src/modules/portal_auth/portal_auth.validator.js":
     "Partly migrated (meeting 6, PR 2). The portal's quote request and its "
     + "document upload are `@praxis/shared` quoteRequest.portalCreate / "

@@ -120,21 +120,39 @@ export const chooseConversation = () => tr("Choose a conversation, or untick the
 
 type Addresses = { to: string; cc: string; bcc: string };
 
-/** Whom an answer in this conversation goes to; `prefer` are people we hold on file, the first of them there is written to. */
-export function answered(conversation: MailConversation, was: Addresses, prefer: string[] = []): Addresses {
+/**
+ * Whom an answer in this conversation goes to; `prefer` are people we hold on file, the first of them there is written to.
+ * `only`: the window says itself whom it writes to, and the rest of the conversation is in copy.
+ */
+export function answered(conversation: MailConversation, was: Addresses, prefer: string[] = [], only?: string | string[]): Addresses {
   const on = [...(conversation.to ?? []), ...(conversation.cc ?? [])];
   const there = new Set([...on, ...conversation.participants].map(lower));
-  const to = [was.to, ...prefer].find((a) => a && there.has(lower(a))) ?? conversation.to?.[0] ?? was.to;
-  return { to, cc: on.filter((a) => lower(a) !== lower(to)).join(", "), bcc: "" };
+  const own = only === undefined ? null : [only].flat();
+  const to = own ? own[0] ?? "" : [was.to, ...prefer].find((a) => a && there.has(lower(a))) ?? conversation.to?.[0] ?? was.to;
+  const written = new Set((own ?? [to]).map(lower));
+  return { to, cc: on.filter((a) => !written.has(lower(a))).join(", "), bcc: "" };
 }
 
 /**
  * The addresses of a window that writes to ONE person and copies others: the
  * papers that go to a client. `onConversation` goes to `useSender`.
  */
-export function useRecipients({ to, cc, prefer = [], conversation = null }: { to: string; cc: string[]; prefer?: string[]; conversation?: MailConversation | null }) {
+export function useRecipients({
+  to,
+  cc,
+  prefer = [],
+  only,
+  conversation = null,
+}: {
+  to: string;
+  cc: string[];
+  prefer?: string[];
+  /** Whom this window writes to, where it says so itself: a conversation never changes who that is. */
+  only?: string | string[];
+  conversation?: MailConversation | null;
+}) {
   const [plain] = React.useState<Addresses>({ to, cc: cc.join(", "), bcc: "" });
-  const [now, setNow] = React.useState<Addresses>(() => (conversation ? answered(conversation, plain, prefer) : plain));
+  const [now, setNow] = React.useState<Addresses>(() => (conversation ? answered(conversation, plain, prefer, only) : plain));
   /** What was written before a conversation filled it in. */
   const before = React.useRef<Addresses | null>(conversation ? plain : null);
   const set = React.useCallback(
@@ -147,7 +165,7 @@ export function useRecipients({ to, cc, prefer = [], conversation = null }: { to
     onConversation: (next: MailConversation | null) => {
       const own = before.current ?? now;
       before.current = next ? own : null;
-      setNow(next ? answered(next, own, prefer) : own);
+      setNow(next ? answered(next, own, prefer, only) : own);
     },
     /** As the server takes them. */
     addresses: () => ({

@@ -269,14 +269,26 @@ describe("Today — the approvals and alerts roll-up", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("opens THAT approval when its row is clicked, not only the whole queue (B-06)", async () => {
+  it("opens THAT approval on Today when its row is clicked, with the answer in its window (B-06, D10)", async () => {
+    const rest = tenant.getMockImplementation()!;
+    tenant.mockImplementation((p: string) => {
+      const id = /^\/approvals\/([^/]+)\/review$/.exec(p)?.[1];
+      if (!id) return rest(p);
+      const row = MINE.approvals_awaiting_me.find((a) => a.approval_task_id === id);
+      return Promise.resolve({ ...row, step_kind: "APPROVE", paper: null, paper_hidden: false, may_decide: true, changes: null, refused: null, signature: null });
+    });
+    const user = userEvent.setup();
     view();
-    const ref = await screen.findByText("Purchase request PR-1042");
-    const link = ref.closest("a");
-    expect(link).toBeTruthy();
-    expect(link?.getAttribute("href")).toBe("/control/approvals?focus=a1");
-    const leave = screen.getByText("Leave request LV-77").closest("a");
-    expect(leave?.getAttribute("href")).toBe("/control/approvals?focus=a2");
+    await screen.findByText("Purchase request PR-1042");
+    // Nothing is decided from the row: the paper is read first.
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /Leave request LV-77/ }));
+    const win = await screen.findByRole("dialog", { name: /Leave request LV-77/ });
+    expect(await within(win).findByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(within(win).getByText("2 of 2")).toBeTruthy();
+    expect(tenant).toHaveBeenCalledWith("/approvals/a2/review");
   });
 
   it("lists every unread alert with its priority", async () => {

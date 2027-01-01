@@ -97,8 +97,15 @@ const schemas = {
   }).strict(),
 
   cancel: z.object({ reason: z.string().min(1, "a cancellation needs a reason") }),
-  // Correct This Paper: the reason is what the replaced version says.
-  correct: z.object({ reason: z.string().trim().min(1, "say what is being corrected").max(500) }).strict(),
+  // A signed note is corrected through its own address, not by the PATCH: it
+  // takes the client's signature out of force, and asks for another grant. The
+  // reason is what the replaced version says.
+  correct: z.object({
+    ...headerFields,
+    lines: z.array(lineSchema).optional(),
+    containers: z.array(containerSchema).optional(),
+    reason: filePaper.unlock.shape.reason,
+  }),
 
   // Send for Approval, Withdraw and Send to Client: the rules both papers share.
   approval: filePaper.approval,

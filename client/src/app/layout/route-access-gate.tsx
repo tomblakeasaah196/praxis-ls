@@ -39,6 +39,7 @@
 import * as React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { routeAccess } from "@praxis/shared";
+import { screensForModule } from "@/app/screen-registry";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { canOpenRoute, gatingModulesForPath, isSwitchedOffPath } from "@/lib/route-access";
 import { NoAccessPage } from "@/features/access/no-access-page";
@@ -78,5 +79,8 @@ export function RouteAccessGate({
   // fallback for a missing value. It is the module the page NAMES; for a hub
   // the user is missing all of them, and naming the first reads better than
   // reciting four.
-  return <NoAccessPage moduleKey={wanted[0]} pathname={pathname} hiddenFigure={hiddenFigure} />;
+  // An approver opens Approvals without the module it is registered with: "Control
+  // is not part of your access" on the page beside it would be untrue (APP-52).
+  const partly = screensForModule(wanted[0]).some((s) => canOpenRoute(access, s.route));
+  return <NoAccessPage moduleKey={wanted[0]} pathname={pathname} hiddenFigure={hiddenFigure} partly={partly} />;
 }

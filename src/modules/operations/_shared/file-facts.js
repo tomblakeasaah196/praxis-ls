@@ -28,7 +28,7 @@
 "use strict";
 
 const { logger } = require("../../../config/logger");
-const { nameOf } = require("../shipment_details/shipment_details.rules");
+const { nameOf, inLanguage } = require("../shipment_details/shipment_details.rules");
 
 /** `{ value(role), label(role), shipment }` over a projection already read. The first two answer null for a fact the file does not hold. */
 function reader(details) {
@@ -71,4 +71,23 @@ async function forDocument(client, { snapshot = null, dossierId = null, issued =
   }
 }
 
-module.exports = { forDocument, reader };
+/**
+ * The same facts for a paper's own PAGE, in the reader's language: what was
+ * frozen when it was issued, or the file as it is now for a draft. Which of the
+ * two is said with them, so nobody has to guess whether they are of today.
+ */
+async function forPage(client, { snapshot = null, dossierId = null, lang = "en", what = "document" } = {}) {
+  const frozen = inLanguage(snapshot, lang);
+  if (frozen) return { shipment_details: frozen, shipment_details_source: "SNAPSHOT" };
+  if (!dossierId) return { shipment_details: null, shipment_details_source: null };
+  try {
+    const shipmentDetails = require("../shipment_details/shipment_details.service");
+    return { shipment_details: await shipmentDetails.forDossier(client, dossierId, { lang, bothLanguages: true }), shipment_details_source: "LIVE" };
+  } catch (err) {
+    // A file whose service type lost its field set must not make the paper unreadable.
+    logger.warn({ err, dossier_id: dossierId, what }, "[operations] page shown without its shipment facts");
+    return { shipment_details: null, shipment_details_source: null };
+  }
+}
+
+module.exports = { forDocument, forPage, reader };

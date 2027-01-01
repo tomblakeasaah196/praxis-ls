@@ -17,6 +17,7 @@ const { insertOne, updateOne, getById, page } = require("../../shared/db/query-h
 const { asSystem } = require("../../shared/db/viewer");
 const { asRead } = require("../../shared/db/wall-words");
 const { IN_APPROVALS: newVersion } = require("../costing/costing/costing.version.repo");
+const { REQUESTER_JOIN } = require("./approval-facts");
 
 /** The columns a step is written with; approver_kind decides who answers it. */
 function stepRow(data) {
@@ -34,6 +35,55 @@ function stepRow(data) {
   if (data.workflow_id) row.workflow_id = data.workflow_id;
   if (data.step_seq !== undefined && data.step_seq !== null) row.step_seq = data.step_seq;
   return row;
+}
+
+/**
+ * What keeps, of the approvals (`approval_task at`), those this person could
+ * answer. One rule, read by the queue, by its count on the home page and by a
+ * record's own page, so none of them can offer what another does not.
+ *
+ *   · roleIds     a task assigned to a role the caller does not hold is not
+ *                 theirs. Tasks with NO assigned role stay visible: an
+ *                 unassigned step is open to anyone, which is every step
+ *                 built through the designer before it grew a role picker,
+ *                 so excluding them would empty the inbox on real data.
+ *   · moduleKeys  modules the caller holds `approve` on, matching the
+ *                 per-task gate on the act route (0488 / W3). Tasks with a
+ *                 null module_key stay visible for the same reason the
+ *                 permission check falls back rather than denying.
+ *   · isCeo       sees everything, consistent with the RBAC bypass.
+ *
+ * Returns the conditions and pushes what they bind onto `params`. Nobody named
+ * (the administrator's overview, a background read) is not narrowed.
+ */
+function answerable(viewer, params) {
+  const wh = [];
+  if (!viewer || viewer.isCeo === true) return wh;
+  const bind = (value) => `$${params.push(value)}`;
+  // A step for one named person (a line manager) is theirs alone (WF-01).
+  const me = viewer.userId ? bind(viewer.userId) : null;
+  if (me) wh.push(`(at.assigned_user_id IS NULL OR at.assigned_user_id = ${me}::uuid)`);
+
+  const roles = bind(Array.isArray(viewer.roleIds) ? viewer.roleIds : []);
+  wh.push(`(at.assigned_user_id IS NOT NULL OR at.assigned_role_id IS NULL OR at.assigned_role_id = ANY(${roles}::uuid[]))`);
+
+  const modules = bind(Array.isArray(viewer.moduleKeys) ? viewer.moduleKeys : []);
+  // A decision taken with another grant (decide_action, decisions.js) is
+  // shown to holders of that grant: "<module>:<action>".
+  const grants = bind(Array.isArray(viewer.grants) ? viewer.grants : []);
+  // ...and one given to the viewer by name is theirs whatever their grants,
+  // exactly as Awaiting Me has it: the two lists are the same work.
+  const mine = me ? `at.assigned_user_id = ${me}::uuid OR ` : "";
+  // A master-data change is decided by the role its chain names (D1,
+  // approval-permission ROLE_DECIDES), with or without the approve grant.
+  const decidedByRole = bind([...require("./approval-permission").ROLE_DECIDES]);
+  const byRole = `(at.workflow_id IS NOT NULL AND at.assigned_role_id = ANY(${roles}::uuid[]) AND at.module_key = ANY(${decidedByRole}::citext[])) OR `;
+  wh.push(
+    `(${mine}${byRole}at.module_key IS NULL
+          OR (at.decide_action IS NULL AND at.module_key = ANY(${modules}::citext[]))
+          OR (at.decide_action IS NOT NULL AND (at.module_key::text || ':' || at.decide_action) = ANY(${grants}::text[])))`,
+  );
+  return wh;
 }
 
 module.exports = {
@@ -316,6 +366,51 @@ module.exports = {
   },
 
   // ---- approval_task (read-only runtime view) ----
+  /** How many wait for this person, as a statement: the home page's figure, counted by the list's own rule. */
+  pendingCount(viewer = null) {
+    const params = [];
+    const wh = ["at.status = 'PENDING'", ...answerable(viewer, params)];
+    return { sql: `SELECT COUNT(*)::int AS awaiting FROM approval_task at WHERE ${wh.join(" AND ")}`, params };
+  },
+
+  /**
+   * Is there anything this person decides? What opens Approvals to somebody who
+   * holds nothing in Security & Access (APP-52): an accountant who validates
+   * payment requests, a line manager who answers leave.
+   *
+   * It asks what comes to them, not what waits now: a page that closed itself on
+   * the last answer would refuse the person who has just used it. So, without
+   * looking at any state: they may approve on a register; a task was given to
+   * them by name; they manage somebody and a chain asks line managers; a live
+   * chain names their role where the role itself decides (ROLE_DECIDES); or a
+   * decision of a kind their grant takes has been asked for (a payment proof,
+   * decided with `create`).
+   */
+  async decides(client, viewer = null) {
+    if (!viewer) return false;
+    if (viewer.isCeo === true || (viewer.moduleKeys || []).length) return true;
+    const { ROLE_DECIDES } = require("./approval-permission");
+    const { identityPrefix } = require("../../shared/db/identity-schema");
+    const idp = await identityPrefix(client);
+    const live = "s.retired_at IS NULL AND w.is_active AND w.retired_at IS NULL";
+    const { rows } = await client.query(
+      `SELECT (
+         EXISTS (SELECT 1 FROM approval_task t WHERE t.assigned_user_id = $1::uuid)
+         OR (EXISTS (SELECT 1 FROM workflow_step s JOIN workflow w USING (workflow_id)
+                      WHERE s.approver_kind = 'LINE_MANAGER' AND ${live})
+             AND EXISTS (SELECT 1 FROM ${idp}app_user u JOIN employee e ON e.reports_to = u.employee_id
+                          WHERE u.user_id = $1::uuid AND e.is_active))
+         OR EXISTS (SELECT 1 FROM workflow_step s JOIN workflow w USING (workflow_id)
+                      JOIN event_type et ON et.event_type_id = w.event_type_id
+                     WHERE s.role_id = ANY($2::uuid[]) AND et.module_key = ANY($3::citext[]) AND ${live})
+         OR EXISTS (SELECT 1 FROM approval_task t
+                     WHERE t.decide_action IS NOT NULL AND (t.module_key::text || ':' || t.decide_action) = ANY($4::text[]))
+       ) AS decides`,
+      [viewer.userId || null, viewer.roleIds || [], [...ROLE_DECIDES], viewer.grants || []],
+    );
+    return Boolean(rows[0] && rows[0].decides);
+  },
+
   /**
    * The approvals queue.
    *
@@ -324,17 +419,7 @@ module.exports = {
    * so every user with MOD-67 view saw every pending task in the tenant and the
    * KPI tiles counted the lot (audit finding W12).
    *
-   * `viewer` narrows it to what the caller could actually act on:
-   *   · roleIds     — a task assigned to a role the caller does not hold is not
-   *                   theirs. Tasks with NO assigned role stay visible: an
-   *                   unassigned step is open to anyone, which is every step
-   *                   built through the designer before it grew a role picker,
-   *                   so excluding them would empty the inbox on real data.
-   *   · moduleKeys  — modules the caller holds `approve` on, matching the
-   *                   per-task gate on the act route (0488 / W3). Tasks with a
-   *                   null module_key stay visible for the same reason the
-   *                   permission check falls back rather than denying.
-   *   · isCeo       — sees everything, consistent with the RBAC bypass.
+   * `viewer` narrows it to what the caller could actually act on (`answerable`).
    *
    * Passing no `viewer` returns the unfiltered queue — that is the admin
    * overview and what the existing callers get until they opt in.
@@ -356,6 +441,11 @@ module.exports = {
       params.push(q.status);
       wh.push(`at.status = $${params.length}`);
     }
+    // One approval, opened to be decided (approval-review.js).
+    if (q.approval_task_id) {
+      params.push(q.approval_task_id);
+      wh.push(`at.approval_task_id = $${params.length}`);
+    }
     if (q.entity_ref) {
       params.push(q.entity_ref);
       wh.push(`at.entity_ref = $${params.length}`);
@@ -365,42 +455,7 @@ module.exports = {
       params.push(q.entity_refs);
       wh.push(`at.entity_ref = ANY($${params.length}::text[])`);
     }
-    let me = null;
-    if (viewer && viewer.isCeo !== true && viewer.userId) {
-      // A step for one named person (a line manager) is theirs alone (WF-01).
-      params.push(viewer.userId);
-      me = params.length;
-      wh.push(`(at.assigned_user_id IS NULL OR at.assigned_user_id = $${me}::uuid)`);
-    }
-    if (viewer && viewer.isCeo !== true) {
-      const roleIds = Array.isArray(viewer.roleIds) ? viewer.roleIds : [];
-      params.push(roleIds);
-      const rk = params.length;
-      wh.push(`(at.assigned_user_id IS NOT NULL OR at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($${rk}::uuid[]))`);
-
-      const moduleKeys = Array.isArray(viewer.moduleKeys) ? viewer.moduleKeys : [];
-      params.push(moduleKeys);
-      const mk = params.length;
-      // A decision taken with another grant (decide_action, decisions.js) is
-      // shown to holders of that grant: "<module>:<action>".
-      const grants = Array.isArray(viewer.grants) ? viewer.grants : [];
-      params.push(grants);
-      const gk = params.length;
-      // ...and one given to the viewer by name is theirs whatever their grants,
-      // exactly as Awaiting Me has it: the two lists are the same work.
-      const mine = me ? `at.assigned_user_id = $${me}::uuid OR ` : "";
-      // A master-data change is decided by the role its chain names (D1,
-      // approval-permission ROLE_DECIDES), with or without the approve grant.
-      const { ROLE_DECIDES } = require("./approval-permission");
-      params.push([...ROLE_DECIDES]);
-      const rd = params.length;
-      const byRole = `(at.workflow_id IS NOT NULL AND at.assigned_role_id = ANY($${rk}::uuid[]) AND at.module_key = ANY($${rd}::citext[])) OR `;
-      wh.push(
-        `(${mine}${byRole}at.module_key IS NULL
-          OR (at.decide_action IS NULL AND at.module_key = ANY($${mk}::citext[]))
-          OR (at.decide_action IS NOT NULL AND (at.module_key::text || ':' || at.decide_action) = ANY($${gk}::text[])))`,
-      );
-    }
+    wh.push(...answerable(viewer, params));
     const where = wh.length ? `WHERE ${wh.join(" AND ")}` : "";
     // Decorate for a human-readable inbox: the workflow name, the current stage,
     // and (for the live HR case) a leave summary so rows don't read as raw
@@ -449,13 +504,7 @@ module.exports = {
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
          LEFT JOIN leave_type    lvt ON lvt.leave_type_id = lr.leave_type_id
          LEFT JOIN staff_seen      e  ON e.employee_id = lr.employee_id
-         LEFT JOIN LATERAL (
-              -- Who asked: the approval says (15190); older ones fall back to
-              -- the earliest attributed actor, as requesterFor does.
-              SELECT COALESCE(at.requested_by, (
-                SELECT el.actor_user_id FROM event_log el
-                 WHERE el.entity_ref = at.entity_ref AND el.actor_user_id IS NOT NULL
-                 ORDER BY el.created_at ASC LIMIT 1)) AS actor_user_id) rq ON true
+         ${REQUESTER_JOIN}
          LEFT JOIN ${idp}person_seen ru ON ru.user_id = rq.actor_user_id
          LEFT JOIN ${idp}person_seen au ON au.user_id = at.assigned_user_id
          ${where}

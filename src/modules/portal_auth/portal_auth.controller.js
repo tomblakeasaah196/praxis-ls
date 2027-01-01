@@ -8,6 +8,8 @@ const portalClient = require("../portal/portal_client.service");
 const branding = require("../branding/branding.service");
 const registry = require("../../services/tenant/registry.service");
 const { logger } = require("../../config/logger");
+const { windowOf } = require("../mail/mail/email-window.http");
+const { sendContext } = require("../operations/_shared/paper-request");
 const { asyncHandler } = require("../../utils/errors");
 
 const PORTALS = portal.PORTALS;
@@ -30,6 +32,14 @@ async function tenantName(req) {
   } catch {
     return (req.tenant && req.tenant.slug) || "your logistics provider";
   }
+}
+
+/** What the email window of an invitation opens on (MAI-40). */
+async function inviteOptions(req, { language = null } = {}) {
+  const ctx = await sendContext(req);
+  const name = await tenantName(req);
+  const origin = await portalLinkOrigin(req);
+  return req.identityDb((c) => service.inviteOptions(c, { ctx, origin, tenantName: name, language }));
 }
 
 /** Absolute origin of the request, so the emailed link points at the right host. */
@@ -207,6 +217,7 @@ module.exports = {
    * nothing ever created the account that email would sign in with.
    */
   invite: asyncHandler(async (req, res) => {
+    const window = await windowOf(req);
     const name = await tenantName(req);
     const origin = await portalLinkOrigin(req);
     const data = await req.identityDb((c) =>
@@ -216,10 +227,12 @@ module.exports = {
         ip: req.ip,
         origin,
         tenantName: name,
+        window,
       }),
     );
     res.status(data.created ? 201 : 200).json({ data });
   }),
+  inviteOptions: asyncHandler(async (req, res) => res.json({ data: await inviteOptions(req) })),
 
   /** Public. Always 200 — never reveals whether an email is registered. */
   forgot: asyncHandler(async (req, res) => {
@@ -242,4 +255,6 @@ module.exports = {
   // set-password mail from the portal rather than from the ERP.
   tenantName,
   portalLinkOrigin,
+  // And for the same email sent from a client's own page (portal_client.controller).
+  inviteWindowOptions: inviteOptions,
 };

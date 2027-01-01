@@ -431,13 +431,13 @@ describe("what a delivery note offers", () => {
 
   it("delivered without a signature, the signed copy is the step, and they may still sign online (BIL-10)", async () => {
     note({ status: "DELIVERED", proof: "NONE", allowed_transitions: [], ...SENT });
-    expect(offered()).toEqual(["Add Signed Copy", "View", "Delivery note actions"]);
+    expect(offered()).toEqual(["Client Signed on Paper", "View", "Delivery note actions"]);
     expect(await menu("Delivery note actions")).toEqual(["Send Again", "Print", "History"]);
     cleanup();
     // Confirmed before anybody was asked how: offered, never pressed.
     note({ status: "DELIVERED", proof: null, allowed_transitions: [], ...SENT });
     expect(offered()).toEqual(["View", "Delivery note actions"]);
-    expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Add Signed Copy", "Print", "History"]);
+    expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Client Signed on Paper", "Print", "History"]);
   });
 
   it("asks why before it opens an approved one, and changes nothing by itself", async () => {
@@ -506,7 +506,7 @@ describe("a delivery nobody has signed for (BIL-10)", () => {
     render(<PaperPills kind="DELIVERY_NOTE" paper={handed as never} />);
     expect(screen.getByText("Delivered, Not Signed")).toBeInTheDocument();
     expect(paperHint("DELIVERY_NOTE", handed as never)).toMatch(/confirmed the delivery by message, and has not signed/);
-    expect(paperHint("DELIVERY_NOTE", { ...handed, proof: "SIGNED" } as never)).toBe("The client has signed for the goods. This note is final.");
+    expect(paperHint("DELIVERY_NOTE", { ...handed, proof: "SIGNED" } as never)).toBe("Signed for by the client, so it is locked.");
   });
 
   it("says who has the goods and why, never as their signature", () => {

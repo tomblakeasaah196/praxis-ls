@@ -48,6 +48,7 @@ router.get("/:dossierId", requirePermission(M, "view"), v.dossierParam, c.sheet)
 // Recording what was spent — Operations' work.
 router.patch("/:dossierId/lines/:costingLineId", requirePermission(M, "edit"), v.lineParam, v.patchLine, c.patchLine);
 router.post("/:dossierId/reasons", requirePermission(M, "edit"), v.dossierParam, v.applyReason, c.applyReason);
+router.post("/:dossierId/day", requirePermission(M, "edit"), v.dossierParam, v.sameDay, c.sameDay);
 router.post("/:dossierId/lines/:costingLineId/documents", requirePermission(M, "edit"), v.lineParam, v.attachDocument, c.attachDocument);
 router.delete("/:dossierId/lines/:costingLineId/documents/:docId", requirePermission(M, "edit"), v.docParam, c.detachDocument);
 router.post("/:dossierId/submit", requirePermission(M, "edit"), v.dossierParam, v.submit, c.submit);

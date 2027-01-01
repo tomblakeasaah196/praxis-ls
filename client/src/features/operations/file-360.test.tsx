@@ -410,7 +410,7 @@ describe("Operations File 360 · the page", () => {
     expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Start the File|Complete the File/ })).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: "Operations file actions" }));
-    expect(await screen.findByRole("menuitem", { name: "Cancel the File" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Cancel File" })).toBeInTheDocument();
   });
 
   /** Owner, 26/12/2026: a file has one transit order. Once it has it, no second one is offered. */
@@ -508,7 +508,7 @@ describe("Operations File 360 · the page", () => {
       expect(record).toHaveTextContent("3 tasks were closed");
       // A record: nothing on it leads anywhere or changes anything.
       expect(record.querySelector("a")).toBeNull();
-      for (const name of ["Edit", "Complete the File", "Cancel the File"]) expect(screen.queryByRole("button", { name })).toBeNull();
+      for (const name of ["Edit", "Complete the File", "Cancel File"]) expect(screen.queryByRole("button", { name })).toBeNull();
     });
 
     it("says it was all done when it was, and nothing when it was closed before files kept it", async () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "./i18n";
-import { costingName, recordKind, recordLabel, recordLine, saysItsKind, sourceDocument, type RecordFacts } from "./record-label";
+import { costingName, paperName, recordKind, recordLabel, recordLine, saysItsKind, sourceDocument, type RecordFacts } from "./record-label";
 
 const inFrench = () => i18n.changeLanguage("fr");
 afterEach(() => i18n.changeLanguage("en"));
@@ -43,6 +43,15 @@ describe("a record waiting for approval", () => {
     expect(costingName()).toBe("Draft costing");
     await inFrench();
     expect(costingName(null, "Probe SARL")).toBe("Chiffrage en brouillon pour Probe SARL");
+  });
+
+  it("every other paper without a number is named in words too", async () => {
+    expect(paperName("cash_request", "SLAS-PR-2026-0004", "SLAS-OPS-2026-0001")).toBe("SLAS-PR-2026-0004");
+    expect(paperName("cash_request", null, "SLAS-OPS-2026-0001")).toBe("Payment request for SLAS-OPS-2026-0001");
+    expect(paperName("purchase_order", null, "Probe SARL")).toBe("Purchase order for Probe SARL");
+    await inFrench();
+    expect(paperName("invoice", null, "Probe SARL")).toBe("Facture en brouillon pour Probe SARL");
+    expect(paperName("credit_note")).toBe("Avoir en brouillon");
   });
 
   it("says what it is once, whatever its name starts with", async () => {

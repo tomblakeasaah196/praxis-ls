@@ -55,13 +55,22 @@ function addressChoices(a) {
   return out;
 }
 
-/** What the question needs before anything is sent: is it possible here, and to which addresses. */
-async function sendOptions(client, id) {
+/** What the window needs before anything is sent: is it possible here, to which addresses, from where, and under which subject. */
+async function sendOptions(client, id, { ctx = { mail: null, actor: {} }, offers = "NONE" } = {}) {
   const row = await repo.findById(client, id);
   if (!row) return null;
+  const addresses = addressChoices(await repo.addressesFor(client, id));
+  const entityRef = signing.refOf(id);
+  const language = await require("../../vault/signature_request/signature_request.language")
+    .languageFor(client, { docType: signing.DOC_TYPE, entityRef, party: { language: row.language || null } });
   return {
     external_signing: await repo.externalSigningOn(client),
-    addresses: addressChoices(await repo.addressesFor(client, id)),
+    addresses,
+    subject: await require("../../vault/signature_request/signature_request.mail").signingSubject(client, { docType: signing.DOC_TYPE, entityRef, language }),
+    ...(await require("../../mail/mail/email-window").opening(client, {
+      ctx, offers, sendPoint: "signature.request", entityId: await repo.entityIdFor(client, { contractId: id }),
+      file: `employee:${row.employee_id}`, addresses: addresses.map((a) => a.email),
+    })),
   };
 }
 

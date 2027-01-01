@@ -494,6 +494,45 @@ describe("portal auth (TC-C10)", () => {
       return { out, token: link ? decodeURIComponent(link[1]) : null };
     }
 
+    describe("sent from the email window (MAI-40)", () => {
+      const conversations = require("../../src/modules/mail/mail/record-conversations");
+      const ctx = { actor: { user_id: "u-1" }, mail: (fn) => fn({}), env: "live", slug: "acme" };
+      const asked = { email: "invitee@acme.example", fullName: "Ivy Invitee", origin: "https://portal.example", tenantName: "Acme Freight", language: "en" };
+      const last = () => mockCalls.mail[mockCalls.mail.length - 1];
+
+      it("alone and from the company's address: the password link, under the subject written", async () => {
+        await svc.inviteUser(client, { ...asked, window: { ctx, choice: { subject: "Welcome" }, into: null } });
+        expect(last()).toMatchObject({ to: "invitee@acme.example", subject: "Welcome", sendPoint: "portal.invite" });
+        expect(last().text).toMatch(/set-password\?token=[a-f0-9]{64}/);
+      });
+
+      it("with somebody in copy: no password link, the sign-in page with a code to their own address", async () => {
+        const out = await svc.inviteUser(client, { ...asked, window: { ctx, choice: { cc: ["boss@acme.example"] }, into: null } });
+        expect(out.emailed).toBe(true);
+        expect(last()).toMatchObject({ to: "invitee@acme.example", cc: ["boss@acme.example"], subject: "Your access to Acme Freight" });
+        expect(last().text + last().html).not.toMatch(/token=|set-password/);
+        expect(last().text).toContain("https://portal.example/portal/login?email=invitee%40acme.example");
+        expect(last().text).toContain("We email a code to your own address, and you are signed in.");
+        // They are invited, and the invitation does not run out: it has no link that could.
+        expect(mockCalls.createInvite.at(-1)).toMatchObject({ purpose: "INVITE", expiresAt: "infinity" });
+      });
+
+      it("from a mailbox: the same, because a copy stays in its Sent folder", async () => {
+        const send = jest.spyOn(conversations, "send").mockResolvedValue({ suppressed: false });
+        const before = mockCalls.mail.length;
+        const into = { thread: null, connectionId: "c-1" };
+        const out = await svc.inviteUser(client, { ...asked, window: { ctx, choice: { from_connection_id: "c-1" }, into } });
+        expect(out.emailed).toBe(true);
+        expect(mockCalls.mail).toHaveLength(before);
+        expect(send.mock.calls[0][1]).toMatchObject({ into, sendPoint: "portal.invite", message: { to: "invitee@acme.example" } });
+        expect(send.mock.calls[0][1].message.text).not.toMatch(/token=/);
+        // In TEST nothing leaves a mailbox, and the screen is told so.
+        send.mockResolvedValue({ suppressed: true });
+        expect((await svc.inviteUser(client, { ...asked, window: { ctx, choice: { from_connection_id: "c-1" }, into } })).emailed).toBe(false);
+        send.mockRestore();
+      });
+    });
+
     it("creates a login for a brand-new invitee with an unusable password", async () => {
       const { out, token } = await invite();
       expect(out.created).toBe(true);

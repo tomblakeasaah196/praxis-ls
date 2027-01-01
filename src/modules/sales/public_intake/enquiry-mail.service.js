@@ -212,10 +212,11 @@ function transportFor(mailbox) {
  * Send one email through the website mailbox when there is one, else the
  * tenant's mail chain. `tx` is the injectable transport for the tests.
  */
-async function sendVia(client, { mailbox, to, replyTo, subject, text, html, attachments = [], sendPoint, entityRef, tenantSlug }, tx = null) {
+async function sendVia(client, { mailbox, to, cc = null, bcc = null, replyTo, subject, text, html, attachments = [], sendPoint, entityRef, tenantSlug }, tx = null) {
+  const copies = { ...(cc ? { cc } : {}), ...(bcc ? { bcc } : {}) };
   if (!mailbox) {
     const out = await emailService.send(client, {
-      to, replyTo, subject, text, html, attachments,
+      to, ...copies, replyTo, subject, text, html, attachments,
       purpose: "SUPPORT", moduleKey: "MOD-25", entityRef, sendPoint, tenantSlug, signature: "none",
     }, tx);
     if (out && out.suppressed) throw new Error(`not sent: ${out.reason}`);
@@ -223,7 +224,7 @@ async function sendVia(client, { mailbox, to, replyTo, subject, text, html, atta
   }
   const from = mailbox.from_name ? `"${oneLine(mailbox.from_name)}" <${mailbox.from_address}>` : mailbox.from_address;
   const payload = {
-    from, to, subject, text, html,
+    from, to, ...copies, subject, text, html,
     ...(replyTo ? { replyTo } : {}),
     ...(attachments.length ? { attachments } : {}),
     messageId: origin.generateMessageId(mailbox.from_address),

@@ -33,10 +33,12 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), validator.listQuery, controller.list);
 // Static before `/:id`, or "candidates" is parsed as a request id.
 router.get("/candidates", requirePermission(MODULE, "view"), validator.candidatesQuery, controller.candidates);
+// The top of the email it leaves in: the sender's own mailboxes, so for whoever may send.
+router.get("/email-window", requirePermission(MODULE, "create"), validator.candidatesQuery, controller.emailWindow);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
-router.post("/:id/dispatch", requirePermission(MODULE, "create"), validator.dispatchBody, controller.dispatch);
+router.post("/:id/dispatch", requirePermission(MODULE, "create"), validator.dispatch, controller.dispatch);
 router.post("/:id/void", requirePermission(MODULE, "delete"), validator.voidRequest, controller.void);
 /*
  * The Certificate of Completion. `view`, not `create`: issuing it is

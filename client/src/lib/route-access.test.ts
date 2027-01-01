@@ -172,6 +172,35 @@ describe("a person's own account page needs no module grant", () => {
 });
 
 /**
+ * APP-52. An accountant named as the first step of the payment requests holds
+ * nothing in Security & Access, and the queue is registered there.
+ */
+describe("the approvals queue opens for whoever has something to decide", () => {
+  const accountant: NavAccess = { ...user(["MOD-49"]), decides: true };
+
+  it("opens the queue, one of its rows and the hub it is in", () => {
+    expect(canOpenRoute(accountant, "/control/approvals")).toBe(true);
+    expect(canOpenRoute(accountant, "/control/approvals?focus=8f2c")).toBe(true);
+    expect(canOpenRoute(accountant, "/control")).toBe(true);
+  });
+
+  it("opens nothing else in Control", () => {
+    for (const p of ["/control/approval-chains", "/control/users", "/control/roles", "/control/portal-access", "/control/audit", "/control/overview"])
+      expect({ p, open: canOpenRoute(accountant, p) }).toEqual({ p, open: false });
+  });
+
+  it("is not offered to somebody nothing comes to", () => {
+    expect(canOpenRoute(user(["MOD-49"]), "/control/approvals")).toBe(false);
+    expect(canOpenRoute({ ...user(["MOD-49"]), decides: false }, "/control")).toBe(false);
+  });
+
+  it("stays open for whoever reads Security & Access, and shut for everyone when that is switched off", () => {
+    expect(canOpenRoute(user(["MOD-67"]), "/control/approvals")).toBe(true);
+    expect(canOpenRoute({ ...accountant, off: ["MOD-67"] }, "/control/approvals")).toBe(false);
+  });
+});
+
+/**
  * A SCREEN IS GATED BY THE MODULE ITS OWN API IS GUARDED WITH.
  *
  * Four Finance screens were registered under a neighbour's key: Journals under

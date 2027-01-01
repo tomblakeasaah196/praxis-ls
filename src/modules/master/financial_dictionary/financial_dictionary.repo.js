@@ -12,6 +12,7 @@ const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales
 const { ruleAccountSql } = require("../chart_of_accounts/rule-accounts.sql");
 const { billedSql } = require("../../../shared/finance/line-money.sql");
 const { sortable } = require("../../../shared/records/changed-at");
+const { askedJoins, costedFor } = require("../../../shared/records/costed-for");
 
 /* ── item + posting rules ──────────────────────────────────────────────────── */
 const createItem = (c, d) => insertOne(c, "dictionary_item", d);
@@ -436,12 +437,13 @@ const USAGE_DOC_SQL = {
     SELECT cl.costing_line_id AS row_id, co.costing_id AS doc_id, co.doc_number, co.status,
            NULL::text AS doc_type, co.created_at AS doc_date, co.currency,
            ${COSTING_LINE.cost} AS amount, cl.label,
-           d.dossier_id, d.ref AS dossier_ref, cm.client_id AS party_id, cm.name AS party_name,
+           d.dossier_id, d.ref AS dossier_ref, COALESCE(c.client_id, qc.client_id) AS party_id, ${costedFor()} AS party_name,
            ${TOTAL_COL}
       FROM costing_line cl
       JOIN costing co ON co.costing_id = cl.costing_id ${currencyJoin("co")}
       LEFT JOIN dossier_visible d ON d.dossier_id = co.dossier_id
-      LEFT JOIN client_master cm ON cm.client_id = d.client_id
+      LEFT JOIN client_master c ON c.client_id = d.client_id
+      ${askedJoins("co.quote_request_id")}
      WHERE cl.dictionary_item_id = $1
      ORDER BY co.created_at DESC, cl.costing_line_id
      LIMIT $2 OFFSET $3`,

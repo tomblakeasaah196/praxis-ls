@@ -38,7 +38,7 @@ import { useCanOpenRoute } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { DossierDocuments, Fact } from "./components";
-import { EarlierVersions } from "./correct-paper";
+import { EarlierVersions } from "./earlier-versions";
 import { PaperPills, SentPanel } from "./paper-approval";
 import { versionLine } from "./paper-version";
 import { directionLabel, paperTitle, partyLabel, regimeCodes, regimeLabel, type NamedPaper } from "./paper-words";

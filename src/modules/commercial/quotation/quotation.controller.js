@@ -12,6 +12,7 @@ const { canSeeFinancials } = require("../../master/_shared/confidential");
 const { isMasked } = require("../../../shared/rbac/field-mask");
 const { margins } = require("./quotation.margins");
 const { page } = require("../../../shared/db/query-helpers");
+const { withApproval } = require("../../workflow/pending-approval");
 const { sendContext } = require("../../operations/_shared/paper-request");
 const { sendPdf } = require("../../../shared/http/send-pdf");
 const { sendPaged } = require("../../../shared/http/paged");
@@ -57,7 +58,13 @@ module.exports = {
   decline: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => service.declineByStaff(c, { id: req.params.id, reasonCode: req.body.reason_code, note: req.body.note || null, actor: actor(req) })),
   })),
-  get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Quotation not found", 404); res.json({ data: r }); }),
+  get: asyncHandler(async (req, res) => {
+    const r = await req.tenantDb((c) => service.get(c, req.params.id));
+    if (!r) throw new AppError("NOT_FOUND", "Quotation not found", 404);
+    // Whose answer it waits for: the page offers Approve and Reject to them alone (APP-50).
+    const waiting = r.status === "DRAFT" && r.approval_state === "PENDING";
+    res.json({ data: await withApproval(req, r, `quotation:${req.params.id}`, waiting) });
+  }),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createDraft(c, { data: req.body, actor: actor(req) })) })),
   update: asyncHandler(async (req, res) => { const b = req.body; res.json({ data: await req.tenantDb((c) => service.updateDraft(c, { id: req.params.id, patch: b, lines: b.lines || null, actor: actor(req) })) }); }),
   transition: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: req.body.to, entityId: req.body.entity_id, actor: actor(req) })) })),

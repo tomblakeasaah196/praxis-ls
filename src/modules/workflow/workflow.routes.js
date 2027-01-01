@@ -5,8 +5,10 @@
  * so event types can be registered and validate/approve chains built without
  * hand-editing the DB.
  *
- * Gated authMiddleware + requirePermission('MOD-67', …), same pattern as the
- * IAM modules (see workflow.events.js for why MOD-67). Mounted at tenant root
+ * Who decides what (events, chains, steps) is gated authMiddleware +
+ * requirePermission('MOD-67', …), same pattern as the IAM modules (see
+ * workflow.events.js for why MOD-67). The approvals themselves are not: each
+ * person reads and answers their own (below). Mounted at tenant root
  * (basePath '/') with explicit sub-paths so URLs read naturally:
  *   /api/tenant/event-types           GET  list · POST register
  *   /api/tenant/workflows             GET  list · POST create
@@ -18,6 +20,7 @@
  *   /api/tenant/approval-chains       GET  every approvable event + its chain
  *   /api/tenant/event-types/:key/approval     PATCH  needs approval, or not
  *   /api/tenant/approvals             GET  runtime approval_task queue
+ *   /api/tenant/approvals/:id/review  GET  one of them, with its paper and what changed
  */
 "use strict";
 const express = require("express");
@@ -52,13 +55,18 @@ router.get("/workflows/:id/versions", requirePermission(M, "view"), controller.l
 
 // approval_task runtime queue.
 //
-// `view` on MOD-67 still gates *seeing* the queue — it is an administrative
-// overview — but the rows returned are now narrowed to what the caller can act
-// on (workflow.repo.listApprovals), so it is no longer every task in the tenant.
+// A session opens the queue, and the rows are narrowed to what the caller can
+// answer (workflow.repo `answerable`): somebody with nothing to decide gets an
+// empty list. It asked for MOD-67 view until APP-52, so an accountant named as
+// the first step of a chain was refused the one page that lists what waits for
+// them. The menus offer it to whoever `decides` (GET /permissions/mine).
 //
 // Acting is gated per TASK, on the module that owns the record, rather than on
 // MOD-67 (audit finding W3). See approval-permission.js.
-router.get("/approvals", requirePermission(M, "view"), controller.listApprovals);
+router.get("/approvals", controller.listApprovals);
+// Whoever it is for may open it, with or without the queue: a line manager
+// answers from Today. The narrowing of the list is the gate (approval-review.js).
+router.get("/approvals/:id/review", validator.approvalId, controller.reviewApproval);
 router.post("/approvals/:id/act", requireApprovalPermission(), validator.actApproval, controller.actApproval);
 
 module.exports = { basePath: "/", feature: null, router };

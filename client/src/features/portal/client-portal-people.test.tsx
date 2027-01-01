@@ -33,6 +33,9 @@ vi.mock("@/lib/api-client", async () => {
 import { ClientOnboarding, ClientPortalPeople } from "./client-portal-people";
 
 const PEOPLE = "/portal/clients/c1/people";
+/** What the email of an invitation opens on, for a reader with no mailbox here. */
+const MAIL = { subject: "Your access to Acme Freight", from: { mailboxes: [], company: "portal@forwarder.test", selected: null }, conversation: null };
+const EMAIL = { [`${PEOPLE}/invite-options`]: MAIL };
 const ama = {
   portal_access_id: "g-ama",
   email: "ama@acme.cm",
@@ -79,7 +82,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("who can sign in — on a desktop, a table like the 360's other tabs", () => {
   it("has a column per fact and the row's actions at its end", async () => {
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama, kofi], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [ama, kofi], defaults: DEFAULTS } } });
     const table = await screen.findByRole("table");
     const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent);
     expect(heads).toEqual(["Person", "What they see", "Sign-in", "Access until", "Actions"]);
@@ -102,21 +105,21 @@ describe("who can sign in — on a desktop, a table like the 360's other tabs", 
   it("sends an expired invitation again straight from the row", async () => {
     const user = userEvent.setup();
     replies.set(`POST ${PEOPLE}/g-kofi/invite`, { ...kofi, full_name: "Kofi Boateng", sign_in: "INVITED", invite: { sent: true, emailed: true } });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama, { ...kofi, full_name: "Kofi Boateng" }], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [ama, { ...kofi, full_name: "Kofi Boateng" }], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Send invitation" }));
     expect(writes()).toEqual([{ path: `${PEOPLE}/g-kofi/invite`, method: "POST", body: undefined }]);
     expect(await screen.findByText("Invitation sent to kofi@acme.cm.")).toBeInTheDocument();
   });
 
   it("offers the first invitation when nobody has access", async () => {
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [], defaults: DEFAULTS } } });
     expect(await screen.findByText("Nobody at this client can sign in yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Invite someone" })).toBeInTheDocument();
   });
 
   it("says the portal is off rather than showing an error, when the plan does not have it", async () => {
     renderScreen(<ClientPortalPeople clientId="c1" />, {
-      routes: { [PEOPLE]: { __error: { status: 403, message: "off", code: "FEATURE_DISABLED" } } },
+      routes: { ...EMAIL, [PEOPLE]: { __error: { status: 403, message: "off", code: "FEATURE_DISABLED" } } },
     });
     expect(await screen.findByText("The client portal is not switched on")).toBeInTheDocument();
   });
@@ -125,7 +128,7 @@ describe("who can sign in — on a desktop, a table like the 360's other tabs", 
 describe("who can sign in — on a phone, a card per person", () => {
   it("shows the same facts as cards, one action visible and the rest behind ⋯", async () => {
     onAPhone();
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama, kofi], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [ama, kofi], defaults: DEFAULTS } } });
     // Wait for the data: the phone's cards are what renders once it lands.
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(2));
     expect(screen.queryByRole("table")).toBeNull();
@@ -143,7 +146,7 @@ describe("inviting someone", () => {
     replies.set(`POST ${PEOPLE}`, { ...ama, email: "esi@acme.cm", invite: { sent: true, emailed: true } });
     renderScreen(
       <ClientPortalPeople clientId="c1" contacts={[{ name: "Esi Mensah", email: "esi@acme.cm" }, { name: "Ama Owusu", email: "ama@acme.cm" }]} />,
-      { routes: { [PEOPLE]: { members: [], defaults: DEFAULTS } } },
+      { routes: { ...EMAIL, [PEOPLE]: { members: [], defaults: DEFAULTS } } },
     );
     await user.click(await screen.findByRole("button", { name: "Invite someone" }));
     const dialog = await screen.findByRole("dialog");
@@ -166,10 +169,47 @@ describe("inviting someone", () => {
     expect(await screen.findByText("Invitation sent to esi@acme.cm.")).toBeInTheDocument();
   });
 
+  it("has the email window of every other: From, people in copy, the conversation (MAI-40)", async () => {
+    const user = userEvent.setup();
+    replies.set(`POST ${PEOPLE}`, { ...ama, email: "esi@acme.cm", invite: { sent: true, emailed: true } });
+    const box = "11111111-1111-4111-8111-111111111111";
+    renderScreen(<ClientPortalPeople clientId="c1" />, {
+      routes: {
+        [PEOPLE]: { members: [], defaults: DEFAULTS },
+        [`${PEOPLE}/invite-options`]: { ...MAIL, from: { mailboxes: [{ id: box, address: "me@forwarder.test" }], company: "portal@forwarder.test", selected: box }, conversation: { suggested: null } },
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Invite someone" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("combobox", { name: "From" })).toHaveTextContent("me@forwarder.test");
+    expect(within(dialog).getByRole("textbox", { name: "Subject" })).toHaveValue("Your access to Acme Freight");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Email/ }), "esi@acme.cm");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Name/ }), "Esi Mensah");
+    // Ticked and no conversation chosen: nothing is given before it is answered.
+    await user.click(within(dialog).getByRole("checkbox", { name: "Attach to an Existing Conversation" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
+    expect(writes()).toEqual([]);
+    await user.click(within(dialog).getByRole("checkbox", { name: "Attach to an Existing Conversation" }));
+    await user.type(within(dialog).getByRole("combobox", { name: /^Cc/ }), "boss@acme.cm,");
+    await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toMatchObject({ email: "esi@acme.cm", send_invite: true, mail: { from_connection_id: box, cc: ["boss@acme.cm"] } });
+  });
+
+  it("gives access without an email, and then asks for none of it", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [], defaults: DEFAULTS } } });
+    await user.click(await screen.findByRole("button", { name: "Invite someone" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("textbox", { name: "Subject" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("checkbox", { name: /Email them the invitation now/ }));
+    expect(within(dialog).queryByRole("textbox", { name: "Subject" })).toBeNull();
+  });
+
   it("does not suggest someone who already has access, nor pre-tick admin after the first person", async () => {
     const user = userEvent.setup();
     renderScreen(<ClientPortalPeople clientId="c1" contacts={[{ name: "Ama Owusu", email: "AMA@acme.cm" }]} />, {
-      routes: { [PEOPLE]: { members: [ama], defaults: DEFAULTS } },
+      routes: { ...EMAIL, [PEOPLE]: { members: [ama], defaults: DEFAULTS } },
     });
     await user.click(await screen.findByRole("button", { name: "+ Invite" }));
     const dialog = await screen.findByRole("dialog");
@@ -180,7 +220,7 @@ describe("inviting someone", () => {
   it("says so when access was given but the email did not go", async () => {
     const user = userEvent.setup();
     replies.set(`POST ${PEOPLE}`, { ...ama, email: "esi@acme.cm", invite: { sent: true, emailed: false } });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Invite someone" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox", { name: /Email/ }), "esi@acme.cm");
@@ -191,7 +231,7 @@ describe("inviting someone", () => {
 
   it("will not send without a name — the team has to know who it is", async () => {
     const user = userEvent.setup();
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Invite someone" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox", { name: /Email/ }), "esi@acme.cm");
@@ -206,7 +246,7 @@ describe("a person with no name", () => {
   it("is flagged on the list, and staff add the name from Edit", async () => {
     const user = userEvent.setup();
     replies.set(`POST ${PEOPLE}/g-kofi`, { ...kofi, full_name: "Kofi Boateng" });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [kofi], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [kofi], defaults: DEFAULTS } } });
     expect(await screen.findByText("Name missing")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog");
@@ -226,7 +266,7 @@ describe("editing one person", () => {
   it("changes what they see, and only saves once something changed", async () => {
     const user = userEvent.setup();
     replies.set(`POST ${PEOPLE}/g-ama`, { ...ama, access_scope: "BILLING" });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [ama], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Ama Owusu" });
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
@@ -240,7 +280,7 @@ describe("editing one person", () => {
   it("corrects an address: says what happens to the old one, and invites the new one (POR-04)", async () => {
     const user = userEvent.setup();
     replies.set(`POST ${PEOPLE}/g-ama`, { ...ama, email: "ama@acme.com", invite: { sent: true, emailed: true } });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [ama], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Ama Owusu" });
     const email = within(dialog).getByRole("textbox", { name: /Email/ });
@@ -256,7 +296,7 @@ describe("editing one person", () => {
   it("asks for a missing name in the window that sends the invitation (POR-04)", async () => {
     const user = userEvent.setup();
     replies.set(`POST ${PEOPLE}/g-kofi`, { ...kofi, full_name: "Kofi Boateng", invite: { sent: true, emailed: true } });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [kofi], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [kofi], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Send invitation" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Enter their name.")).toBeInTheDocument();
@@ -271,7 +311,7 @@ describe("editing one person", () => {
   it("removes access only once confirmed", async () => {
     const user = userEvent.setup();
     replies.set(`POST ${PEOPLE}/g-ama/revoke`, { revoked: true, email: "ama@acme.cm" });
-    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { [PEOPLE]: { members: [ama], defaults: DEFAULTS } } });
+    renderScreen(<ClientPortalPeople clientId="c1" />, { routes: { ...EMAIL, [PEOPLE]: { members: [ama], defaults: DEFAULTS } } });
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove access" }));
     // The confirmation opens over the person's dialog: the newest dialog.

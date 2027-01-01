@@ -4,7 +4,8 @@ const { asyncHandler, AppError } = require("../../utils/errors");
 const identityCache = require("../../shared/cache/identity-cache");
 const service = require("./workflow.service");
 const { holdsApprove } = require("./approval-permission");
-const { withFacts } = require("./approval-facts");
+const { forCaller, withFacts } = require("./approval-facts");
+const { review } = require("./approval-review");
 const { viewerOf } = require("./pending-approval");
 const signingProof = require("../vault/document_signature/signing-proof.service");
 
@@ -66,6 +67,20 @@ async function approvalActor(req) {
     await identityCache.getUserCapabilities(c, u.user_id),
   ]);
   return { ...u, scope_ids: scopeIds, capabilities: caps.capabilities || [] };
+}
+
+/**
+ * The rows of the queue as people read them. Each item by its own number, or
+ * "Draft quotation for <company>" before it has one, never a fragment of its id
+ * (end-to-end test 17/12/2026, E2E-24). A money record also says whose it is, how
+ * much and of what day (INV-05). The queue is already narrowed to what this
+ * caller may decide.
+ */
+async function named(client, list, viewer) {
+  const labels = list.length
+    ? await require("../dashboard/workspace/workspace.repo").refNumbers(client, list.map((r) => r.entity_ref))
+    : {};
+  return withFacts(client, list.map((r) => (r.entity_label || !labels[r.entity_ref] ? r : { ...r, entity_label: labels[r.entity_ref] })), viewer);
 }
 
 module.exports = {
@@ -163,26 +178,13 @@ module.exports = {
     // Narrow the queue to what this caller could act on (W12).
     const u = actor(req);
     const viewer = await viewerOf(req);
-    // Each item by its own number, or "Draft quotation for <company>" before it
-    // has one, never a fragment of its id (end-to-end test 17/12/2026, E2E-24).
-    // The queue is already narrowed to what this caller may decide.
-    const rows = await req.tenantDb(async (c) => {
-      const list = await service.listApprovals(c, req.query, viewer);
-      const labels = list.length
-        ? await require("../dashboard/workspace/workspace.repo").refNumbers(c, list.map((r) => r.entity_ref))
-        : {};
-      // A money record also says whose it is, how much and of what day (INV-05).
-      return withFacts(c, list.map((r) => (r.entity_label || !labels[r.entity_ref] ? r : { ...r, entity_label: labels[r.entity_ref] })), viewer);
-    });
-    // What the queue needs to ask the right question: is this the caller's own
-    // item, and may they decide it anyway (the CEO, APR-01).
-    res.json({
-      data: rows.map((r) => {
-        const mine = !!(u.user_id && r.raised_by && String(r.raised_by) === String(u.user_id));
-        const named = !!(u.user_id && r.assigned_user_id && String(r.assigned_user_id) === String(u.user_id));
-        return { ...r, raised_by_me: mine, can_override: mine && u.is_ceo === true, assigned_to_me: named };
-      }),
-    });
+    const rows = await req.tenantDb(async (c) => named(c, await service.listApprovals(c, req.query, viewer), viewer));
+    res.json({ data: rows.map((r) => forCaller(r, u)) });
+  }),
+
+  /** One of them, opened to be decided: its paper, its facts, and what changed (D10). */
+  reviewApproval: asyncHandler(async (req, res) => {
+    res.json({ data: forCaller(await review(req, req.params.id, named), actor(req)) });
   }),
 
   actApproval: asyncHandler(async (req, res) => {

@@ -12,6 +12,7 @@ import { download, tenant, tenantBlobPost, tenantPaged, uploadFile } from "./api
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { WhoMaySign } from "./signatory-api";
+import type { PendingApproval } from "./approval-state";
 import type { CompanyVat } from "./vat";
 import type {
   DepositAsked,
@@ -302,6 +303,8 @@ export type Quotation = QuotationListRow & {
   family_units?: QuotationFamilyUnits | null;
   /** Where the draft stands with the Quotation approval chain. */
   approval_state: QuotationApprovalState | null;
+  /** Whose answer it waits for, on its own page alone; null when nothing waits. */
+  approval?: PendingApproval | null;
   /** What its costing counted and nobody is billed, by name. Null when there is
    *  none, or nobody recorded which (`own_cost_total` still says how much). */
   own_costs: OwnCost[] | null;

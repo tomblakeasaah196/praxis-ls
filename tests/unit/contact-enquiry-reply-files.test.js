@@ -31,6 +31,8 @@ const emailService = require("../../src/services/email.service");
 const vault = require("../../src/modules/vault/document_vault/document_vault.service");
 const settings = require("../../src/modules/sales/public_intake/website-messages.settings");
 const enquiryMail = require("../../src/modules/sales/public_intake/enquiry-mail.service");
+const conversations = require("../../src/modules/mail/mail/record-conversations");
+const sendFrom = require("../../src/modules/mail/mail/send-from");
 const service = require("../../src/modules/sales/inbound_intake/inbound_intake.service");
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -67,6 +69,15 @@ describe("a reply with files", () => {
     expect(emailService.send.mock.calls[0][1].subject).toBe("Re: your message MSG-8Z2GQS82");
   });
 
+  test("an empty line typed is still there in the email (MAI-39)", async () => {
+    await service.respond(client, { id: ID, body: "Hello,\n\nOur rates <here>", actor });
+    const { html, text } = emailService.send.mock.calls[0][1];
+    expect(text).toBe("Hello,\n\nOur rates <here>");
+    expect(html.match(/<p/g)).toHaveLength(3);
+    expect(html).toContain(">&nbsp;</p>");
+    expect(html).toContain("Our rates &lt;here&gt;");
+  });
+
   test("refuses a file that is not staged for THIS enquiry, before anything is written", async () => {
     repo.stagedReplyFiles.mockResolvedValue([]);
     await expect(service.respond(client, { id: ID, body: "x", attachmentDocIds: [DOC], actor }))
@@ -95,6 +106,47 @@ describe("which mailbox answers", () => {
     await service.respond(client, { id: ID, body: "Hello", actor });
     expect(enquiryMail.sendVia).not.toHaveBeenCalled();
     expect(emailService.send).toHaveBeenCalled();
+  });
+});
+
+/** MAI-40, meeting of 31/12/2026: the same email window everywhere. */
+describe("the email window of a reply", () => {
+  const BOX = "55555555-5555-4555-8555-555555555555";
+  const MAIL = { mail: true };
+  const ctx = { mail: (fn) => fn(MAIL), actor, env: "live", slug: "s" };
+  const people = { cc: ["boss@example.org"], bcc: ["me@example.org"], subject: "Our rates" };
+
+  test.each([["the website's mailbox", true], ["the company's usual address", false]])("from %s, with the people in copy and the subject written", async (_name, website) => {
+    if (website) settings.senderMailbox.mockResolvedValueOnce({ host: "smtp.example.org", from_address: "support@example.org" });
+    await service.respond(client, { id: ID, body: "Hello", actor, window: { ctx, choice: people, into: null } });
+    expect((website ? enquiryMail.sendVia : emailService.send).mock.calls[0][1]).toMatchObject({ to: "amina@example.org", ...people });
+    expect(repo.insertResponse.mock.calls[0][1]).toMatchObject({ subject: "Our rates" });
+  });
+
+  test("in a conversation already open, under its own subject, with the files and the sender's signature", async () => {
+    const post = jest.spyOn(conversations, "send").mockResolvedValue({ suppressed: false });
+    const into = { thread: { email_thread_id: "t" }, subject: "Re: Two containers", connectionId: BOX };
+    await service.respond(client, { id: ID, body: "Hello", attachmentDocIds: [DOC], actor, window: { ctx, choice: { conversation_id: BOX }, into } });
+    expect(post).toHaveBeenCalledWith(MAIL, expect.objectContaining({
+      into, signed: true, sendPoint: "intake.reply", entityRef: `contact_enquiry:${ID}`,
+      message: expect.objectContaining({ to: "amina@example.org", subject: "Re: Two containers", files: [expect.objectContaining({ filename: "rates.pdf" })] }),
+    }));
+    expect(emailService.send).not.toHaveBeenCalled();
+    expect(repo.insertResponse.mock.calls[0][1]).toMatchObject({ subject: "Re: Two containers" });
+    expect(repo.updEnquiry).toHaveBeenCalledWith(client, ID, expect.objectContaining({ status: "RESPONDED" }));
+  });
+
+  test("opens on the address the visitor already heard from", async () => {
+    const found = { mailboxes: [{ id: BOX, address: "me@example.org" }], company: "documents@example.org", selected: BOX };
+    jest.spyOn(sendFrom, "choices").mockResolvedValue(found);
+    jest.spyOn(conversations, "suggested").mockResolvedValue(null);
+    expect(await service.replyWindow(client, { id: ID, ctx })).toMatchObject({ subject: "Re: your message MSG-8Z2GQS82", from: found });
+    settings.senderMailbox.mockResolvedValue({ from_address: "support@example.org" });
+    expect((await service.replyWindow(client, { id: ID, ctx })).from).toEqual({ ...found, company: "support@example.org", selected: null });
+    // Theirs to send from already: once in the list, and in their Sent folder.
+    settings.senderMailbox.mockResolvedValue({ from_address: "ME@example.org" });
+    expect((await service.replyWindow(client, { id: ID, ctx })).from).toEqual({ ...found, company: null, selected: BOX });
+    settings.senderMailbox.mockResolvedValue(null);
   });
 });
 

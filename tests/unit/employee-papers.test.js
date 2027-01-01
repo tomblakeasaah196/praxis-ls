@@ -215,6 +215,17 @@ describe("asking a person for papers", () => {
     expect(out.link_url).toBeTruthy();
   });
 
+  test("goes where the window says, with its copies; a mailbox no longer theirs asks for nothing", async () => {
+    const email = { send: jest.fn(async () => ({ sent: true })) };
+    const ask = { employeeId: "emp-1", documentTypeIds: ["t-id"], to: "own@example.test", ctx: { mail: null, actor: { user_id: "u-1" } } };
+    const out = await service.requestDocuments(client, { ...ask, choice: { cc: ["boss@example.test"], subject: "Your file" } }, { email });
+    expect(email.send).toHaveBeenCalledWith(client, expect.objectContaining({ to: "own@example.test", cc: ["boss@example.test"], subject: "Your file" }));
+    expect(out.emailed_to).toBe("own@example.test");
+    repo.insertRequest.mockClear();
+    await expect(service.requestDocuments(client, { ...ask, choice: { from_connection_id: "c-1" } }, { email })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(repo.insertRequest).not.toHaveBeenCalled();
+  });
+
   test("a failing mail server does not fail the request", async () => {
     const email = { send: jest.fn(async () => { throw new Error("SMTP down"); }) };
     const out = await service.requestDocuments(client, { employeeId: "emp-1", documentTypeIds: ["t-id"] }, { email });

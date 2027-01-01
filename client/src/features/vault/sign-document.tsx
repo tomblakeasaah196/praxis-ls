@@ -49,6 +49,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { getApplyOptions, type ApplyOptions } from "@/lib/my-signature-api";
+import { LoadedEmailWindow, type EmailWindowHandle } from "@/components/mail/loaded-email-window";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { SignatoryAsk } from "@/components/signatory-ask";
 import { useSignatoryAsk } from "@/lib/use-signatory-ask";
@@ -476,6 +477,8 @@ export function SendForSignatureModal({
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** The top of the email the first link leaves in (MAI-40). */
+  const mail = React.useRef<EmailWindowHandle>(null);
   // Send creates the request and dispatches it: POST /signature-requests and
   // …/:id/dispatch, both `create` on the vault (MOD-64).
   const can = useCan("MOD-64");
@@ -564,8 +567,10 @@ export function SendForSignatureModal({
 
   async function submit() {
     if (!parties.length) return;
+    // Both are asked, so that what is missing in either is said at once.
+    const choice = mail.current ? mail.current.choice() : {};
     const named = signer.read();
-    if (!named) return;
+    if (!choice || !named) return;
     setBusy(true);
     setError(null);
     try {
@@ -611,7 +616,7 @@ export function SendForSignatureModal({
           `/signature-requests/${encodeURIComponent(created.request_id)}/dispatch`,
           {
             method: "POST",
-            body: {},
+            body: Object.keys(choice).length ? { mail: choice } : {},
           },
         );
       }
@@ -864,6 +869,18 @@ export function SendForSignatureModal({
                 </ol>
               )}
             </Field>
+
+            {/* One of ours first: nothing is emailed yet, so there is nothing to choose. */}
+            {can("create") && parties[0] && parties[0].party_kind !== "ISSUER" ? (
+              <LoadedEmailWindow
+                ref={mail}
+                path={`/signature-requests/email-window?entity_ref=${encodeURIComponent(entityRef)}&doc_type=${encodeURIComponent(docType)}`}
+                to={parties[0].email}
+                refs={cands?.counterparty ? `client:${cands.counterparty.party_id}` : ""}
+                copiesAbout={tr("They read the first signatory's email. They cannot sign: the code goes to the signatory's own address.")}
+                disabled={busy}
+              />
+            ) : null}
 
             <SignatoryAsk ask={signer} disabled={busy} />
 

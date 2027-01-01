@@ -9,6 +9,7 @@
  */
 "use strict";
 const service = require("./portal_client.service");
+const asking = require("./portal_ask.service");
 const bundles = require("./invoice_bundle.service");
 const chat = require("./portal_chat.service");
 const quotations = require("./portal_quotation.service");
@@ -22,6 +23,8 @@ const { certificateHandlers } = require("../smartcomm/smartcomm.certificate.cont
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { readPermissions } = require("../../middleware/rbac");
+const { sendContext } = require("../operations/_shared/paper-request");
+const { windowOf } = require("../mail/mail/email-window.http");
 const { logger } = require("../../config/logger");
 
 const clientId = (req) => {
@@ -47,6 +50,9 @@ const staffClientId = (req) => {
   return id;
 };
 
+/** An invitation opened with a code by email never runs out (`infinity`, read as a number). */
+const inviteEnds = (invite) => (invite.expires_at === Infinity ? Infinity : Date.parse(invite.expires_at));
+
 /**
  * Where a person stands on signing in, for the Client 360's list. A grant is
  * tenant data and the login identity data, so they are read apart and joined
@@ -62,7 +68,7 @@ function signInState(user, invite, now = Date.now()) {
   if (!user) return "NOT_INVITED";
   if (user.status === "DISABLED") return "DISABLED";
   if (user.last_login_at || (invite && invite.used_at)) return "ACTIVE";
-  if (invite && Date.parse(invite.expires_at) > now) return "INVITED";
+  if (invite && inviteEnds(invite) > now) return "INVITED";
   return invite ? "INVITE_EXPIRED" : "NOT_INVITED";
 }
 
@@ -82,10 +88,14 @@ async function peopleWithLogins(req, grants) {
       last_login_at: (u && u.last_login_at) || null,
       sign_in: signInState(u, inv),
       invited_at: (inv && inv.created_at) || null,
-      invite_expires_at: (inv && !inv.used_at && inv.expires_at) || null,
+      invite_expires_at: (inv && !inv.used_at && inv.expires_at !== Infinity && inv.expires_at) || null,
     };
   });
 }
+
+/** The language a person at this client is written to in: theirs, else the client's (decision D13). */
+const languageFor = (req, { clientId: cid, email = null }) =>
+  req.tenantDb(async (c) => (await admin.languages(c, { clientId: cid }))(email));
 
 /**
  * Send (or re-send) the set-password link. The grant is already committed by
@@ -93,12 +103,13 @@ async function peopleWithLogins(req, grants) {
  * grant because a mail server was down is how a client ends up with nobody
  * able to sign in and no row saying why. The UI offers Resend on the row.
  */
-async function sendInvite(req, { email, fullName }) {
+async function sendInvite(req, { clientId: cid, email, fullName, window = null }) {
   try {
     const name = await authController.tenantName(req);
     const origin = await authController.portalLinkOrigin(req);
+    const language = await languageFor(req, { clientId: cid, email });
     const r = await req.identityDb((c) =>
-      authService.inviteUser(c, { email, fullName, ip: req.ip, origin, tenantName: name }));
+      authService.inviteUser(c, { email, fullName, ip: req.ip, origin, tenantName: name, language, window }));
     return { sent: true, emailed: r.emailed === true };
   } catch (err) {
     // An older grant with no login and no name: nothing was sent, and the fix
@@ -567,10 +578,12 @@ module.exports = {
   }),
   // "Send by email" on a team message (D8): who may receive it, and the send.
   staffChatRecipients: asyncHandler(async (req, res) => {
-    const out = await req.tenantDb((c) => notify.recipientsFor(c, { messageId: uuidOf(req.params.messageId, "messageId") }));
-    res.json({ data: { recipients: out.recipients, thread: out.thread } });
+    const messageId = uuidOf(req.params.messageId, "messageId");
+    const send = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => notify.messageWindow(c, { messageId, tenant: req.tenant, send })) });
   }),
   staffChatEmail: asyncHandler(async (req, res) => {
+    const window = await windowOf(req);
     res.json({
       data: await req.tenantDb((c) =>
         notify.emailTeamMessage(c, {
@@ -580,6 +593,7 @@ module.exports = {
           actor: staff(req),
           tenant: req.tenant,
           env: req.env || "live",
+          window,
         })),
     });
   }),
@@ -621,11 +635,19 @@ module.exports = {
     const lookup = await portalNames(req, rows.map((r) => ({ email: r.answered_by_email })));
     res.json({ data: rows.map((r) => ({ ...r, answered_by_name: lookup({ email: r.answered_by_email }) })) });
   }),
+  staffAskOptions: asyncHandler(async (req, res) => {
+    const send = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => asking.options(c, { clientId: staffClientId(req), send })) });
+  }),
   staffCreateRequest: asyncHandler(async (req, res) => {
     const b = req.body;
+    const window = await windowOf(req);
     res.status(201).json({
       data: await req.tenantDb((c) =>
-        service.createRequest(c, {
+        asking.ask(c, {
+          to: b.to || null,
+          window,
+          tenant: req.tenant,
           clientId: b.client_id,
           dossierId: b.dossier_id || null,
           kind: b.kind,
@@ -703,9 +725,15 @@ module.exports = {
     }));
     res.json({ data: { members, defaults, tenant_name: await authController.tenantName(req) } });
   }),
+  /** What the email window of an invitation opens on (MAI-40). */
+  staffInviteOptions: asyncHandler(async (req, res) => {
+    const language = await languageFor(req, { clientId: staffClientId(req) });
+    res.json({ data: await authController.inviteWindowOptions(req, { language }) });
+  }),
   staffPeopleAdd: asyncHandler(async (req, res) => {
     const cid = staffClientId(req);
     const b = req.body;
+    const window = b.send_invite === false ? null : await windowOf(req);
     const grant = await req.tenantDb((c) =>
       admin.addPerson(c, {
         clientId: cid, email: b.email, accessScope: b.access_scope, isClientAdmin: b.is_client_admin,
@@ -714,7 +742,7 @@ module.exports = {
     // The login is made now even when the email waits, so the name typed here
     // is kept — otherwise "Give access" without an email would drop it.
     if (b.send_invite === false) await req.identityDb((c) => authService.ensureUser(c, { email: grant.email, fullName: b.full_name }));
-    const invite = b.send_invite === false ? { sent: false, emailed: false } : await sendInvite(req, { email: grant.email, fullName: b.full_name });
+    const invite = b.send_invite === false ? { sent: false, emailed: false } : await sendInvite(req, { clientId: cid, email: grant.email, fullName: b.full_name, window });
     const [person] = await peopleWithLogins(req, [grant]);
     res.status(201).json({ data: { ...person, invite } });
   }),
@@ -728,6 +756,7 @@ module.exports = {
       const [current] = await peopleWithLogins(req, [grant]);
       if (!current.full_name) throw new AppError("NAME_REQUIRED", "Enter their name.", 422);
     }
+    const window = await windowOf(req);
     const { moved_from: movedFrom, ...row } = await req.tenantDb((c) =>
       admin.updatePerson(c, {
         clientId: cid, grantId: req.params.id, email: b.email, accessScope: b.access_scope, isClientAdmin: b.is_client_admin,
@@ -745,14 +774,14 @@ module.exports = {
         }));
       }
     }
-    const invite = movedFrom || b.send_invite ? await sendInvite(req, { email: row.email }) : null;
+    const invite = movedFrom || b.send_invite ? await sendInvite(req, { clientId: cid, email: row.email, window }) : null;
     const [person] = await peopleWithLogins(req, [row]);
     res.json({ data: invite ? { ...person, invite } : person });
   }),
   staffPeopleResend: asyncHandler(async (req, res) => {
     const cid = staffClientId(req);
     const grant = await req.tenantDb((c) => admin.personFor(c, { clientId: cid, grantId: req.params.id }));
-    const invite = await sendInvite(req, { email: grant.email });
+    const invite = await sendInvite(req, { clientId: cid, email: grant.email });
     if (!invite.sent) throw new AppError("INVITE_FAILED", "The invitation could not be sent. Try again in a moment.", 502);
     const [person] = await peopleWithLogins(req, [grant]);
     res.json({ data: { ...person, invite } });

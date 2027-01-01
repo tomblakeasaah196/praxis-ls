@@ -261,6 +261,53 @@ function totalsOf(si, lines, decimals) {
  * The VAT on a line paid for the client (`disbursementAccount`, 4731) is not
  * ours to deduct: it stays with the charge, and the client is billed both.
  */
+/* ── The budget line an invoice line is for (INV-61) ─────────────────────── */
+/**
+ * Which line of the approved costing each invoice line is for. The one it names;
+ * else the only one of the same charge, which is how a bill read from its order or
+ * written by the assistant finds it. Two of the same charge, or none: a person
+ * says which, or that nobody budgeted it (`not_budgeted`). `budget` empty: the
+ * file has no approved costing, so there is nothing to name.
+ */
+function withBudgetLines(lines, budget) {
+  const byId = new Map(budget.map((b) => [b.costing_line_id, b]));
+  return lines.map((l, i) => {
+    if (!budget.length) return { ...l, costing_line_id: null, not_budgeted: false };
+    if (l.costing_line_id) {
+      if (!byId.has(l.costing_line_id)) {
+        throw new AppError("COSTING_LINE_NOT_ON_FILE", `The budget line chosen for "${l.label || i + 1}" is not on this file's approved costing. Choose it again.`, 422, { line_no: i + 1 });
+      }
+      return { ...l, not_budgeted: false };
+    }
+    if (l.not_budgeted === true) return { ...l, costing_line_id: null };
+    const same = l.dictionary_item_id ? budget.filter((b) => b.dictionary_item_id === l.dictionary_item_id) : [];
+    if (same.length !== 1) {
+      throw new AppError("COSTING_LINE_REQUIRED", `Say which budget line of the file "${l.label || i + 1}" is for, or that it was not budgeted.`, 422, { line_no: i + 1 });
+    }
+    return { ...l, costing_line_id: same[0].costing_line_id, not_budgeted: false };
+  });
+}
+
+/**
+ * The first budget line this invoice would pay a second time, or null. A line no
+ * payment request covers is free: over its budget, the reconciliation asks why. One
+ * covered in part can be invoiced for what is left of it. `rate` is the franc value
+ * of the invoice's currency; a franc of rounding is nobody's second payment.
+ */
+function coveredLine({ lines, budget, vats, rate = 1, decimals }) {
+  const asked = new Map();
+  lines.forEach((l, i) => {
+    if (l.costing_line_id) asked.set(l.costing_line_id, (asked.get(l.costing_line_id) || 0) + (lineHt(l, decimals) + vats[i]) * Number(rate || 1));
+  });
+  for (const b of budget) {
+    const francs = asked.get(b.costing_line_id);
+    if (!francs || !(Number(b.asked) > 0)) continue;
+    const left = Math.max(0, round2(Number(b.budget_ttc) - Number(b.asked) - Number(b.billed)));
+    if (francs > left * (Number(b.exchange_rate_to_xaf) || 1) + 1) return { line: b, left };
+  }
+  return null;
+}
+
 function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null, supplierAccount, vatAccounts = [], whtAccount, disbursementAccount = null, decimals }) {
   if (!Array.isArray(lines) || lines.length === 0) throw new AppError("NO_LINES", "This invoice has no line. Edit it and add one.", 422);
   const legs = [];
@@ -292,4 +339,4 @@ function buildPostingLines({ lines, vatTotal = 0, whtTotal = 0, dossierId = null
   return { lines: legs, totals: { amount_ht: ht, vat_total: vat, wht_total: wht, amount_ttc: round2(ht + vat) } };
 }
 
-module.exports = { DRAFTS, totalsOf, matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable };
+module.exports = { DRAFTS, totalsOf, matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, withBudgetLines, coveredLine, buildPostingLines, payState, netPayable };

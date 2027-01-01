@@ -149,6 +149,27 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     expect((await refuses(copies.confirm(c, { ingestId: copy.ingest_id, actor: ours }))).code).toBe("COPY_ANSWERED");
   });
 
+  test("the officer of the file and the salesperson are told as well as the sender, each once", async () => {
+    const person = async (name) => (await one(
+      "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', 'ACTIVE') RETURNING user_id", [`${name}.${tag}@example.test`, name],
+    )).user_id;
+    const officer = await person("officer");
+    const seller = await person("seller");
+    await c.query("UPDATE client_master SET relationship_manager_user_id = $2 WHERE client_id = $1", [clientId, seller]);
+    const p = await sent("transit_order", "TRANSIT_ORDER");
+    await c.query("UPDATE dossier SET owner_ops_id = $2 WHERE dossier_id = $1", [p.dossier, officer]);
+    await choosesPaper(p);
+    await sends(p);
+    await sends(p, photo("page 2.png"));
+    const { rows } = await c.query(
+      "SELECT user_id, category, link_url FROM notification WHERE event_type_key = 'document_signature.scanned_returned' AND user_id = ANY($1::uuid[])", [[staff, officer, seller]],
+    );
+    expect(rows.map((n) => n.user_id).sort()).toEqual([staff, officer, seller].sort());
+    // "Client activity", whose email each of them can switch off.
+    expect(new Set(rows.map((n) => n.category))).toEqual(new Set(["clients"]));
+    expect(rows.every((n) => n.link_url.includes(p.id))).toBe(true);
+  });
+
   test("a copy we cannot use is refused with a reason: the client reads it, and sends another", async () => {
     const p = await sent("delivery_note", "DELIVERY_NOTE");
     await choosesPaper(p);
@@ -211,7 +232,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     await c.query("UPDATE signature_request SET requires_signatory = false WHERE request_id = $1", [p.request]);
     mails.length = 0;
     await signing.sendOtp(c, { token: p.token });
-    await signing.verifyOtp(c, { token: p.token, code: String(mails[0].text).match(/\b\d{6}\b/)[0] });
+    await signing.verifyOtp(c, { token: p.token, code: String(mails[0].text).match(/^\d{6}$/m)[0] });
     await signing.complete(c, { token: p.token, presetCode: "STAMP", fullName: "Paul Example" });
     expect(await statusOf(p)).toBe("SIGNED");
     expect(await waiting(p)).toBeNull();

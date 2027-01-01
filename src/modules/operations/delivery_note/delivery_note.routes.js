@@ -2,7 +2,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const { requireTransitionPermission } = require("../../../shared/http/transition-permission");
 // The maps below live in @praxis/shared so the screens offer exactly the buttons
 // these routes accept (rules/transition-actions.js).
@@ -36,10 +36,11 @@ router.get("/available-containers", requirePermission(MODULE, "view"), controlle
 router.get("/progress", requirePermission(MODULE, "view"), controller.progress);
 // The file's signed notes in one list, once no container is left (DEL-10).
 router.get("/file-summary", requirePermission(MODULE, "view"), controller.fileSummary);
-// A create body prefilled from the file. `create`, not `view`: it is the first
-// step of raising a note, and a read-only grant has no use for a draft it could
-// not submit.
-router.get("/prefill", requirePermission(MODULE, "create"), controller.prefill);
+// A create body prefilled from the file, and what that file captures. The form
+// reads it to raise a note and to correct one, so it is for whoever may do
+// either (`approve` corrects a signed one). Not `view`: a read-only grant has no
+// use for a draft it could not submit.
+router.get("/prefill", requireAnyPermission([[MODULE, "create"], [MODULE, "edit"], [MODULE, "approve"]]), controller.prefill);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/history", requirePermission(MODULE, "view"), controller.history);
 
@@ -67,7 +68,7 @@ router.post("/:id/deliver", requirePermission(MODULE, "edit"), validator.deliver
 // The copy that comes back after the goods did: the same act, finished later.
 router.post("/:id/signed-copy", requirePermission(MODULE, "edit"), validator.signedCopy, controller.signedCopy);
 router.post("/:id/cancel", requirePermission(MODULE, "approve"), validator.cancel, controller.cancel);
-// Correct This Paper takes a client's signature out of force: `approve`, as cancelling is.
+// Correcting a signed note takes the client's signature out of force: `approve`, as cancelling is.
 router.post("/:id/correct", requirePermission(MODULE, "approve"), validator.correct, controller.correct);
 
 // The generic envelope. Mounted AFTER the validator so the target state is

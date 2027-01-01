@@ -1,7 +1,7 @@
 "use strict";
 
 const { z } = require("zod");
-const { partySignatory } = require("@praxis/shared");
+const { emailWindow, partySignatory } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -82,6 +82,8 @@ const listQuery = z.object({
 });
 
 const dispatchBody = z.object({ lang: z.enum(["fr", "en"]).optional() }).strict();
+/** With what was chosen at the top of the email window. The assistant chooses none of it. */
+const dispatch = dispatchBody.extend({ mail: emailWindow.choice.optional() });
 
 /**
  * Who may be asked to sign this document. Both fields required: the resolver
@@ -98,7 +100,7 @@ const candidatesQuery = z.object({
 const aiVoid = voidRequest.extend({ signature_request_id: z.string().guid() });
 const aiDispatch = dispatchBody.extend({ signature_request_id: z.string().guid() });
 
-const schemas = { create, voidRequest, listQuery, dispatchBody, candidatesQuery, aiVoid, aiDispatch };
+const schemas = { create, voidRequest, listQuery, dispatchBody, dispatch, candidatesQuery, aiVoid, aiDispatch };
 
 const body = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -129,6 +131,7 @@ module.exports = {
   create: body("create"),
   voidRequest: body("voidRequest"),
   dispatchBody: body("dispatchBody"),
+  dispatch: body("dispatch"),
   listQuery: query("listQuery"),
   candidatesQuery: query("candidatesQuery"),
   schemas,
