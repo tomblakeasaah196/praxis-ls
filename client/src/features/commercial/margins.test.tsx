@@ -8,8 +8,9 @@
  *    server sent them; a role that may not see margins sees the list as before.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 import { money } from "@/lib/format";
 
@@ -133,6 +134,28 @@ describe("the Quotations list", () => {
     expect(screen.queryByText(money(77, "EUR"))).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: "EUR" }));
     expect(screen.getByText(money(77, "EUR"))).toBeInTheDocument();
+  });
+
+  // A row opens a page, so the list behind it is gone: what it was narrowed to is
+  // in the address, where the link of the quotation and the Back arrow find it.
+  it("keeps its search, its status and its page in the address", async () => {
+    net.page = { data: [row()], total: 120, meta: { money_visible: true } };
+    const at = () => screen.getByTestId("at").textContent;
+    const Where = () => {
+      const { pathname, search } = useLocation();
+      return <output data-testid="at">{pathname + search}</output>;
+    };
+    renderScreen(<><QuotationsPage /><Where /></>, { path: "/sales/quotations?q=acme&status=SENT&list_page=2" });
+    const asked = () => Object.fromEntries(new URLSearchParams(net.calls.filter((c) => c.startsWith("/quotations?")).at(-1)!.split("?")[1]));
+    await screen.findByRole("table");
+    expect(asked()).toMatchObject({ q: "acme", status: "SENT", offset: "50" });
+    expect(screen.getByRole("searchbox", { name: "Search quotations" })).toHaveValue("acme");
+    await userEvent.click(screen.getByRole("button", { name: /next/i }));
+    await waitFor(() => expect(at()).toBe("/sales/quotations?q=acme&status=SENT&list_page=3"));
+    // Another question starts on its first page.
+    await userEvent.click(screen.getByRole("radio", { name: "Declined" }));
+    await waitFor(() => expect(asked()).toMatchObject({ status: "REJECTED", offset: "0" }));
+    expect(at()).toBe("/sales/quotations?q=acme&status=REJECTED");
   });
 
   it("is the list it always was for one that may not", async () => {
