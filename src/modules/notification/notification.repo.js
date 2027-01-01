@@ -597,25 +597,12 @@ async function unreadCountsFor(client, userIds) {
 
 /**
  * Who among these has the app in French, for the phone: `appLanguage` for many
- * people at once (shared/notifications/mail/language.js). The switch they
- * pressed, else what they had before Praxis followed the company's language,
- * else the company's.
+ * people at once (shared/notifications/mail/language.js).
  */
 async function frenchReaders(client, userIds) {
   if (!userIds || userIds.length === 0) return new Set();
-  const { identityPrefix } = require("../../shared/db/identity-schema");
-  const { known, readOrganisationLanguage } = require("../../shared/notifications/mail/language");
-  const at = await identityPrefix(client);
-  const { rows } = await client.query(
-    `SELECT user_id, key, value FROM ${at}user_preference
-      WHERE user_id = ANY($1::uuid[]) AND section = 'language' AND key IN ('code', 'before')`,
-    [userIds],
-  );
-  const saved = new Map();
-  for (const r of rows) {
-    const lang = known(r.value);
-    if (lang && (r.key === "code" || !saved.has(r.user_id))) saved.set(r.user_id, lang);
-  }
+  const { languagesOf, readOrganisationLanguage } = require("../../shared/notifications/mail/language");
+  const saved = await languagesOf(client, userIds);
   const company = userIds.every((id) => saved.has(id)) ? null : await readOrganisationLanguage(client);
   return new Set(userIds.filter((id) => (saved.get(id) || company) === "fr"));
 }
@@ -628,20 +615,22 @@ async function frenchReaders(client, userIds) {
  * alerts move"). A sign-in is chosen once and kept; the mailbox somebody reads
  * changes with the company's domain, and alerts were still going to the old one.
  * `sign_in_email` stays beside it for the notices about the account itself.
+ *
+ * `language` is the one they work in (EML-07), null when it is not known: the
+ * mail is then in the company's.
  */
 async function activeEmailsFor(client, userIds) {
   if (!userIds || userIds.length === 0) return new Map();
   const { rows } = await client.query(
     `SELECT u.user_id, COALESCE(NULLIF(btrim(e.email::text), ''), u.email::text) AS email,
-            u.email::text AS sign_in_email, u.full_name, p.value #>> '{}' AS language
+            u.email::text AS sign_in_email, u.full_name
        FROM app_user u
        LEFT JOIN staff_seen e ON e.employee_id = u.employee_id AND e.is_active
-       LEFT JOIN user_preference p
-         ON p.user_id = u.user_id AND p.section = 'language' AND p.key = 'code'
       WHERE u.user_id = ANY($1::uuid[]) AND u.status = 'ACTIVE'`,
     [userIds],
   );
-  return new Map(rows.map((r) => [r.user_id, r]));
+  const speaks = await require("../../shared/notifications/mail/language").languagesOf(client, rows.map((r) => r.user_id));
+  return new Map(rows.map((r) => [r.user_id, { ...r, language: speaks.get(r.user_id) || null }]));
 }
 
 /** Which of these people the approval of this record has just answered: the module's own news of it follows. */

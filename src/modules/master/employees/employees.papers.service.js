@@ -39,6 +39,7 @@ const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
 const paperLanguage = require("../../../services/documents/paper-language");
+const { languageOf } = require("../../../shared/notifications/mail/language");
 
 const MODULE = events.MODULE;
 const ref = (id) => `employee:${id}`;
@@ -600,9 +601,15 @@ function compose({ lang, name, employer, names, note, dueOn, link, kind, brand =
   };
 }
 
-/** The language we write to them in: their employer's, unless the company allows its staff papers only one. */
+/**
+ * The language we write to them in: the one they use Praxis in when they have an
+ * account (EML-07), else their employer's; unless the company allows its staff
+ * papers only one.
+ */
 const writesIn = async (client, person) =>
-  (await paperLanguage.fixedInFamily(client, "STAFF")) || (person.default_language === "en" ? "en" : "fr");
+  (await paperLanguage.fixedInFamily(client, "STAFF"))
+  || (await languageOf(client, person.account_user_id))
+  || (person.default_language === "en" ? "en" : "fr");
 
 /** Email the person. Returns true when it went. Never throws: HR still has the link to copy. */
 async function sendAsk(client, { person, names, note, dueOn, link, kind, actorUserId = null }, deps = {}) {

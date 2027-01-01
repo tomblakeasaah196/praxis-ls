@@ -262,13 +262,12 @@ const LANGUAGE_BEFORE_KEY = "before";
  * Read by the alert emails with the address itself (notification.repo.js
  * `activeEmailsFor`), which is why it is on the server at all: the choice used
  * to live only in the browser it was made in, and an email is written by a
- * worker that has no browser. Null means "write to them in the company's
- * default language" (shared/notifications/mail/language.js).
+ * worker that has no browser.
  *
  * `start`: what the app is in for somebody who never picked. The company's
  * Default Language (owner, 24/12/2026), except for whoever was already using
  * Praxis that day: the app was in English for them and stays so, until they
- * press FR. Their emails were in the company's language, and stay so too.
+ * press FR. Their emails follow the same answer (EML-07, 31/12/2026).
  * Null when the company's language could not be read.
  */
 async function getLanguage(client, userId) {
