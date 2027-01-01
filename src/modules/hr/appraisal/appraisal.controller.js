@@ -2,11 +2,14 @@
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler } = require("../../../utils/errors");
+const { readPermissions } = require("../../../middleware/rbac");
+const { sendList } = require("../../../shared/http/paged");
 const service = require("./appraisal.service");
 const review = require("./appraisal.review");
 const reviewer = require("./appraisal.reviewer");
 const round = require("./appraisal.round");
 const templates = require("./appraisal.template");
+const { MODULE } = require("./appraisal.events");
 const { AppError } = require("../../../utils/errors");
 
 const base = makeController(service, "Appraisal");
@@ -38,12 +41,8 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => round.departments(c)) })),
 
   /** The KPI ratings, paged. `rated=1` leaves out the empty lines a round opens. */
-  list: asyncHandler(async (req, res, next) => {
-    if (req.query.limit === undefined) return base.list(req, res, next);
-    const out = await req.tenantDb((c) => service.listPage(c, req.query));
-    res.set("X-Total-Count", String(out.total));
-    return res.json({ data: out.rows });
-  }),
+  list: asyncHandler(async (req, res, next) =>
+    req.query.limit === undefined ? base.list(req, res, next) : sendList(res, await req.tenantDb((c) => service.listPage(c, req.query)))),
 
   /* ── Targets, per person, while the round is open ── */
   listTargets: asyncHandler(async (req, res) =>
@@ -136,8 +135,12 @@ module.exports = {
   getReview: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => review.getReview(c, req.params.reviewId));
     if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
+    // What a rating pays is for who may read the Ratings list. A line manager
+    // with no right on Appraisals rates the review and is not told.
+    const [readsRewards] = await readPermissions(req, [[MODULE, "view"]]);
+    const lines = readsRewards ? await req.tenantDb((c) => service.withRewards(c, row.lines)) : row.lines;
     // Whether THIS reader may type in it: HR, or the person's line manager.
-    res.json({ data: { ...row, may_rate: req.mayRate === true } });
+    res.json({ data: { ...row, lines, may_rate: req.mayRate === true } });
   }),
   /** The caller's own team, what waits for them first (PAY-61). */
   teamReviews: asyncHandler(async (req, res) =>

@@ -130,11 +130,11 @@ const DETAIL = {
   payment_receipt: { prefix: "/documents/PAYMENT_RECEIPT/" },
   proforma_advance: { prefix: "/documents/PROFORMA_ADVANCE/" },
   goods_received: { prefix: "/documents/GOODS_RECEIVED/" },
-  grn: { prefix: "/documents/GRN/" },
-  cycle_count_sheet: { prefix: "/documents/CYCLE_COUNT_SHEET/" },
-  trip_sheet: { prefix: "/documents/TRIP_SHEET/" },
-  // On the page of the job itself since 01/2027 (APP-51): its approver reads and
-  // answers there, with the paper behind View. `FORMER` still knows the old address.
+  // On the page of the record itself since 01/2027 (APP-51): its approver reads
+  // and answers there, with the paper behind View. `FORMER` knows the old address.
+  grn: { prefix: "/wms/inbound/" },
+  cycle_count_sheet: { prefix: "/wms/cycle-counts/" },
+  trip_sheet: { prefix: "/fleet/dispatch/" },
   work_order: { prefix: "/fleet/work-orders/" },
   outbound: { prefix: "/wms/outbound/" },
   inventory: { prefix: "/wms/inventory/" },
@@ -142,12 +142,13 @@ const DETAIL = {
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so
   // notifications written before this route change remain useful.
-  // Discipline (tracker I-07): the Discipline tab opens the case dialog from
-  // `?query=` or `?sanction=` (features/hr/discipline.tsx), so a bell about an
-  // answer or an approval opens the case itself, not the list.
-  hr_query: { path: "/hr/discipline", query: "query" },
-  hr_sanction: { path: "/hr/discipline", query: "sanction" },
+  // Discipline (tracker I-07): a case opens on its own page, whose address says
+  // which of the two records it is (features/hr/discipline-case.tsx).
+  hr_query: { prefix: "/hr/discipline/query-" },
+  hr_sanction: { prefix: "/hr/discipline/sanction-" },
   hr_contract: { prefix: "/hr/contracts/" },
+  sop_document: { prefix: "/hr/training/procedures/" },
+  appraisal_review: { prefix: "/hr/appraisals/" },
   // A leave request opens on the Leave list, that request in view (`?request=`).
   leave_allowance: { path: "/hr/leave", query: "request" },
   // Ask to Read: the text it asks for, at its page, or who has read it for whoever asked.
@@ -166,13 +167,24 @@ const DETAIL = {
 const SAME_RECORD = new Map([
   ["employment_contract", "hr_contract"],
   ["leave_request", "leave_allowance"],
+  // The record under its own name, and its paper under the paper's.
+  ["inbound", "grn"],
+  ["cycle_count", "cycle_count_sheet"],
+  ["fleet_dispatch", "trip_sheet"],
 ]);
 
 /**
  * Where a record was linked to before it had a page of its own. Nothing is sent
  * there any more, but a link already in a chat or an alert still names the record.
  */
-const FORMER = [["work_order", "/documents/WORK_ORDER/"]];
+const FORMER = [
+  ["grn", { prefix: "/documents/GRN/" }],
+  ["cycle_count_sheet", { prefix: "/documents/CYCLE_COUNT_SHEET/" }],
+  ["trip_sheet", { prefix: "/documents/TRIP_SHEET/" }],
+  ["work_order", { prefix: "/documents/WORK_ORDER/" }],
+  ["hr_query", { path: "/hr/discipline", query: "query" }],
+  ["hr_sanction", { path: "/hr/discipline", query: "sanction" }],
+];
 
 /** The one place a detail URL is assembled. */
 function build(spec, id) {
@@ -301,7 +313,7 @@ const SECTION_BY_TYPE = new Map(Object.entries(SECTION));
  * `prefix` routes are matched on the leading segment because the id follows it;
  * `query` routes are matched on their exact list path.
  */
-const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries(), ...FORMER.map(([type, prefix]) => [type, { prefix }])].map(([type, spec]) => ({
+const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries(), ...FORMER].map(([type, spec]) => ({
   type,
   spec,
   // Longest first, so `/costing/costings` can never be mistaken for

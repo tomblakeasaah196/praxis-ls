@@ -19,9 +19,6 @@ const ON_ITS_PAPER: Partial<Record<RecordKind, string>> = {
   invoice: "FINAL_INVOICE",
   deposit_invoice: "DEPOSIT_INVOICE",
   advance: "PROFORMA_ADVANCE",
-  inbound: "GRN",
-  cycle_count: "CYCLE_COUNT_SHEET",
-  fleet_dispatch: "TRIP_SHEET",
 };
 
 const A_ROW = "a row of its list: only the form that edits it opens";

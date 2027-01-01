@@ -583,6 +583,21 @@ export function homePath(pathname: string): string {
   return (type && DOCUMENT_HOME[type]) || pathname;
 }
 
+/**
+ * Records whose pages are not under the address of the section they open from:
+ * Contracts is a view of Employees, and the candidates are Recruitment's. The
+ * section is the one the row of pages lights.
+ */
+const KEPT_BY: [pages: string, section: string][] = [
+  ["/hr/contracts/", "/hr/employees"],
+  ["/hr/candidates/", "/hr/recruitment"],
+];
+
+/** The address the row of pages reads: the section a record's page belongs to, or the path itself. */
+export function sectionPath(pathname: string): string {
+  return KEPT_BY.find(([pages]) => pathname.startsWith(pages))?.[1] ?? pathname;
+}
+
 export function areaForPath(pathname: string): Area | undefined {
   if (pathname === "/") return AREAS.find((a) => a.key === "tower");
   let best: Area | undefined;

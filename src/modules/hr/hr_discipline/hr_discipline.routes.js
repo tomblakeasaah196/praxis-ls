@@ -1,7 +1,7 @@
 /**
  * Discipline cases: the merged Queries + Sanctions list (tracker I-07).
  *   GET /hr/discipline           one page of cases (?view=open|closed|all, ?q=, ?stage=, ?employee_id=)
- *   GET /hr/discipline/summary   how many cases sit at each stage
+ *   GET /hr/discipline/summary   how many cases sit at each stage (?q=)
  *   GET /hr/discipline/exemptions/:employeeId   is this person asked about lateness?
  *   PUT /hr/discipline/exemptions/:employeeId   take them out, or put them back (edit)
  * HR admin (MOD-71 view; CEO bypasses).

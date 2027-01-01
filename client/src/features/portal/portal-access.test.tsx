@@ -9,7 +9,7 @@
  *        the first 50 is not read as "Client".
  */
 import { describe, it, expect, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -19,6 +19,7 @@ import type { NavAccess } from "@/lib/nav-access";
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import { rowOffers } from "@/test/register-row";
 import { PortalAccessPage } from "./portal-access";
 
 const GRANTS = [
@@ -69,6 +70,11 @@ function open(actions: Record<string, string[]>, clientPortal = true) {
   );
 }
 
+/** What the three dots of one login hold; opens them. */
+async function menuOf(email: string) {
+  await userEvent.click(within(await screen.findByRole("table")).getByRole("button", { name: `Actions for ${email}` }));
+  return (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+}
 const has = (name: string) => screen.queryAllByRole("button", { name }).length > 0;
 
 describe("Portal Access", () => {
@@ -81,15 +87,35 @@ describe("Portal Access", () => {
     open({ "MOD-67": ["view", "edit"] });
     await screen.findAllByText("Fifty-First Freight");
     expect(has("Add Client Login")).toBe(true);
-    expect(has("Resend Invitation")).toBe(true);
-    expect(has("Actions for ines@client.test")).toBe(true);
+    // One button on a row: the dots.
+    expect((await rowOffers("ines@client.test")).buttons).toEqual(["Actions for ines@client.test"]);
+    expect(await menuOf("ines@client.test")).toEqual(["Resend Invitation", "Remove Access"]);
+  });
+
+  it("opens the login from its row, for whoever may change it", async () => {
+    const user = userEvent.setup();
+    open({ "MOD-67": ["view", "edit"] });
+    await user.click((await rowOffers("paul@firm.test")).open);
+    expect(within(await screen.findByRole("dialog")).getByRole("textbox", { name: /Email/ })).toHaveValue("paul@firm.test");
+  });
+
+  it("filters by portal and finds a login by its client", async () => {
+    const user = userEvent.setup();
+    open({ "MOD-67": ["view"] });
+    await rowOffers("paul@firm.test");
+    await user.click(screen.getByRole("button", { name: "Auditors: 1" }));
+    expect(screen.queryByText("Fifty-First Freight")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "All Logins: 2" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search logins" }), "freight");
+    await waitFor(() => expect(screen.queryAllByText("paul@firm.test")).toEqual([]));
+    expect(screen.getAllByText("ines@client.test").length).toBeGreaterThan(0);
   });
 
   it("still offers nothing to a reader", async () => {
     open({ "MOD-67": ["view"] });
     await screen.findAllByText("Fifty-First Freight");
     expect(has("Add Client Login")).toBe(false);
-    expect(has("Resend Invitation")).toBe(false);
+    expect((await rowOffers("ines@client.test")).open).toBeUndefined();
     expect(has("Actions for ines@client.test")).toBe(false);
   });
 
@@ -104,15 +130,16 @@ describe("Portal Access", () => {
     const user = userEvent.setup();
     open({ "MOD-67": ["view", "edit"] });
     await screen.findAllByText("Fifty-First Freight");
-    expect(has("Edit")).toBe(true);
-    await user.click(screen.getAllByRole("button", { name: "Resend Invitation" })[1]);
+    await menuOf("ines@client.test");
+    await user.click(screen.getByRole("menuitem", { name: "Resend Invitation" }));
     const client = within(await screen.findByRole("dialog"));
     expect(client.getByText("Enter their name.")).toBeInTheDocument();
     expect(client.getByRole("textbox", { name: /Email/ })).toHaveValue("ines@client.test");
     expect(client.getByRole("button", { name: "Save and Send Invitation" })).toBeDisabled();
     await user.click(client.getByRole("button", { name: "Cancel" }));
 
-    await user.click(screen.getAllByRole("button", { name: "Resend Invitation" })[0]);
+    expect(await menuOf("paul@firm.test")).toEqual(["Resend Invitation", "Read Conversations", "Remove Access"]);
+    await user.click(screen.getByRole("menuitem", { name: "Resend Invitation" }));
     const auditor = within(await screen.findByRole("dialog"));
     expect(auditor.getByRole("textbox", { name: /Email/ })).toHaveValue("paul@firm.test");
     await user.type(auditor.getByRole("textbox", { name: /Name/ }), "Paul Audit");

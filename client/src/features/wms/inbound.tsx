@@ -1,106 +1,41 @@
 /**
- * Inbound / GRN — receiving + QA gate (replaces the CRUD table). A goods-received
- * note opens on HOLD; QA either PASSES it (choosing a putaway location) or REJECTS
- * it. Once decided the GRN is terminal.
+ * Inbound / GRN: the goods that came into the warehouse. The row opens the
+ * receipt on its own page (`inbound-360.tsx`), where it is checked and put away
+ * (APP-51, owner 31/12/2026).
  */
-import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Button } from "@/components/ui/button";
-import { DocButton } from "@/components/doc-button";
 import { Modal, Field } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
-import { LocationSelect, StockItemSelect } from "@/components/record-select";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { StockItemSelect } from "@/components/record-select";
+import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { TransitionButtons, type Transition } from "@/components/ui/workflow";
+import type { Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordSheet } from "@/components/record-sheet";
+import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
+import { useListFilters } from "@/lib/use-list-filters";
+import { useRecordOpener } from "@/lib/record-360";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
-import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import type { Picked } from "@/lib/picked";
+import { Inbound360 } from "./inbound-360";
+import { INBOUND_LIST, QA_TONE, qaState, receiptTitle } from "./inbound-words";
 
-const shell = pageShell.wide;
-const QA_TONE: Record<string, Tone> = {
-  HOLD: "warn",
-  PASSED: "ok",
-  REJECTED: "bad",
-};
-const QA_LABEL: Record<string, string> = {
-  HOLD: "On hold",
-  PASSED: "Passed",
-  REJECTED: "Rejected",
-};
-
-/* QA pass — choose the putaway location the received goods slot into. */
-function PassModal({
-  grn,
-  onClose,
-  onSaved,
-}: {
-  grn: api.GrnInbound;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [loc, setLoc] = React.useState<Picked>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api.setInboundQa(grn.grn_inbound_id, "PASSED", loc?.id);
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Pass QA"
-      description="Accept the received goods and slot them into a putaway location."
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label="Putaway Location">
-          <LocationSelect label={tr("Putaway Location")} value={loc} onChange={setLoc} clearable />
-        </Field>
-        {error && <ErrorState message={error} />}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" loading={busy}>
-            Pass QA
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-type GrnLine = {
+type TypedLine = {
   item: Picked;
   ordered: string;
   received: string;
   condition: string;
 };
-const blankGrnLine = (): GrnLine => ({
+const blankLine = (): TypedLine => ({
   item: null,
   ordered: "",
   received: "",
@@ -109,14 +44,14 @@ const blankGrnLine = (): GrnLine => ({
 
 function NewGrnForm({
   onClose,
-  onSaved,
+  onCreated,
 }: {
   onClose: () => void;
-  onSaved: () => void;
+  onCreated: (receipt: api.GrnInbound) => void;
 }) {
   const [dossierId, setDossierId] = React.useState("");
-  const [lines, setLines] = React.useState<GrnLine[]>([blankGrnLine()]);
-  const setLine = (i: number, patch: Partial<GrnLine>) =>
+  const [lines, setLines] = React.useState<TypedLine[]>([blankLine()]);
+  const setLine = (i: number, patch: Partial<TypedLine>) =>
     setLines((s) => s.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -136,12 +71,12 @@ function NewGrnForm({
             }]
           : [],
       );
-      await api.createInbound({
-        dossier_id: dossierId || undefined,
-        lines: rows.length ? rows : undefined,
-      });
-      onSaved();
-      onClose();
+      onCreated(
+        await api.createInbound({
+          dossier_id: dossierId || undefined,
+          lines: rows.length ? rows : undefined,
+        }),
+      );
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -152,13 +87,13 @@ function NewGrnForm({
     <Modal
       open
       onClose={onClose}
-      title={tr("New Receipt")}
-      description="Open a goods-received note. It starts on hold pending QA."
+      title={trc("New Receipt", "goods")}
+      description={tr("The goods wait for their quality check until somebody passes them.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field
           label={tr("Operations File")}
-          hint="Optional — the operation this delivery belongs to"
+          hint={tr("The file this delivery belongs to, if there is one.")}
         >
           <OperationsFilePicker
             label={tr("Operations file")}
@@ -168,11 +103,11 @@ function NewGrnForm({
           />
         </Field>
         <div className="space-y-2">
-          <div className="micro">Received items</div>
+          <div className="micro">{tr("Received Items")}</div>
           {lines.map((l, i) => (
             <div
               key={i}
-              className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2 sm:grid-cols-[1fr_70px_70px_90px_auto]"
+              className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2 sm:grid-cols-[1fr_90px_90px_110px_auto]"
             >
               {/* On a phone the item has a row of its own, over its figures. */}
               <div className="col-span-full sm:col-span-1">
@@ -185,7 +120,8 @@ function NewGrnForm({
                 className="num text-right"
                 value={l.ordered}
                 onChange={(e) => setLine(i, { ordered: e.target.value })}
-                placeholder="Ord."
+                placeholder={trc("Ordered", "goods")}
+                aria-label={tv("Ordered, line {{n}}", { n: i + 1 })}
               />
               <Input
                 type="number"
@@ -194,12 +130,14 @@ function NewGrnForm({
                 className="num text-right"
                 value={l.received}
                 onChange={(e) => setLine(i, { received: e.target.value })}
-                placeholder="Rec."
+                placeholder={trc("Received", "goods")}
+                aria-label={tv("Received, line {{n}}", { n: i + 1 })}
               />
               <Input
                 value={l.condition}
                 onChange={(e) => setLine(i, { condition: e.target.value })}
-                placeholder="Condition"
+                placeholder={trc("Condition", "goods")}
+                aria-label={tv("Condition, line {{n}}", { n: i + 1 })}
               />
               <Button
                 type="button"
@@ -209,7 +147,7 @@ function NewGrnForm({
                 // The only line is emptied: there is always one to fill in.
                 onClick={() =>
                   setLines((s) =>
-                    s.length > 1 ? s.filter((_, idx) => idx !== i) : [blankGrnLine()],
+                    s.length > 1 ? s.filter((_, idx) => idx !== i) : [blankLine()],
                   )
                 }
               >
@@ -221,9 +159,9 @@ function NewGrnForm({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setLines((s) => [...s, blankGrnLine()])}
+            onClick={() => setLines((s) => [...s, blankLine()])}
           >
-            Add item
+            {tr("Add Item")}
           </Button>
         </div>
         {error && <ErrorState message={error} />}
@@ -234,10 +172,10 @@ function NewGrnForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy}>
-            Open receipt
+            {trc("Open the Receipt", "goods")}
           </Button>
         </div>
       </form>
@@ -247,127 +185,72 @@ function NewGrnForm({
 
 export function InboundPage() {
   const can = useCan("MOD-33");
-  const grns = useRegister<api.GrnInbound>(api.INBOUND_PATH, {}, { opensBy: "-created_at" });
+  const find = useListFilters(["qa_status"]);
+  const receipts = useRegister<api.GrnInbound>(api.INBOUND_PATH, find.asked, { opensBy: "-created_at", bringForward: false, pageInAddress: true });
+  const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(INBOUND_LIST, receipts.rows, (g) => g.grn_inbound_id);
   const [creating, setCreating] = React.useState(false);
-  const [passing, setPassing] = React.useState<api.GrnInbound | null>(null);
-  const [busy, setBusy] = React.useState<string | null>(null);
-
-  async function reject(g: api.GrnInbound) {
-    setBusy(g.grn_inbound_id);
-    try {
-      await api.setInboundQa(g.grn_inbound_id, "REJECTED");
-      grns.reload();
-    } catch (e) {
-      reportActionError(e);
-    } finally {
-      setBusy(null);
-    }
-  }
 
   const cols: Column<api.GrnInbound>[] = [
-    {
-      key: "id",
-      label: tr("Number"),
-      render: (g) => (
-        <span className="num font-medium text-foreground">
-          {g.doc_number || g.grn_inbound_id.slice(0, 8)}
-        </span>
-      ),
-    },
-    {
-      key: "qa",
-      label: "QA",
-      render: (g) => (
-        <Pill tone={QA_TONE[g.qa_status] || "mute"}>
-          {QA_LABEL[g.qa_status] || g.qa_status}
-        </Pill>
-      ),
-    },
-    {
-      key: "putaway",
-      label: "Putaway",
-      render: (g) => (
-        <span className="text-muted-foreground">
-          {api.slotLabel(g) || "—"}
-        </span>
-      ),
-    },
+    { key: "id", label: tr("Number"), render: (g) => <span className="num font-medium text-foreground">{receiptTitle(g)}</span> },
+    { key: "client", label: tr("Client"), render: (g) => g.client_name || "" },
+    { key: "file", label: tr("File"), render: (g) => <span className="num text-muted-foreground">{g.dossier_ref || ""}</span> },
+    { key: "qa", label: tr("Quality Check"), render: (g) => <Pill tone={QA_TONE[g.qa_status] || "mute"}>{qaState(g.qa_status)}</Pill> },
+    { key: "putaway", label: tr("Put Away At"), render: (g) => <span className="text-muted-foreground">{api.slotLabel(g)}</span> },
     {
       key: "created",
-      label: tr("Received"),
+      label: trc("Received", "goods"),
       sort: "created_at",
-      render: (g) => (
-        <span className="num text-muted-foreground">
-          {dateFmt(g.created_at)}
-        </span>
-      ),
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (g) => {
-        const items: Transition[] =
-          g.qa_status === "HOLD"
-            ? [
-                {
-                  to: "REJECTED",
-                  label: "Reject",
-                  variant: "outline",
-                  loading: busy === g.grn_inbound_id,
-                },
-                { to: "PASS", label: "Pass QA" },
-              ]
-            : [];
-        return (
-          <div className="flex items-center justify-end gap-2">
-            <DocButton
-              docType="GRN"
-              id={g.grn_inbound_id}
-              title={`GRN ${g.doc_number || g.grn_inbound_id.slice(0, 8)}`}
-              label={tr("View")}
-            />
-            {/* POST /inbound/:id/qa is MOD-33 `edit`, for a pass and a reject alike. */}
-            <TransitionButtons
-              items={can("edit") ? items : []}
-              onTransition={(to) =>
-                to === "REJECTED" ? reject(g) : setPassing(g)
-              }
-            />
-          </div>
-        );
-      },
+      render: (g) => <span className="num text-muted-foreground">{dateFmt(g.created_at)}</span>,
     },
   ];
 
   return (
-    <section className={shell}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title={tr("Inbound / GRN")}
-        description="Receive goods and clear them through QA before putaway."
-        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New receipt")}</Button>}
-      />
-      <HubTabs />
-      <DataList
-        {...grns.table}
-        columns={cols}
-        rowKey={(g) => g.grn_inbound_id}
-        empty={{
-          title: "Nothing received",
-          hint: "Open a receipt when goods arrive.",
-        }}
-      />
+    <ListPage<api.GrnInbound>
+      eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
+      title={tr("Inbound / GRN")}
+      description={tr("Receive goods and check them before they are put away.")}
+      action={can("create") && <Button onClick={() => setCreating(true)}>{trc("New Receipt", "goods")}</Button>}
+      tabs={<HubTabs />}
+      kpis={
+        <StateTiles
+          value={find.asked.qa_status}
+          onPick={(state) => find.set("qa_status", state)}
+          tiles={[
+            { value: "", label: trc("Receipts", "goods"), count: receipts.figure("all") },
+            { value: "HOLD", label: qaState("HOLD"), count: receipts.figure("hold"), tone: "warn" },
+            { value: "PASSED", label: qaState("PASSED"), count: receipts.figure("passed"), tone: "ok" },
+            { value: "REJECTED", label: qaState("REJECTED"), count: receipts.figure("rejected"), tone: "bad" },
+          ]}
+        />
+      }
+      toolbar={<SearchField {...find.search} label={tr("Search goods receipts")} placeholder={tr("Search by number, client, file or goods…")} className="sm:max-w-sm" />}
+      {...receipts.table}
+      columns={cols}
+      rowKey={(g) => g.grn_inbound_id}
+      onRowClick={openRecord}
+      empty={{ title: tr("Nothing received"), hint: trc("Open a receipt when goods arrive.", "goods") }}
+      filtered={find.narrowed}
+      emptyFiltered={{
+        title: tr("No Matching Receipts"),
+        action: <Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>,
+      }}
+    >
       {creating && (
-        <NewGrnForm onClose={() => setCreating(false)} onSaved={grns.reload} />
-      )}
-      {passing && (
-        <PassModal
-          grn={passing}
-          onClose={() => setPassing(null)}
-          onSaved={grns.reload}
+        <NewGrnForm
+          onClose={() => setCreating(false)}
+          onCreated={(receipt) => {
+            setCreating(false);
+            receipts.reload();
+            openRecord(receipt);
+          }}
         />
       )}
-    </section>
+      {sheetId ? (
+        <RecordSheet title={sheetRecord ? receiptTitle(sheetRecord) : tr("Goods Receipt")} onClose={closeSheet}>
+          {(named) => <Inbound360 id={sheetId} variant="modal" onNamed={named} onChanged={receipts.reload} />}
+        </RecordSheet>
+      ) : null}
+    </ListPage>
   );
 }
 

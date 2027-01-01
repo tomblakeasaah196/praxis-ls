@@ -79,5 +79,5 @@ for (const [where, size] of Object.entries({ phone: PHONE, computer: COMPUTER })
       const box = (await form.getByRole("button", { name }).boundingBox())!;
       return box.x + box.width;
     };
-    expect(await edge("Remove line 1"), "the chosen name pushed nothing out").toBeLessThanOrEqual((await edge("Open receipt")) + 0.5);
+    expect(await edge("Remove line 1"), "the chosen name pushed nothing out").toBeLessThanOrEqual((await edge("Open the Receipt")) + 0.5);
   });

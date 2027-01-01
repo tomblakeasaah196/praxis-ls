@@ -10,7 +10,7 @@ module.exports = {
     res.json({ data: rows, meta: { total: rows._total, limit, offset, has_more: offset + rows.length < rows._total } });
   }),
   summary: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.summary(c)) })),
+    res.json({ data: await req.tenantDb((c) => service.summary(c, req.query)) })),
   exemption: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.exemption(c, req.params.employeeId)) })),
   setExemption: asyncHandler(async (req, res) =>

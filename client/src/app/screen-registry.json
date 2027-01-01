@@ -2823,6 +2823,66 @@
       "actions": []
     },
     {
+      "id": "fleet_trip_360",
+      "title": "Trip 360",
+      "title_fr": "Trajet 360",
+      "route": "/fleet/dispatch/:tripId",
+      "area": "fleet",
+      "module_key": "MOD-42",
+      "purpose": "One trip: its vehicle and driver, out and back, the distance and its paper.",
+      "actions": []
+    },
+    {
+      "id": "wms_receipt_360",
+      "title": "Warehouse Receipt 360",
+      "title_fr": "Réception en entrepôt 360",
+      "route": "/wms/inbound/:receiptId",
+      "area": "wms",
+      "module_key": "MOD-33",
+      "purpose": "One warehouse receipt: what came in, its quality check, where it was put away and its paper.",
+      "actions": []
+    },
+    {
+      "id": "wms_cycle_count_360",
+      "title": "Stock Count 360",
+      "title_fr": "Comptage 360",
+      "route": "/wms/cycle-counts/:countId",
+      "area": "wms",
+      "module_key": "MOD-38",
+      "purpose": "One stock count: what was expected, what was found, the difference and its paper.",
+      "actions": []
+    },
+    {
+      "id": "hr_discipline_case",
+      "title": "Discipline Case",
+      "title_fr": "Dossier disciplinaire",
+      "route": "/hr/discipline/:caseId",
+      "area": "hr",
+      "module_key": "MOD-71",
+      "purpose": "One discipline case: the query, the employee's answer, the sanction and the decisions on it.",
+      "actions": []
+    },
+    {
+      "id": "hr_appraisal_review",
+      "title": "Appraisal Review",
+      "title_fr": "Évaluation d'une personne",
+      "route": "/hr/appraisals/:reviewId",
+      "area": "hr",
+      "module_key": "MOD-13",
+      "purpose": "One person's review in a round: their KPIs, the evidence beside each rating, the manager's comments, the answer to a disagreement, and the reward of each rating.",
+      "actions": []
+    },
+    {
+      "id": "hr_procedure_page",
+      "title": "Procedure",
+      "title_fr": "Procédure",
+      "route": "/hr/training/procedures/:procedureId",
+      "area": "hr",
+      "module_key": "MOD-16",
+      "purpose": "One procedure: its text, its versions, its details and its printed copy.",
+      "actions": []
+    },
+    {
       "id": "ops_transit_order_360",
       "title": "Transit Order 360",
       "title_fr": "Ordre de transit 360",

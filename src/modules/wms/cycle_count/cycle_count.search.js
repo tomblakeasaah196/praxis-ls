@@ -17,6 +17,5 @@ module.exports = recordProvider({
   columns: ["cc.doc_number", "concat_ws(' ', wl.zone, wl.aisle, wl.rack, wl.bin, wl.yard)"],
   select: "cc.cycle_count_id AS id, cc.doc_number AS ref, COALESCE(cc.doc_number, concat_ws(' · ', wl.zone, wl.aisle, wl.rack, wl.bin, wl.yard)) AS title, concat_ws(' · ', wl.zone, wl.aisle, wl.rack, wl.bin, wl.yard) AS sub, cc.created_at AS date",
   order: "cc.created_at DESC",
-  // No page of its own yet: its list, this record first and ringed.
-  url: (r) => `/wms/cycle-counts?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/wms/cycle-counts/${encodeURIComponent(r.id)}`,
 });

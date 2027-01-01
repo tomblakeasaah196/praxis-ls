@@ -291,7 +291,7 @@ export function PersonPage({
         description={data.user.email}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={onBack}>
+            <Button size="sm" variant="outline" onClick={onBack}>
               {tr("All Users")}
             </Button>
             {login.data && (

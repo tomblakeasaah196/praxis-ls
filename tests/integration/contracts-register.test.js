@@ -66,6 +66,11 @@ d("The contracts register", () => {
     expect(ids(await repo().pastEnd(c))).toEqual([]);
   });
 
+  test("a contract's own page says whose it is", async () => {
+    const { contract: page } = await require("../../src/modules/hr/hr_contract/hr_contract.engine").workspace(c, await contract({ endsIn: 200 }));
+    expect(page.employee_name).toBe("CI Contract Person");
+  });
+
   test("a raise signed and not on the staff record is named, with both figures", async () => {
     const raise = await contract({ endsIn: 200, salary: 350000 });
     expect(await repo().salaryBehind(c, raise)).toMatchObject({ on_contract: 350000, on_file: 300000 });

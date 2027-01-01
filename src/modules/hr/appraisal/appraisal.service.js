@@ -11,35 +11,33 @@ const events = require("./appraisal.events");
 const { computeRating, weightedScore } = require("./appraisal.rules");
 const employeeService = require("../../master/employees/employees.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { sameList } = require("../../../shared/db/query-helpers");
 const { AppError } = require("../../../utils/errors");
 const { assertNotOwn } = require("../../../shared/rbac/own-record");
 
 const ref = (id) => "appraisal:" + id;
 
+/** Ratings with the reward each one carries, and the payroll that pays it. */
+async function withRewards(client, rows) {
+  const rewards = await earningRepo.bySourceRefs(client, rows.map((r) => ref(r.appraisal_id)));
+  return rows.map((r) => {
+    const rw = rewards[ref(r.appraisal_id)];
+    return { ...r, reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null, reward_label: rw ? rw.label : null };
+  });
+}
+const weighed = (rows) => rows.map((r) => ({ ...r, weighted_score: weightedScore(r.rating, r.weight) }));
+
 module.exports = {
   __entityMeta: { entity: "appraisal", table: "appraisal", pk: "appraisal_id", activeColumn: null },
 
-  async list(client, q) {
-    const rows = await repo.list(client, q);
-    const rewards = await earningRepo.bySourceRefs(client, rows.map((r) => ref(r.appraisal_id)));
-    return rows.map((r) => {
-      const rw = rewards[ref(r.appraisal_id)];
-      return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null, reward_label: rw ? rw.label : null };
-    });
-  },
+  list: async (client, q) => weighed(await withRewards(client, await repo.list(client, q))),
+  withRewards,
   get: (client, id) => repo.findById(client, id),
 
-  /** A page of ratings with each one's reward, and the true total. */
+  /** A page of ratings with each one's reward, the true total and the totals by reward. */
   async listPage(client, q) {
-    const out = await repo.listPage(client, q);
-    const rewards = await earningRepo.bySourceRefs(client, out.rows.map((r) => ref(r.appraisal_id)));
-    return {
-      total: out.total,
-      rows: out.rows.map((r) => {
-        const rw = rewards[ref(r.appraisal_id)];
-        return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null, reward_label: rw ? rw.label : null };
-      }),
-    };
+    const page = await repo.listPage(client, q);
+    return sameList(page, weighed(await withRewards(client, page)));
   },
 
   /**

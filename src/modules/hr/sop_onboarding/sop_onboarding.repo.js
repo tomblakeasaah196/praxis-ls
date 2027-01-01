@@ -3,7 +3,7 @@
  * versions: each version is its own row, tied to the first by `version_of`.
  */
 "use strict";
-const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
 
 /** The name the register gives a procedure that has no category. */
@@ -61,11 +61,19 @@ async function update(client, id, fields) {
   return updateOne(client, "sop_document", "sop_document_id", id, fields, "*", null);
 }
 
-const ORDER = sortable("sop_document", "s", { name: "title" });
+const ORDER = sortable("sop_document", "s", { name: "title", created_at: "s.created_at" });
+
+/** Where a procedure stands, as the totals above the register say it and filter by it. */
+const STATES = {
+  ACTIVE: "s.is_active",
+  ARCHIVED: "NOT s.is_active",
+  UNWRITTEN: "coalesce(btrim(s.body_md), '') = ''",
+};
+const FIGURES = Object.entries(STATES).map(([name, sql]) => `(count(*) FILTER (WHERE ${sql}))::int AS ${name.toLowerCase()}`).join(", ");
 
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const params = [];
   const wh = [LEADS];
   // The screen calls a procedure with no category "Uncategorised", so asking for
   // that means the rows with none.
@@ -73,17 +81,21 @@ async function list(client, q = {}) {
   else if (q.category) { params.push(q.category); wh.push("category = $" + params.length); }
   if (q.active !== undefined) { params.push(q.active === "true" || q.active === true); wh.push("is_active = $" + params.length); }
   if (q.q) { params.push("%" + q.q + "%"); wh.push("(title ILIKE $" + params.length + " OR coalesce(category, '') ILIKE $" + params.length + ")"); }
-  const where = "WHERE " + wh.join(" AND ");
+  // Counted before the state narrows it: each total stays true while another one is pressed.
+  const { rows: [figures] } = await client.query(
+    `SELECT count(*)::int AS "all", ${FIGURES} FROM sop_document s WHERE ${wh.join(" AND ")}`,
+    [...params],
+  );
+  if (Object.prototype.hasOwnProperty.call(STATES, q.state || "")) wh.push(STATES[q.state]);
+  const first = focusFirst(q, params, "s.sop_document_id");
+  params.push(limit, offset);
   const { rows } = await client.query(
-    `SELECT s.*, ${ORDER.changed}, ${TOTAL_COL} FROM sop_document s ${where} ORDER BY ${ORDER.by(q, "title, version_no DESC")}, sop_document_id LIMIT $1 OFFSET $2`,
+    `SELECT s.*, ${ORDER.changed}, ${TOTAL_COL} FROM sop_document s WHERE ${wh.join(" AND ")}
+      ORDER BY ${first}${ORDER.by(q, "s.created_at DESC")}, sop_document_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  // The shared list's shape: a plain array that carries its true count on
-  // non-enumerable properties, which makeController reads into `meta`.
-  const split = splitTotal(rows);
-  Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
-  Object.defineProperty(split.rows, "_page", { value: { limit, offset }, enumerable: false });
-  return split.rows;
+  const procedures = listed(rows, { limit, offset });
+  return sameList(procedures, procedures, figures);
 }
 
 /** What the figures above the register count, and the categories to filter by: every procedure, not the page in view. */

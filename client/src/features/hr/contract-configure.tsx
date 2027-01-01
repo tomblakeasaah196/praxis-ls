@@ -45,6 +45,7 @@ import { ContractPreview } from "./contract-preview";
 import { ClauseList } from "./contract-clauses";
 import { storedClauses } from "./contract-model";
 import { CONTRACT_KINDS, KIND_LABEL } from "./contract-vocab";
+import { useContractsAsLeft } from "./section-views";
 
 type Lang = "en" | "fr";
 
@@ -448,10 +449,11 @@ export function ContractConfigurePage() {
   const can = useCan("MOD-12");
   const mayChange = can("approve");
   const [tab, setTab] = React.useState("wording");
+  const list = useContractsAsLeft();
   return (
     <section className={cn(pageShell.wide, "space-y-4")}>
       <div className="micro">
-        <AccessLink to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
+        <AccessLink to={list} className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
         </AccessLink>
       </div>

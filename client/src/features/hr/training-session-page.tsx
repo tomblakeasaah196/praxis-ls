@@ -38,7 +38,9 @@ import { JobTitleSelect } from "@/components/job-title-select";
 import { Markdown } from "@/components/markdown";
 import { useConfirm, type ConfirmOptions } from "@/components/ui/use-confirm";
 import { RecordDetails } from "@/components/record-details";
+import { WorksheetActions, type WorksheetStep } from "@/components/worksheet/worksheet-actions";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { normTitle } from "@/lib/job-titles";
 import { toLocalInput } from "@/lib/local-input";
@@ -47,6 +49,7 @@ import * as api from "@/lib/hr-api";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { MeetingRecorder, ScheduleForm } from "./trainings";
+import { useTrainingsAsLeft } from "./section-views";
 import { STATUS_TONE, MODE_LABEL, durationLabel } from "./training-shared";
 import { serverWords } from "@/lib/server-words";
 
@@ -643,6 +646,13 @@ export function TrainingSessionPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const t = session.data;
+  const list = useTrainingsAsLeft();
+  const listsAreOld = useRecordRefresh([]);
+  /** The session again, and its list when somebody goes back to it. */
+  const reload = () => {
+    listsAreOld();
+    return session.reload();
+  };
 
   /** Ended after the fact, with its real times. Answers the refusal, if any, so
    *  the dialog can show it beside the times that caused it. */
@@ -650,7 +660,7 @@ export function TrainingSessionPage() {
     try {
       await api.setTrainingStatus(trainingId, "DONE", ran);
       setEnding(false);
-      await session.reload();
+      await reload();
       return null;
     } catch (e) {
       return errMsg(e);
@@ -664,7 +674,7 @@ export function TrainingSessionPage() {
     setError(null);
     try {
       await api.setTrainingStatus(trainingId, status);
-      await session.reload();
+      await reload();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -674,7 +684,7 @@ export function TrainingSessionPage() {
 
   const back = (
     <div className="text-sm">
-      <Link to="/hr/training" className="text-muted-foreground hover:text-foreground">
+      <Link to={list} className="text-muted-foreground hover:text-foreground">
         ‹ {tr("Training & SOPs")}
       </Link>
     </div>
@@ -699,6 +709,14 @@ export function TrainingSessionPage() {
 
   const canEdit = can("edit");
   const live = t.status === "LIVE";
+  const planned = t.status === "SCHEDULED";
+  const start: WorksheetStep | null =
+    planned && mayMove("LIVE") ? { label: tr("Start Session"), onSelect: () => void move("LIVE"), loading: busy === "LIVE" } : null;
+  const end: WorksheetStep | null =
+    (planned || live) && mayMove("DONE") ? { label: tr("End Session"), onSelect: () => void move("DONE"), loading: busy === "DONE" } : null;
+  // Its time is past and nobody started it here: it is ended, with the times it really ran.
+  const over = planned && !!t.ends_at && new Date(t.ends_at).getTime() < Date.now();
+  const [next, other] = over && end ? [end, start] : [start || end, start && end];
   return (
     <section className={`${pageShell.wide} space-y-4 pb-10`}>
       {back}
@@ -708,37 +726,26 @@ export function TrainingSessionPage() {
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status, "session")}</Pill>
-            {t.status === "SCHEDULED" && mayMove("LIVE") && (
-              <Button loading={busy === "LIVE"} disabled={!!busy} onClick={() => move("LIVE")}>
-                {tr("Start Session")}
-              </Button>
-            )}
-            {(t.status === "SCHEDULED" || live) && mayMove("DONE") && (
-              <Button variant={live ? "default" : "outline"} loading={busy === "DONE"} disabled={!!busy} onClick={() => move("DONE")}>
-                {tr("End Session")}
-              </Button>
-            )}
-            {canEdit && t.status === "SCHEDULED" && (
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                {tr("Edit")}
-              </Button>
-            )}
-            {(t.status === "SCHEDULED" || live) && mayMove("CANCELLED") && (
-              <Button variant="ghost" loading={busy === "CANCELLED"} disabled={!!busy} onClick={() => move("CANCELLED")}>
-                {tr("Cancel Session")}
-              </Button>
-            )}
+            <WorksheetActions
+              menuLabel={tr("Session actions")}
+              next={next}
+              change={canEdit && planned ? { kind: "edit", onSelect: () => setEditing(true) } : null}
+              more={[other]}
+              destructive={[(planned || live) && mayMove("CANCELLED") && { label: tr("Cancel Session"), onSelect: () => void move("CANCELLED") }]}
+              busy={!!busy}
+              onChanged={() => void reload()}
+            />
           </div>
         }
       />
       {error && <ErrorState message={error} />}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="min-w-0 space-y-4">
-          <Participants t={t} canEdit={canEdit} onChanged={session.reload} />
+          <Participants t={t} canEdit={canEdit} onChanged={reload} />
         </div>
         <div className="min-w-0 space-y-4">
           <SessionDetails t={t} />
-          <NotesAndMinutes t={t} canEdit={canEdit} onChanged={session.reload} />
+          <NotesAndMinutes t={t} canEdit={canEdit} onChanged={reload} />
           <RecordDetails kind="training" id={t.training_id} readWith={t} />
         </div>
       </div>
@@ -747,7 +754,7 @@ export function TrainingSessionPage() {
           training={t}
           requirements={requirements.data || []}
           onClose={() => setEditing(false)}
-          onSaved={() => session.reload()}
+          onSaved={reload}
         />
       )}
       {ending && <EndDialog t={t} onClose={() => setEnding(false)} onEnd={endAt} />}

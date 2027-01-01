@@ -88,7 +88,9 @@ export function SearchField({
   }
 
   return (
-    <div role="search" className={cn("relative min-w-[14rem] flex-1", className)}>
+    // Named by its box: a page with two lists has two of these, and a screen reader
+    // going from landmark to landmark has to tell them apart.
+    <div role="search" aria-labelledby={inputId} className={cn("relative min-w-[14rem] flex-1", className)}>
       <SearchIcon
         width={14}
         height={14}

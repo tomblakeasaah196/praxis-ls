@@ -5,17 +5,22 @@
  * the search picker, never a dropdown of the whole roster.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, optionsOf } from "@/test/choose";
-import { apiClientMock, renderScreen } from "@/test/screen-harness";
-import { RecordDeductionForm } from "./payroll-deductions";
+import { recordingClientMock } from "@/test/recording-client";
+import { showAs } from "@/test/record-page";
+import { rowOffers } from "@/test/register-row";
+import { renderScreen } from "@/test/screen-harness";
+import type { SalaryAdvance } from "@/lib/hr-api";
+import { DeductionsTab, RecordDeductionForm } from "./payroll-deductions";
 
-vi.mock("@/lib/api-client", async () => apiClientMock());
-const createAdvance = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api-client", async () => recordingClientMock());
+const { createAdvance, updateAdvance } = vi.hoisted(() => ({ createAdvance: vi.fn(), updateAdvance: vi.fn() }));
 vi.mock("@/lib/hr-api", async (orig) => ({
   ...(await orig<typeof import("@/lib/hr-api")>()),
   createAdvance,
+  updateAdvance,
 }));
 
 const ROSTER = [
@@ -26,6 +31,8 @@ const ROSTER = [
 beforeEach(() => {
   createAdvance.mockReset();
   createAdvance.mockResolvedValue({ salary_advance_id: "adv-1" });
+  updateAdvance.mockReset();
+  updateAdvance.mockResolvedValue({});
 });
 
 function open(mode: "advance" | "deduction") {
@@ -131,5 +138,79 @@ describe("Record a Deduction", () => {
       reason: "Broke the office printer",
       legal_basis: "NONE",
     });
+  });
+});
+
+const LOAN = {
+  salary_advance_id: "adv-1", employee_id: "e1", employee_name: "Awa Nde", kind: "LOAN", amount: 600000, outstanding: 400000, recovered: 200000,
+  instalments: 6, instalment_amount: 100000, first_period_code: "2027-01", status: "ACTIVE", legal_basis: "ASSIGNMENT", legal_ref: "ACC-14",
+  payment_state: "PAID", paid_out: 600000, evidence_document_id: "doc-1",
+} as unknown as SalaryAdvance;
+
+const list = (over: Partial<SalaryAdvance>, held: string[]) =>
+  showAs(
+    { actions: { "MOD-17": held } as never },
+    "/hr/payroll",
+    {
+      "/payroll/advances": [{ ...LOAN, ...over }],
+      "/payroll/advances/summary": { outstanding: 400000, monthly: 100000, on_hold: 0, not_paid_out: 0, unbacked: 0 },
+      "/payroll/advance-requests": [],
+    },
+    { "/hr/payroll": <DeductionsTab creating={null} onCreatingChange={() => {}} /> },
+  );
+/** Opens the deduction from its row, and reads what its window offers. */
+async function openWindow() {
+  await userEvent.click((await rowOffers("Awa Nde")).open);
+  return within(await screen.findByRole("dialog", { name: "Staff Loan" }));
+}
+const dots = async (window: Awaited<ReturnType<typeof openWindow>>) => {
+  await userEvent.click(window.getByRole("button", { name: "Deduction actions" }));
+  return (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+};
+
+describe("the list of deductions (APP-51)", () => {
+  it("carries no button on a row: the row opens the deduction", async () => {
+    list({}, ["approve"]);
+    expect((await rowOffers("Awa Nde")).buttons).toEqual([]);
+    expect(await dots(await openWindow())).toEqual(["Pause", "Cancel Deduction"]);
+  });
+
+  it.each([
+    [{ status: "ACTIVE", payment_state: "NOT_PAID" }, ["Pause", "Mark as Paid Out", "Cancel Deduction"], true],
+    [{ status: "SUSPENDED", payment_state: "NOT_PAID" }, ["Resume", "Mark as Paid Out", "Cancel Deduction"], false],
+    [{ status: "ACTIVE", kind: "LOAN", payment_state: "REQUESTED" }, ["Pause", "Cancel Deduction"], false],
+  ])("%j: what its three dots hold, and whether the payment can be asked for", async (over, held, request) => {
+    list(over as never, ["approve"]);
+    const window = await openWindow();
+    expect(window.queryAllByRole("button", { name: "Request Payment" })).toHaveLength(request ? 1 : 0);
+    expect(await dots(window)).toEqual(held);
+  });
+
+  it("shows a reader the same facts, and nothing to press", async () => {
+    list({}, []);
+    const window = await openWindow();
+    expect(window.getByText("Voluntary Assignment")).toBeInTheDocument();
+    expect(window.getByText("ACC-14")).toBeInTheDocument();
+    expect(window.getByRole("button", { name: "Open the Document" })).toBeInTheDocument();
+    for (const name of ["Deduction actions", "Save", "Request Payment"]) expect(window.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("a cancelled one says why, and is not changed any more", async () => {
+    list({ status: "WRITTEN_OFF", cancel_reason: "Recorded twice" } as never, ["approve"]);
+    const window = await openWindow();
+    expect(window.getByText("Recorded twice")).toBeInTheDocument();
+    expect(window.queryByRole("button", { name: "Deduction actions" })).toBeNull();
+    expect(window.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("asks before it pauses, and sends nothing when the answer is no", async () => {
+    list({}, ["approve"]);
+    const window = await openWindow();
+    await dots(window);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Pause" }));
+    const ask = within(await screen.findByRole("dialog", { name: "Pause this deduction for Awa Nde?" }));
+    expect(updateAdvance).not.toHaveBeenCalled();
+    await userEvent.click(ask.getByRole("button", { name: "Pause" }));
+    await waitFor(() => expect(updateAdvance).toHaveBeenCalledWith("adv-1", { status: "SUSPENDED" }));
   });
 });

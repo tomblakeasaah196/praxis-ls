@@ -163,6 +163,8 @@ const GRANTS = [
 ];
 const PORTAL_USERS = [{ portal_user_id: "u-1", email: "ops@client-one.example", last_login_at: "2026-09-20T09:00:00Z" }];
 
+const shownLogin = (page: Page) => page.getByText("auditor@kpmg-cameroun.example").filter({ visible: true }).first();
+
 async function openPortalAccess(page: Page) {
   await seedSession(page);
   await fakeApi(page);
@@ -178,7 +180,8 @@ async function openPortalAccess(page: Page) {
   // Control > Portal Access since SET-19 (10/12/2026); the Settings address redirects.
   await page.goto("/control/portal-access", { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { level: 1, name: "Portal Access" }).waitFor({ timeout: 15_000 });
-  await page.getByText("auditor@kpmg-cameroun.example").first().waitFor({ timeout: 15_000 });
+  // The list keeps its table on a phone, hidden, beside the cards: the one on show is the one to wait for.
+  await shownLogin(page).waitFor({ timeout: 15_000 });
   await splashGone(page);
 }
 
@@ -271,7 +274,7 @@ test.describe("on a phone", () => {
 
   test("Portal Access is a card per login", async ({ page }, info) => {
     await openPortalAccess(page);
-    await expect(page.getByText("auditor@kpmg-cameroun.example").first()).toBeVisible();
+    await expect(shownLogin(page)).toBeVisible();
     expect(await overflowing(page, "main")).toEqual([]);
     const scrollX = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(scrollX).toBe(0);

@@ -253,6 +253,30 @@ const Inventory360Page = lazyNamed(
   () => import("@/features/wms/inventory-360"),
   "Inventory360Page",
 );
+const Inbound360Page = lazyNamed(
+  () => import("@/features/wms/inbound-360"),
+  "Inbound360Page",
+);
+const CycleCount360Page = lazyNamed(
+  () => import("@/features/wms/cycle-count-360"),
+  "CycleCount360Page",
+);
+const AppraisalReviewPage = lazyNamed(
+  () => import("@/features/hr/appraisal-review"),
+  "AppraisalReviewPage",
+);
+const ProcedurePage = lazyNamed(
+  () => import("@/features/hr/procedure-page"),
+  "ProcedurePage",
+);
+const DisciplineCasePage = lazyNamed(
+  () => import("@/features/hr/discipline-case"),
+  "DisciplineCasePage",
+);
+const Dispatch360Page = lazyNamed(
+  () => import("@/features/fleet/dispatch-360"),
+  "Dispatch360Page",
+);
 const WorkOrder360Page = lazyNamed(
   () => import("@/features/fleet/work-order-360"),
   "WorkOrder360Page",
@@ -728,11 +752,17 @@ export function App() {
               <Route path="fleet" element={<FleetHub />} />
               {/* A record's own page, before the hub whose section it would read as. */}
               <Route path="fleet/work-orders/:orderId" element={<WorkOrder360Page />} />
+              <Route path="fleet/dispatch/:tripId" element={<Dispatch360Page />} />
+              <Route path="hr/discipline/:caseId" element={<DisciplineCasePage />} />
+              <Route path="hr/training/procedures/:procedureId" element={<ProcedurePage />} />
+              <Route path="hr/appraisals/:reviewId" element={<AppraisalReviewPage />} />
               <Route path="fleet/:section" element={<FleetHub />} />
               {/* Warehouse — one hub, deep-linkable tabs */}
               <Route path="wms" element={<WarehouseHub />} />
+              <Route path="wms/inbound/:receiptId" element={<Inbound360Page />} />
               <Route path="wms/outbound/:orderId" element={<Outbound360Page />} />
               <Route path="wms/inventory/:itemId" element={<Inventory360Page />} />
+              <Route path="wms/cycle-counts/:countId" element={<CycleCount360Page />} />
               <Route path="wms/:section" element={<WarehouseHub />} />
               {/* People & HR — one hub, deep-linkable tabs (old /hr/<screen> paths resolve) */}
               <Route path="hr" element={<HrHub />} />

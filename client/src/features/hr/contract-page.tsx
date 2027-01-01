@@ -38,6 +38,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { usePaperLanguage } from "@/lib/paper-languages";
 import { pageShell } from "@/lib/layout";
 import { money, dateFmt } from "@/lib/format";
@@ -46,11 +47,8 @@ import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { DocButton } from "@/components/doc-button";
 import { SETTLE_MS } from "@/components/document-preview";
-import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/ui/modal";
-import { MoreIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
@@ -63,16 +61,19 @@ import { useToast } from "@/components/ui/toast";
 import { SendContractDialog } from "@/components/send-contract-dialog";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { RecordDetails } from "@/components/record-details";
+import { DocButton } from "@/components/doc-button";
+import { WorksheetActions, type WorksheetStep } from "@/components/worksheet/worksheet-actions";
 import { SignatureChainOnRecord } from "@/features/vault/sign-document";
 import { ContractPreview } from "./contract-preview";
 import { ClauseList } from "./contract-clauses";
 import { FieldsPanel } from "./contract-fields";
 import { storedClauses, toPayload, typedFrom } from "./contract-model";
-import { canRenew, stepQuestion } from "./contract-state";
+import { canRenew, isPastEnd, stepQuestion } from "./contract-state";
 import { ContractStatus } from "./contract-status";
 import { DRAFT_FIELD, KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "./contract-vocab";
 import { UploadSigned } from "./contract-upload";
 import { ContractRefusal, missingOf } from "./contract-refusal";
+import { useContractsAsLeft } from "./section-views";
 import { alreadyGone, useContractGone } from "./use-contract-steps";
 import { serverWords } from "@/lib/server-words";
 
@@ -295,6 +296,9 @@ export function ContractPage() {
   /* The boxes a refused Issue still needs (PPL-18). */
   const [missing, setMissing] = React.useState<api.ContractWarning[]>([]);
   const gone = useContractGone();
+  const list = useContractsAsLeft();
+  /* A step taken here shows in the register, which answers from a copy up to 30 seconds old. */
+  const listsAreOld = useRecordRefresh([]);
   const [requestsKey, setRequestsKey] = React.useState(0);
   const [sending, setSending] = React.useState(false);
 
@@ -400,6 +404,7 @@ export function ContractPage() {
         const { fields: _f, clauses: _c, acceptance: _a, ...terms } = body;
         await api.updateContract(contractId, w.editable ? body : terms);
         savedRev.current = Math.max(savedRev.current, target);
+        listsAreOld();
         setSaveError(null);
         setSaveState(revRef.current > target ? "saving" : "saved");
         return true;
@@ -412,7 +417,7 @@ export function ContractPage() {
     const next = chain.current.then(run);
     chain.current = next;
     return next;
-  }, [w, recordTerms, draftState, contractId]);
+  }, [w, recordTerms, draftState, contractId, listsAreOld]);
 
   React.useEffect(() => {
     if (!w || rev <= savedRev.current) return;
@@ -503,6 +508,7 @@ export function ContractPage() {
 
   const reloadAll = async () => {
     reseed.current = true;
+    listsAreOld();
     await Promise.all([ws.reload(), dossier.reload()]);
   };
 
@@ -550,8 +556,16 @@ export function ContractPage() {
 
   const blocking = review.filter((x) => x.level === "error");
 
+  /** Say what is empty beside the buttons, and put the cursor in the first of them. */
+  function nameTheMissing(boxes: api.ContractWarning[]) {
+    setMissing(boxes);
+    const first = boxes.find((b) => b.field)?.field;
+    if (first) revealField(first);
+  }
+
   async function issue() {
     if (!c) return;
+    if (blocking.length) return nameTheMissing(blocking);
     // The date as typed, saved or not: it is the one about to be fixed.
     const start = typeof typed.effective_on === "string" ? typed.effective_on : c.effective_on;
     if (!(await confirm(stepQuestion("ISSUED", { ...c, effective_on: start })))) return;
@@ -562,9 +576,7 @@ export function ContractPage() {
       } catch (e) {
         const boxes = missingOf(e);
         if (!boxes.length) throw e;
-        setMissing(boxes);
-        const first = boxes.find((b) => b.field)?.field;
-        if (first) revealField(first);
+        nameTheMissing(boxes);
         return;
       }
       await reloadAll();
@@ -608,6 +620,7 @@ export function ContractPage() {
     if (!c || !(await confirm(stepQuestion("RENEW", c)))) return;
     await run("renew", async () => {
       const next = await api.renewContract(contractId, {});
+      listsAreOld();
       if (next.already_renewed) toast.info(tr("This contract already has a renewal. It is open now."));
       navigate(`/hr/contracts/${next.hr_contract_id}`);
     });
@@ -627,7 +640,7 @@ export function ContractPage() {
       // Out of the register before it is shown: it answers from a copy up to 30 seconds old (PPL-17).
       gone(contractId);
       toast.success(tr("Draft deleted."));
-      navigate("/hr/employees?view=contracts", { replace: true });
+      navigate(list, { replace: true });
     });
   }
 
@@ -666,6 +679,7 @@ export function ContractPage() {
         employee_id: c.employee_id || undefined,
         amends_contract_id: contractId,
       });
+      listsAreOld();
       navigate(`/hr/contracts/${next.hr_contract_id}`);
     });
   }
@@ -689,18 +703,25 @@ export function ContractPage() {
   const kindLabel = tr(KIND_LABEL[w?.kind || c?.kind || ""] || "Contract");
   const draftField = w ? DRAFT_FIELD[w.kind] : undefined;
 
-  const more: { label: string; onSelect: () => void; destructive?: boolean }[] = [];
-  if (status === "ISSUED" && mayMove("SIGNED")) more.push({ label: tr("Mark Signed"), onSelect: () => void markSigned() });
-  if (c && canRenew(c) && can("create")) more.push({ label: tr("Renew"), onSelect: () => void renew() });
-  if (status === "DRAFT" && c && can("delete"))
-    more.push({ label: tr("Delete Draft"), onSelect: () => void removeDraft(), destructive: true });
-  if ((status === "ISSUED" || status === "SIGNED") && mayMove("ENDED"))
-    more.push({ label: tr("End Contract"), onSelect: () => void end(), destructive: true });
+  const signPaper = status === "ISSUED" && mayMove("SIGNED") && { label: tr("Mark Signed"), onSelect: () => void markSigned() };
+  const sends = status === "ISSUED" && !!sendable.data?.external_signing && !personSigned;
+  const renews = !!c && canRenew(c) && can("create") && { label: tr("Renew"), onSelect: () => void renew() };
+  /** The company signs first, then the person; a fixed term past its end is renewed. */
+  const next: WorksheetStep | null =
+    status === "DRAFT" && w && mayMove("ISSUED")
+      ? { label: tr("Issue Contract"), onSelect: () => void issue(), loading: busy === "issue" }
+      : status === "ISSUED" && can("approve") && !companySigned
+        ? { label: tr("Sign for the Company"), onSelect: () => void signForCompany(), loading: busy === "sign" }
+        : can("edit") && sends && companySigned
+          ? { label: tr("Send for Signature"), onSelect: () => setSending(true) }
+          : renews && c && isPastEnd(c)
+            ? { ...renews, loading: busy === "renew" }
+            : null;
 
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <AccessLink to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
+        <AccessLink to={list} className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
         </AccessLink>
       </div>
@@ -738,65 +759,24 @@ export function ContractPage() {
               ]}
             />
           )}
-          {c && !payHidden && (
-            <DocButton
-              docType={DOC_TYPE}
-              id={contractId}
-              title={c.employee_name || kindLabel}
-              label={tr("Open PDF")}
-              variant="outline"
-              size="sm"
-              beforeOpen={saveNow}
-            />
-          )}
-          {status === "DRAFT" && mayMove("ISSUED") && (
-            <Button
-              size="sm"
-              loading={busy === "issue"}
-              disabled={!w || blocking.length > 0 || !!busy}
-              title={blocking.length ? tr("Complete what the review lists first.") : undefined}
-              onClick={() => void issue()}
-            >
-              {tr("Issue Contract")}
-            </Button>
-          )}
-          {status === "ISSUED" && sendable.data?.external_signing && !personSigned && can("edit") && (
-            <Button
-              size="sm"
-              variant="outline"
-              icon={null}
-              disabled={!companySigned || !!busy}
-              title={companySigned ? undefined : tr("Sign for the company first.")}
-              onClick={() => setSending(true)}
-            >
-              {tr("Send for Signature")}
-            </Button>
-          )}
-          {status === "ISSUED" && can("approve") && !companySigned && (
-            <Button size="sm" icon={null} loading={busy === "sign"} disabled={!!busy} onClick={() => void signForCompany()}>
-              {tr("Sign for the Company")}
-            </Button>
-          )}
-          {status === "SIGNED" && can("create") && (
-            <Button size="sm" variant="outline" icon={null} loading={busy === "amend"} disabled={!!busy} onClick={() => void amend()}>
-              {tr("Amend")}
-            </Button>
-          )}
-          {more.length > 0 && (
-            <DropdownMenu
-              trigger={
-                <Button size="sm" variant="outline" icon={null} disabled={!!busy} aria-label={tr("More Actions")}>
-                  <MoreIcon width={16} height={16} />
-                </Button>
-              }
-            >
-              {more.map((m) => (
-                <DropdownItem key={m.label} onSelect={m.onSelect} destructive={m.destructive}>
-                  {m.label}
-                </DropdownItem>
-              ))}
-            </DropdownMenu>
-          )}
+          <WorksheetActions
+            menuLabel={tr("Contract actions")}
+            paper={c && !payHidden ? { docType: DOC_TYPE, id: contractId, title: c.employee_name || kindLabel, beforeOpen: saveNow } : null}
+            next={next}
+            more={[
+              // The company's signature comes first: offered, and not before it.
+              can("edit") && sends && !companySigned && { label: tr("Send for Signature"), onSelect: () => setSending(true), disabled: true },
+              signPaper,
+              status === "SIGNED" && can("create") && { label: tr("Amend"), onSelect: () => void amend() },
+              next?.label !== tr("Renew") && renews,
+            ]}
+            destructive={[
+              status === "DRAFT" && !!c && can("delete") && { label: tr("Delete Draft"), onSelect: () => void removeDraft() },
+              (status === "ISSUED" || status === "SIGNED") && mayMove("ENDED") && { label: tr("End Contract"), onSelect: () => void end() },
+            ]}
+            busy={!!busy}
+            onChanged={() => void reloadAll()}
+          />
         </div>
       </div>
 

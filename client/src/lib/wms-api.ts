@@ -3,6 +3,7 @@
  * cycle counts, outbound pick/pack. Routes mirror src/modules/wms/*.
  */
 import { tenant } from "./api-client";
+import type { WithPaper } from "./record-paper";
 
 export type WarehouseLocation = {
   location_id: string;
@@ -104,7 +105,12 @@ export type CycleCount = OnSlot & {
   counted_by?: string | null;
   created_at?: string | null;
   discrepancy_summary?: DiscrepancySummary;
-};
+  counted_by_name?: string | null;
+  /** On its page only: each thing counted, by name. */
+  lines?: CountLine[];
+} & WithPaper;
+export type CountLine = { inventory_item_id?: string | null; item?: string | null; sku?: string | null; expected: number; counted: number };
+export const getCycleCount = (id: string) => tenant<CycleCount>(`/cycle-counts/${encodeURIComponent(id)}`);
 export const createCycleCount = (body: {
   location_id: string;
   discrepancy: {
@@ -123,7 +129,20 @@ export type GrnInbound = OnSlot & {
   qa_status: string; // HOLD | PASSED | REJECTED
   putaway_location?: string | null;
   created_at?: string | null;
+  client_name?: string | null;
+  dossier_ref?: string | null;
+  /** On its page only: what came in, by name. */
+  lines?: GrnLine[];
+} & WithPaper;
+export type GrnLine = {
+  grn_line_id: string;
+  inventory_item_id?: string | null;
+  item?: string | null;
+  ordered: number | string;
+  received: number | string;
+  condition?: string | null;
 };
+export const getInbound = (id: string) => tenant<GrnInbound>(`/inbound/${encodeURIComponent(id)}`);
 export const INBOUND_PATH = "/inbound";
 export const createInbound = (body?: {
   dossier_id?: string;
@@ -145,23 +164,17 @@ export const setInboundQa = (
     body: { qa_status, putaway_location },
   });
 
-/* ── Equipment (allocation board) ── */
-export type Equipment = {
+/* ── Equipment ── */
+export type Equipment = OnSlot & {
   wms_equipment_id: string;
   label: string;
   status: string; // AVAILABLE | IN_USE | MAINTENANCE | OUT_OF_SERVICE
   assigned_to?: string | null;
   assigned_to_name?: string | null;
   location_id?: string | null;
-  zone?: string | null;
-  aisle?: string | null;
-  rack?: string | null;
-  bin?: string | null;
   /** The day somebody last changed it: the grey line on its row. */
   changed_at?: string | null;
 };
-/** The allocation board shows every piece at once: as many as the API sends in one answer. */
-export const listEquipment = () => tenant<Equipment[]>("/equipment?limit=200");
 export const createEquipment = (body: {
   label: string;
   location_id?: string;

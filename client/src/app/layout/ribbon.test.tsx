@@ -916,6 +916,17 @@ describe("the menu says which module and page are open (owner, 29/12/2026)", () 
     expect(lit()[0]).not.toHaveClass("ribbon-module");
   });
 
+  // Contracts is a view of Employees: their pages are not under its address.
+  it.each([
+    ["/hr/contracts/c-1", "Employees"],
+    ["/hr/candidates/a-1", "Recruitment"],
+  ])("at %s, a record kept by another section: %s", async (path, page) => {
+    access.current = grant({ empower: ["MOD-02", "MOD-11", "MOD-12"] });
+    renderRibbon(path);
+    await screen.findByRole("link", { name: page });
+    expect(lit().map((a) => a.textContent)).toEqual([page]);
+  });
+
   it("marks the open one in a family whose row is its modules", async () => {
     access.current = SIX_TABS;
     renderRibbon("/");

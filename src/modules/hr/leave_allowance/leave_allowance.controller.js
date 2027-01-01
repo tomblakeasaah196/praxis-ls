@@ -3,6 +3,7 @@
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const service = require("./leave_allowance.service");
+const { sendList } = require("../../../shared/http/paged");
 const { readUpload } = require("../../../shared/http/upload.middleware");
 const identityCache = require("../../../shared/cache/identity-cache");
 const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
@@ -105,10 +106,7 @@ module.exports = {
   /** HR's list: each waiting request says whose turn it is, for this reader. */
   list: asyncHandler(async (req, res) => {
     const who = await reader(req);
-    const rows = await req.tenantDb((c) => service.deskList(c, req.query, who));
-    const { limit, offset } = rows._page || {};
-    const total = rows._total;
-    res.json({ data: rows, meta: { total, limit, offset, has_more: offset + rows.length < total } });
+    sendList(res, await req.tenantDb((c) => service.deskList(c, req.query, who)));
   }),
 
   get: asyncHandler(async (req, res) => {
