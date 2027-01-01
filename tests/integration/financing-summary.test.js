@@ -40,6 +40,8 @@ d("financing KPIs and schedule (real Postgres)", () => {
   const entityId = process.env.TEST_ENTITY_ID;
   const today = new Date().toISOString().slice(0, 10);
   const actor = {};
+  // Whoever asks for the money does not approve it (D4).
+  const boss = {};
 
   beforeAll(async () => {
     const { Pool } = require("pg");
@@ -62,10 +64,12 @@ d("financing KPIs and schedule (real Postgres)", () => {
     });
     // Start from no loans, inside this transaction only.
     await raw.query("DELETE FROM debt_engagement");
-    actor.user_id = (await raw.query(
-      "INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Financing test', 'x') RETURNING user_id",
-      [`financing-${Date.now()}@example.test`],
-    )).rows[0].user_id;
+    for (const [person, name] of [[actor, "financing"], [boss, "financing-boss"]]) {
+      person.user_id = (await raw.query(
+        "INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Financing test', 'x') RETURNING user_id",
+        [`${name}-${Date.now()}@example.test`],
+      )).rows[0].user_id;
+    }
   });
 
   afterAll(async () => {
@@ -108,8 +112,8 @@ d("financing KPIs and schedule (real Postgres)", () => {
     // That request refused, the first payment is asked for and paid: it moves both.
     await requests.transition(client, { id: cr.cash_request_id, to: "REJECTED", reason: "Asked again below", actor });
     const { requests: [asked] } = await debt.ask(client, { id: eng.debt_engagement_id, data: { line_id: full.schedule[0].debt_schedule_line_id }, actor });
-    await requests.transition(client, { id: asked.cash_request_id, to: "VALIDATED", actor });
-    await requests.transition(client, { id: asked.cash_request_id, to: "APPROVED", actor });
+    await requests.transition(client, { id: asked.cash_request_id, to: "VALIDATED", actor: boss });
+    await requests.transition(client, { id: asked.cash_request_id, to: "APPROVED", actor: boss });
     await requests.disburse(client, { id: asked.cash_request_id, entryDate: today, treasuryAccountId: bank.treasury_account_id, actor });
     const after = await debt.summary(client);
     expect(after.we_owe).toBe(Math.round((1200000 - full.schedule[0].principal) * 100) / 100);

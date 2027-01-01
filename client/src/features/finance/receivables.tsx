@@ -78,6 +78,8 @@ function ReceiptForm({
 }) {
   const { rows: treasury } = useList<api.TreasuryAccount>(ALL_ACCOUNTS);
   const [client, setClient] = React.useState<Picked>(null);
+  /** What they still owe, typed in for whoever records the money (CST-24). */
+  const [owed, setOwed] = React.useState(0);
   const [f, setF] = React.useState({
     method: "BANK",
     treasury_account_id: "",
@@ -122,6 +124,26 @@ function ReceiptForm({
     accountAmount: Number(f.amount),
     on: f.received_on,
   });
+  const clientId = client?.id;
+  React.useEffect(() => {
+    let live = true;
+    setOwed(0);
+    if (!clientId) return undefined;
+    api.getClientOwes(clientId).then(
+      (left) => live && setOwed(left),
+      // @silent:optional the amount is typed by hand, as before
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [clientId]);
+  // Francs only: what reaches an account in another currency is what the bank says.
+  const proposed = owed > 0 && !exchange.crosses ? String(owed) : "";
+  const typed = React.useRef(false);
+  React.useEffect(() => {
+    if (!typed.current) setF((s) => (s.amount === proposed ? s : { ...s, amount: proposed, settles: "" }));
+  }, [proposed]);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!client) return;
@@ -208,12 +230,16 @@ function ReceiptForm({
           <Field
             label={exchange.crosses ? tv("Amount ({{currency}})", { currency: exchange.accountCurrency }) : tr("Amount")}
             required
+            about={owed > 0 ? tv("They still owe {{amount}} on their invoices. Type what was really received.", { amount: money(owed) }) : undefined}
           >
             <AmountInput
               className="num text-right"
               decimals={decimalsOf(exchange.accountCurrency)}
               value={f.amount}
-              onChange={(v) => setF((s) => ({ ...s, amount: v, settles: "" }))}
+              onChange={(v) => {
+                typed.current = true;
+                setF((s) => ({ ...s, amount: v, settles: "" }));
+              }}
             />
           </Field>
           {exchange.crosses && (

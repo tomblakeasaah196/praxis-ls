@@ -1271,6 +1271,8 @@ export type CashRequestStatus =
 
 export type CashRequest = {
   cash_request_id: string;
+  /** Somebody else's to do: pay what this reader approved, approve what they asked for. */
+  barred?: "PAY" | "APPROVE" | null;
   /** 15570: the requester submitted what they spent, for Finance to check.
    *  Nothing posts until Finance confirms; cleared when Finance sends it back. */
   justification_submitted_at?: string | null;

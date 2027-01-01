@@ -26,6 +26,10 @@ const APPROVALS: Line[] = [
   // What is being decided, then the record: said once when they are the same thing.
   ["Approval needed", "Restore request: Soft delete 12 is awaiting your approval.", "Approbation requise", "À approuver : demande de restauration (élément supprimé 12)."],
   ["Approval needed", "Costing approval: Costing SLS-CST-0001, Acme is awaiting your approval.", "Approbation requise", "À approuver : chiffrage SLS-CST-0001, Acme."],
+  ["Approval needed", "Payment request, step 1: check: Cash request CSH-2027-0001, Acme is awaiting your approval.", "Approbation requise", "À approuver : demande de décaissement à vérifier (demande de décaissement CSH-2027-0001, Acme)."],
+  ["Approval needed", "Payment request, step 2: approval: Cash request CSH-2027-0001, Acme is awaiting your approval.", "Approbation requise", "À approuver : demande de décaissement CSH-2027-0001, Acme."],
+  // Sent before the two steps were named, and still in somebody's bell.
+  ["Approval needed", "Cash request validation: Cash request CSH-2026-0001, Acme is awaiting your approval.", "Approbation requise", "À approuver : demande de décaissement à valider (demande de décaissement CSH-2026-0001, Acme)."],
   ["Approval still waiting", "Purchase order 1a2b3c4d is still awaiting your approval: 250,000 XAF.", "Approbation toujours en attente", "Toujours à approuver : bon de commande 1a2b3c4d. Montant : 250 000 XAF."],
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with the CEO / Executive.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : DG / Direction générale."],
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with Paul Ndongo.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : Paul Ndongo."],

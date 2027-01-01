@@ -20,7 +20,7 @@
  * service's retireCore. The form does not re-decide it.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
 
@@ -222,6 +222,24 @@ describe("returning unspent cash (TRX-41)", () => {
   });
 });
 
+describe("a window about money opens with what is left typed in (CST-24)", () => {
+  it.each([
+    ["Justify", {}],
+    ["Return Unspent Cash", {}],
+    ["Write Off", { state: "QUERIED", next: ["WRITE_OFF"] }],
+  ])("%s", async (button, over) => {
+    const user = userEvent.setup();
+    renderScreen(<RegieDetail advanceId="r-1" />, { routes: routes({ "/regie/r-1": { ...ADVANCE, ...over, open_balance: 65000 } }) });
+    await user.click(await screen.findByRole("button", { name: new RegExp(`^${button}`, "i") }));
+    const amount = within(await screen.findByRole("dialog")).getByRole("textbox", { name: /^amount/i });
+    expect(amount).toHaveValue("65,000");
+    // A click in the box and what is typed takes its place.
+    await user.type(amount, "40000");
+    await user.tab();
+    expect(amount).toHaveValue("40,000");
+  });
+});
+
 describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
   it("says what arrives in the box, and sends another amount when one is typed", async () => {
     const user = userEvent.setup();
@@ -235,7 +253,7 @@ describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
     });
     await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
     choose(await screen.findByLabelText(/^cash box/i), "box-1");
-    await user.type(screen.getByRole("spinbutton", { name: /^amount \(EUR\)/i }), "100");
+    await user.type(screen.getByRole("textbox", { name: /^amount \(EUR\)/i }), "100");
     const arrives = await screen.findByRole("textbox", { name: /amount that arrives \(XAF\)/i });
     await waitFor(() => expect(arrives).toHaveValue("65,596"));
     await user.clear(arrives);
@@ -264,7 +282,7 @@ describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
     });
     await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
     choose(await screen.findByLabelText(/^cash box/i), "box-1");
-    await user.type(screen.getByRole("spinbutton", { name: /^amount \(EUR\)/i }), "100");
+    await user.type(screen.getByRole("textbox", { name: /^amount \(EUR\)/i }), "100");
     const francs = await screen.findByRole("textbox", { name: /amount that arrives \(XAF\)/i });
     await waitFor(() => expect(francs).toHaveValue("65,596"));
     await user.clear(francs);

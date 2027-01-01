@@ -29,7 +29,6 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
@@ -41,7 +40,9 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useExchange } from "@/lib/use-exchange";
+import { AmountInput } from "@/components/amount-input";
 import { OtherAmount } from "@/components/other-amount";
+import { useDecimalsOf } from "@/lib/use-base-currency";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { heldTotal } from "@/lib/held-total";
 import { tn, tr, trc, tv } from "@/lib/i18n";
@@ -219,6 +220,9 @@ function declarable(advance: api.RegieDetail, self: boolean): number {
   return Math.max(0, Math.round((open - waiting) * 100) / 100);
 }
 
+/** A window about money opens with all of it typed in, ready to be sent (CST-24). */
+const whole = (left: number) => (left > 0 ? String(left) : "");
+
 function RetireForm({
   advance,
   onClose,
@@ -241,9 +245,10 @@ function RetireForm({
   // this path. "/dossiers" 404s, which would have left this picker permanently
   // empty and made the RECEIPT path unusable.
   const open = declarable(advance, port.self);
+  const decimals = useDecimalsOf()(advance.currency);
   const [f, setF] = React.useState({
     kind: "RECEIPT" as const,
-    amount: "",
+    amount: whole(open),
     dossier_id: "",
     proof_vault_id: "",
     memo: "",
@@ -353,13 +358,11 @@ function RetireForm({
                 : undefined
             }
           >
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
+            <AmountInput
               className="num text-right"
+              decimals={decimals}
               value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
+              onChange={(v) => set("amount", v)}
             />
           </Field>
           {f.kind === "RECEIPT" && !port.self && (
@@ -456,12 +459,13 @@ function ReturnCashForm({
   port: api.RegiePort;
 }) {
   const open = declarable(advance, port.self);
+  const decimals = useDecimalsOf()(advance.currency);
   // Finance sees every treasury account with a ledger account, cash boxes
   // first; the holder sees the active cash boxes, by name only.
   const { data: boxes } = useResource(() => port.cashBoxes(), [port]);
   const choices = boxes || [];
   const [f, setF] = React.useState({
-    amount: "",
+    amount: whole(open),
     treasury_account_id: "",
     memo: "",
     entry_date: todayISO(),
@@ -470,7 +474,7 @@ function ReturnCashForm({
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const amt = f.amount === "" ? open : Number(f.amount);
+  const amt = Number(f.amount);
   // The holder declares what they hand back; Finance, who posts it, sees what it is in the box.
   const box = port.self ? null : choices.find((b) => b.treasury_account_id === f.treasury_account_id);
   const exchange = useExchange({ account: box, currency: advance.currency, amount: amt, on: f.entry_date });
@@ -527,21 +531,19 @@ function ReturnCashForm({
           </Field>
           <Field
             label={exchange.currency === "XAF" ? tr("Amount") : tv("Amount ({{currency}})", { currency: exchange.currency })}
-            about={tr("Leave blank to return the whole open balance.")}
+            required
+            about={tr("What is still open. Type less to return a part of it.")}
             error={
               amt > open
                 ? tv("Cannot return more than the open balance ({{amount}})", { amount: money(open, advance.currency) })
                 : undefined
             }
           >
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
+            <AmountInput
               className="num text-right"
-              placeholder={num(open)}
+              decimals={decimals}
               value={f.amount}
-              onChange={(e) => setF((s) => ({ ...s, amount: e.target.value, account_amount: "" }))}
+              onChange={(v) => setF((s) => ({ ...s, amount: v, account_amount: "" }))}
             />
           </Field>
           {exchange.crosses && (
@@ -657,15 +659,16 @@ function WriteOffForm({
   onSaved: () => void;
 }) {
   const open = Number(advance.open_balance ?? 0);
+  const decimals = useDecimalsOf()(advance.currency);
   const [f, setF] = React.useState({
-    amount: "",
+    amount: whole(open),
     memo: "",
     entry_date: todayISO(),
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const amt = f.amount === "" ? open : Number(f.amount);
+  const amt = Number(f.amount);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -673,7 +676,7 @@ function WriteOffForm({
     setError(null);
     try {
       await api.writeOffRegie(advance.regie_advance_id, {
-        amount: f.amount === "" ? undefined : Number(f.amount),
+        amount: amt,
         memo: f.memo || undefined,
         entry_date: f.entry_date,
       });
@@ -697,21 +700,19 @@ function WriteOffForm({
         <div className="grid gap-4 lg:grid-cols-2">
           <Field
             label={tr("Amount")}
-            hint={tv("Leave blank to write off the whole open balance ({{amount}}).", { amount: money(open, advance.currency) })}
+            required
+            about={tr("What is still open. Type less to write off a part of it.")}
             error={
               amt > open
                 ? tv("Cannot write off more than the open balance ({{amount}})", { amount: money(open, advance.currency) })
                 : undefined
             }
           >
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
+            <AmountInput
               className="num text-right"
-              placeholder={num(open)}
+              decimals={decimals}
               value={f.amount}
-              onChange={(e) => set("amount", e.target.value)}
+              onChange={(v) => set("amount", v)}
             />
           </Field>
           <Field label={tr("Date")} required>

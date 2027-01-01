@@ -119,14 +119,14 @@ const NOTIFIABLE = {
    * from the decisions in "approvals"; nothing here has to name it.
    */
   "costing.approved": { action: "view", title: "Costing approved" },
-  "cash_request.approved": { action: "view", title: "Cash request approved" },
-  "cash_request.partially_disbursed": { action: "view", title: "Cash request part paid" },
+  "cash_request.approved": { action: "view", title: "Payment request approved" },
+  "cash_request.partially_disbursed": { action: "view", title: "Payment request part paid" },
   "cash_request.disbursed": { action: "view", title: "Cash disbursed" },
-  "cash_request.closed_short": { action: "view", title: "Cash request settled short" },
-  "cash_request.justified": { action: "view", title: "Cash request justified" },
+  "cash_request.closed_short": { action: "view", title: "Payment request settled short" },
+  "cash_request.justified": { action: "view", title: "Payment request justified" },
   // The one that is not routine: money the treasury approved and the requester
   // now has to answer for.
-  "cash_request.rejected": { action: "view", title: "Cash request rejected", priority: "HIGH" },
+  "cash_request.rejected": { action: "view", title: "Payment request rejected", priority: "HIGH" },
 
   /**
    * 13801 — Budget Reconciliation (MOD-76). Five keys, and no approval among
