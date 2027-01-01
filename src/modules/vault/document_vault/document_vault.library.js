@@ -68,6 +68,19 @@ const REF_JOIN = `CROSS JOIN LATERAL (
                 THEN substring(split_part(dv.entity_ref, ':', 2) FROM '^[0-9a-fA-F-]{36}')::uuid END AS rid
   ) r`;
 
+/**
+ * Does this file state somebody's pay? A contract in its generated PDF, its
+ * signed copy filed on the person, and a payslip (PEO-07, PAY-58). The one copy
+ * of the rule: the library reads it, and so does the employee's own record. A
+ * file of no known type gives NULL: both refuse it.
+ */
+const STATES_PAY = `(r.p IN ('hr_contract', 'employment_contract', 'payslip')
+    OR dv.doc_type IN ('EMPLOYMENT_CONTRACT', 'PAYSLIP')
+    OR EXISTS (SELECT 1 FROM hr_contract hc WHERE hc.pdf_vault_id = dv.doc_id)
+    OR EXISTS (SELECT 1 FROM employee_document ed
+                 JOIN party_document_type pt ON pt.document_type_id = ed.document_type_id
+                WHERE ed.vault_id = dv.doc_id AND pt.code = 'EMP_SIGNED_CONTRACT'))`;
+
 /** A pay period code ("2026-11") as a person reads it ("Nov 2026"). */
 const period = (col) =>
   `CASE WHEN ${col} ~ '^[0-9]{4}-[0-9]{2}$' THEN to_char(to_date(${col}, 'YYYY-MM'), 'Mon YYYY') ELSE ${col} END`;
@@ -550,17 +563,10 @@ function readable(reach, params, cols = columns()) {
     OR EXISTS (SELECT 1 FROM email_attachment ea
                 WHERE ea.vault_id = dv.doc_id AND ea.email_message_id IS NOT NULL
                   AND ${visibleMessage("ea.email_message_id")}))`;
-  // A contract states the pay, so the HR grant does not open one for a reader
-  // whose role does not see salaries (PEO-07): the generated PDF, and the
-  // signed copy filed on the person. Nor does the payroll grant open a payslip
-  // (PAY-58). Their own is still theirs.
-  const payInSight = reach.payHidden
-    ? `NOT (r.p IN ('hr_contract', 'employment_contract', 'payslip') OR dv.doc_type IN ('EMPLOYMENT_CONTRACT', 'PAYSLIP')
-            OR EXISTS (SELECT 1 FROM hr_contract hc WHERE hc.pdf_vault_id = dv.doc_id)
-            OR EXISTS (SELECT 1 FROM employee_document ed
-                         JOIN party_document_type pt ON pt.document_type_id = ed.document_type_id
-                        WHERE ed.vault_id = dv.doc_id AND pt.code = 'EMP_SIGNED_CONTRACT'))`
-    : "TRUE";
+  // The HR grant does not open a paper that states the pay for a reader whose
+  // role does not see salaries (PEO-07), nor does the payroll grant open a
+  // payslip (PAY-58). Their own is still theirs.
+  const payInSight = reach.payHidden ? `NOT ${STATES_PAY}` : "TRUE";
   // A printed report holds what its author may see, margins included: a reader
   // whose role hides them prints their own.
   const marginInSight = reach.marginHidden ? `COALESCE(dv.doc_type, '') <> ALL(${arr(MARGIN_TYPES)})` : "TRUE";
@@ -680,7 +686,7 @@ function recordUrl(row) {
 
 module.exports = {
   recordUrl,
-  REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
+  REF_JOIN, STATES_PAY, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, titledSql, recordOf,
   FORMATS, SIGNED, CURRENT, removableFor, legalRecord, isPrivate, sitsOn,
 };

@@ -15,6 +15,8 @@ const myPapers = require("./employees.papers.self");
 const avatar = require("./employees.avatar");
 const vault = require("../../vault/document_vault/document_vault.service");
 const vaultPreview = require("../../vault/document_vault/document_vault.preview");
+const vaultRepo = require("../../vault/document_vault/document_vault.repo");
+const contractPay = require("../../hr/hr_contract/hr_contract.pay");
 const notifications = require("../../notification/notification.service");
 const { categoryFor } = require("../../../shared/notifications/categories");
 const { readUpload } = require("../../../shared/http/upload.middleware");
@@ -219,7 +221,12 @@ module.exports = {
   // being fetched once per employee.
   documentTypes: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.documentTypes(c)) })),
   documents: asyncHandler(async (req, res) => {
-    const rows = await req.tenantDb((c) => service.listDocuments(c, req.params.id));
+    const noPay = await hidesPayOf(req);
+    const rows = await req.tenantDb(async (c) => {
+      const list = await service.listDocuments(c, req.params.id);
+      const pay = noPay ? await vaultRepo.statingPay(c, list.map((d) => d.vault_id)) : new Set();
+      return list.map((d) => (pay.has(d.vault_id) ? { ...d, pay_hidden: true } : d));
+    });
     res.json({ data: (await hidesIdentity(req)) ? rows.map(withoutNumber) : rows });
   }),
   addDocument: asyncHandler(async (req, res) => {
@@ -343,9 +350,10 @@ module.exports = {
   myPaperDownload: asyncHandler((req, res) => downloadPaper(req, res, (c) => myPapers.ownVaultId(c, { employeeId: req.user && req.user.employee_id, documentId: req.params.documentId }))),
 
   // The same file for whoever decides it: Accept asks for MOD-02 edit, and so
-  // does opening what is accepted. No right on the Library is needed.
-  paperPreview: asyncHandler((req, res) => previewPaper(req, res, (c) => papers.vaultIdOf(c, { employeeId: req.params.id, documentId: req.params.documentId }))),
-  paperDownload: asyncHandler((req, res) => downloadPaper(req, res, (c) => papers.vaultIdOf(c, { employeeId: req.params.id, documentId: req.params.documentId }))),
+  // does opening what is accepted. No right on the Library is needed, and the
+  // Library's rule on pay holds here too.
+  paperPreview: asyncHandler(async (req, res) => previewPaper(req, res, await paperToDecide(req))),
+  paperDownload: asyncHandler(async (req, res) => downloadPaper(req, res, await paperToDecide(req))),
 
   /* ── Bulk import ───────────────────────────────────────────────────────── */
   // Departments are scopes, which live in the identity schema (0490), so they
@@ -400,6 +408,19 @@ async function papersNotifyCheckers(client, { title, body, url, dedupeKey, about
   } catch (err) {
     logger.warn({ err }, "[employees] papers checkers not told");
   }
+}
+
+/** Is this person's pay hidden from the reader? One's own never is. Asked of the identity schema, so before any tenant read. */
+const hidesPayOf = async (req) => !(req.user && req.user.employee_id === req.params.id) && contractPay.payHidden(req);
+
+/** Finds the file of a paper HR opens, and refuses one that states a pay this reader may not see. */
+async function paperToDecide(req) {
+  const noPay = await hidesPayOf(req);
+  return async (c) => {
+    const vaultId = await papers.vaultIdOf(c, { employeeId: req.params.id, documentId: req.params.documentId });
+    if (noPay && (await vaultRepo.statingPay(c, [vaultId])).size) throw contractPay.refusal();
+    return vaultId;
+  };
 }
 
 /** A staff paper shown in the preview window. `find` says which file, or refuses. */

@@ -7,13 +7,14 @@ import { useCan, useCanUseModule } from "@/lib/route-access";
 /**
  * How this reader opens a staff paper, or null when they cannot. Whoever may
  * accept papers reads them from the person's own record, with no right on the
- * Library; anybody else needs that right, as for every other stored file.
+ * Library; anybody else needs that right, as for every other stored file. A
+ * paper that states a pay their role does not see opens for neither.
  */
 export function useEmployeePaperFile(employeeId: string): (d: EmployeeDocument | null | undefined) => VaultPreviewDocument | null {
   const mayDecide = useCan("MOD-02")("edit");
   const mayLibrary = useCanUseModule("MOD-64");
   return (d) => {
-    if (!d?.vault_id || d.has_file === false || !(mayDecide || mayLibrary)) return null;
+    if (!d?.vault_id || d.has_file === false || d.pay_hidden || !(mayDecide || mayLibrary)) return null;
     return {
       doc_id: d.vault_id,
       title: documentTypeName(d.document_type_name) || d.title || tr("Document"),

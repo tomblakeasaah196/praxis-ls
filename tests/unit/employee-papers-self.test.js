@@ -214,7 +214,7 @@ describe("the routes", () => {
     const call = async (handler, params, query = {}) => {
       const res = { setHeader: jest.fn(), send: jest.fn(), json: jest.fn() };
       let refused = null;
-      await handler({ user: { user_id: "u-hr" }, params, query, tenantDb: (fn) => fn({}) }, res, (e) => { refused = e; });
+      await handler({ user: { user_id: "u-hr" }, params, query, tenantDb: (fn) => fn({}), identityDb: async () => [] }, res, (e) => { refused = e; });
       return { res, refused };
     };
     const got = await call(controller.paperDownload, { id: ID, documentId: DOC }, { as: "download" });

@@ -2190,6 +2190,8 @@ export type EmployeeDocument = {
   created_at?: string | null;
   /** This Passport photograph is the person's HR photo (Use as Avatar). */
   is_avatar?: boolean | null;
+  /** The file states a pay this reader's role does not see: it does not open for them. */
+  pay_hidden?: boolean;
 };
 /** What the wizard and the documents tab post. `file_data_url` is optional on
  *  purpose: a scan is a verification gate, not a creation gate (12764), so a

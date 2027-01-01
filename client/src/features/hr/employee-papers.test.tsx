@@ -245,6 +245,13 @@ describe("checking a paper", () => {
     expect(screen.queryByRole("button", { name: /^View/ })).toBeNull();
   });
 
+  it("no View for a paper that states a pay this reader does not see; it can still be decided", async () => {
+    employeePapers.mockResolvedValue(papers({ state: "TO_CHECK", items: [item({ status: "TO_CHECK", document_id: "d-9" })], to_check: [SENT] }));
+    renderScreen(holding({ "MOD-02": ["edit"], "MOD-64": [] }, <EmployeePapersPanel employeeId="emp-1" canEdit docs={[{ ...FILE, pay_hidden: true }]} onChanged={() => {}} />));
+    expect(await screen.findByRole("button", { name: "Accept" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^View/ })).toBeNull();
+  });
+
   it("no View for a paper with no file, nor before the documents are here", async () => {
     employeePapers.mockResolvedValue(papers({ state: "TO_CHECK", items: [item({ status: "TO_CHECK", document_id: "d-9" })], to_check: [SENT] }));
     renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={null} onChanged={() => {}} />);
