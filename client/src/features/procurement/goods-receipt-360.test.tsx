@@ -75,7 +75,7 @@ describe("Goods receipt: what its page says", () => {
     expect(screen.getByText("Paul Eko")).toBeInTheDocument();
     expect(screen.getByText("Left at the gate")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /PO-2026-0009/ })).toHaveAttribute("href", "/procurement/purchase-orders/po-1");
-    expect(screen.getByRole("link", { name: /WR-2026-0001/ })).toHaveAttribute("href", "/documents/GRN/in-1");
+    expect(screen.getByRole("link", { name: /WR-2026-0001/ })).toHaveAttribute("href", "/wms/inbound/in-1");
     expect(screen.getByText("These goods were sent to the warehouse, which checks them and puts them away.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/ffffffff|HOLD/);
     expect(await axe(container)).toHaveNoViolations();
