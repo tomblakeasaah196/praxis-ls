@@ -40,6 +40,7 @@ import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { usePaperLanguage } from "@/lib/paper-languages";
+import { getApplyOptions } from "@/lib/my-signature-api";
 import { pageShell } from "@/lib/layout";
 import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -264,6 +265,10 @@ export function ContractPage() {
     () => (c?.status === "ISSUED" && mayEdit ? api.contractSendOptions(contractId) : Promise.resolve(null)),
     [c?.status, mayEdit, contractId],
   );
+  /* What this person holds to sign with, so all that is missing is said before
+     the press, not one refusal at a time after the password (SIG-32). */
+  const mayApprove = can("approve");
+  const holds = useResource(() => (c?.status === "ISSUED" && mayApprove ? getApplyOptions(DOC_TYPE) : Promise.resolve(null)), [c?.status, mayApprove]);
   /* The document states the pay, so a role that does not see pay gets the
      details without the figures, and neither the page nor the PDF (PEO-07). */
   const payHidden = Boolean(w?.pay_hidden);
@@ -706,11 +711,24 @@ export function ContractPage() {
   const signPaper = status === "ISSUED" && mayMove("SIGNED") && { label: tr("Mark Signed"), onSelect: () => void markSigned() };
   const sends = status === "ISSUED" && !!sendable.data?.external_signing && !personSigned;
   const renews = !!c && canRenew(c) && can("create") && { label: tr("Renew"), onSelect: () => void renew() };
+  const signsNow = status === "ISSUED" && !companySigned;
+  const seals = holds.data?.seals;
+  // Not read: nothing is said here, and the server still answers the press.
+  const lacks =
+    signsNow && Array.isArray(seals)
+      ? [
+          holds.data?.has_signature ? null : tr("Set up your signature."),
+          // The same choice as the server's: this company's seal, or the only one held when the contract names no company.
+          (c?.entity_id ? seals.some((s) => s.entity_id === c.entity_id) : seals.length === 1)
+            ? null
+            : tr("Ask an administrator to give you the company seal: this contract carries it."),
+        ].filter((x): x is string => Boolean(x))
+      : [];
   /** The company signs first, then the person; a fixed term past its end is renewed. */
   const next: WorksheetStep | null =
     status === "DRAFT" && w && mayMove("ISSUED")
       ? { label: tr("Issue Contract"), onSelect: () => void issue(), loading: busy === "issue" }
-      : status === "ISSUED" && can("approve") && !companySigned
+      : signsNow && can("approve") && !lacks.length
         ? { label: tr("Sign for the Company"), onSelect: () => void signForCompany(), loading: busy === "sign" }
         : can("edit") && sends && companySigned
           ? { label: tr("Send for Signature"), onSelect: () => setSending(true) }
@@ -766,6 +784,7 @@ export function ContractPage() {
             more={[
               // The company's signature comes first: offered, and not before it.
               can("edit") && sends && !companySigned && { label: tr("Send for Signature"), onSelect: () => setSending(true), disabled: true },
+              can("approve") && lacks.length > 0 && { label: tr("Sign for the Company"), onSelect: () => void signForCompany(), disabled: true },
               signPaper,
               status === "SIGNED" && can("create") && { label: tr("Amend"), onSelect: () => void amend() },
               next?.label !== tr("Renew") && renews,
@@ -781,6 +800,19 @@ export function ContractPage() {
       </div>
 
       {error && <ErrorState message={error} />}
+      {lacks.length > 0 && (
+        <Callout
+          tone="warn"
+          title={tr("Before you sign for the company")}
+          action={<AccessLink to="/workspace/my-signature">{tr("Open My Signature")}</AccessLink>}
+        >
+          <ul className="list-disc space-y-1 pl-5">
+            {lacks.map((what) => (
+              <li key={what}>{what}</li>
+            ))}
+          </ul>
+        </Callout>
+      )}
       {missing.length > 0 && <ContractRefusal missing={missing} onField={revealField} />}
       {resolveError && <ErrorState message={resolveError} />}
       {saveState === "error" && saveError && (
