@@ -58,7 +58,9 @@ const introduction = (language) => opening(langOf(language)).join("\n\n");
 function covering({ message, url, language, number, title, service, from, to, total, vat, currency, validUntil, attached = true }) {
   const lang = langOf(language);
   const fr = lang === "fr";
-  const typed = typedText(message);
+  // The box opens on our own words: sent as they are, they are ours.
+  const said = typedText(message);
+  const typed = said === introduction(language) ? "" : said;
   const amount = totalText({ total, vat, currency }, lang);
   const until = has(validUntil) ? dateFmt(validUntil) : "";
   return {
