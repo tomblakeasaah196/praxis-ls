@@ -404,19 +404,20 @@ const getCached = (client, { userId = null, identityKey = null, language, format
     [userId, identityKey, language, format, scale],
   ).then((r) => r.rows[0] || null);
 
+/**
+ * One render per (subject, language, format, scale): the newest is kept. Said
+ * in one statement, over the expression of `ux_signature_render` itself: two
+ * emails of one person signed at the same moment take turns. A DELETE and an
+ * INSERT refused the second one, which left unsigned (01/01/2027).
+ */
 async function putCached(client, row) {
-  // Expression unique indexes cannot be inferred by ON CONFLICT. Replace the
-  // matching row instead: one render per (subject, language, format, scale).
-  await client.query(
-    `DELETE FROM signature_render
-      WHERE COALESCE(user_id::text, identity_key) = COALESCE($1::text, $2)
-        AND language = $3 AND format = $4 AND scale = $5`,
-    [row.user_id || null, row.identity_key || null, row.language, row.format, row.scale],
-  );
   const { rows } = await client.query(
     `INSERT INTO signature_render (
        user_id, identity_key, language, format, scale, content, storage_path, source_hash, generated_at
      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now())
+     ON CONFLICT (COALESCE(user_id::text, identity_key), language, format, scale) DO UPDATE SET
+       content = EXCLUDED.content, storage_path = EXCLUDED.storage_path,
+       source_hash = EXCLUDED.source_hash, generated_at = EXCLUDED.generated_at
      RETURNING *`,
     [
       row.user_id || null, row.identity_key || null, row.language, row.format,
