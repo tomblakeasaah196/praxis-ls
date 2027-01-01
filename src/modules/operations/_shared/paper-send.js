@@ -224,7 +224,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     // is replaced by the one in this email.
     for (const r of offer.open) await signing().voidRequest(client, { id: r.request_id, reason: "Replaced: the document was sent again.", actor });
     const made = await signing().create(client, {
-      entityRef: ref(id), docType, message: input.message || null, actor, language, signatory: input.signatory || null,
+      entityRef: ref(id), docType, message: input.message || null, actor, language, signatory: input.signatory || null, anyoneListed: true,
       parties: [{ party_kind: "COUNTERPARTY", source: contact.source, source_ref: contact.source_ref, full_name: contact.full_name, party_role: contact.party_role, email: contact.email, language }],
     });
     const { token } = await signing().dispatch(client, { id: made.request_id, actor, language });

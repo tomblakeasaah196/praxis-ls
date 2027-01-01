@@ -395,7 +395,7 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
       expect(rows[0].decline_reason).toBe(`${reason.label}: Too slow`);
       await expect(link.decline(c, { token, reasonCode: reason.reason_code })).rejects.toMatchObject({ code: "QUOTATION_ANSWERED" });
       // It still READS: the client sees what they declined.
-      expect((await link.open(c, { token, ua: UA })).quotation.status).toBe("REJECTED");
+      expect((await link.open(c, { token, ua: UA })).quotation).toMatchObject({ status: "REJECTED", decline_reason: `${reason.label}: Too slow` });
     });
 
     test("expiry: past its day it cannot be answered, and the nightly job expires it", async () => {

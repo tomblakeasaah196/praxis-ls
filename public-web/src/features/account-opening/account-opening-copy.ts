@@ -77,7 +77,6 @@ export const en = {
     keepPrivate: "This page is personal to your application. Please do not share its link.",
   },
   cta: "Open an Account",
-  ctaHint: "New client? Open your account online.",
   /* German, the same in both trees: see the header. */
   de: {
     title: "Kundenkonto eröffnen",
@@ -127,7 +126,6 @@ export const en = {
       keepPrivate: "Diese Seite gehört zu Ihrem Antrag. Bitte geben Sie den Link nicht weiter.",
     },
     cta: "Konto eröffnen",
-    ctaHint: "Neukunde? Eröffnen Sie Ihr Konto online.",
   },
 } as const;
 
@@ -179,7 +177,6 @@ export const fr = {
     keepPrivate: "Cette page est propre à votre demande. Merci de ne pas partager son lien.",
   },
   cta: "Ouvrir un Compte",
-  ctaHint: "Nouveau client ? Ouvrez votre compte en ligne.",
   /* German, the same in both trees: see the header. */
   de: {
     title: "Kundenkonto eröffnen",
@@ -229,6 +226,5 @@ export const fr = {
       keepPrivate: "Diese Seite gehört zu Ihrem Antrag. Bitte geben Sie den Link nicht weiter.",
     },
     cta: "Konto eröffnen",
-    ctaHint: "Neukunde? Eröffnen Sie Ihr Konto online.",
   },
 } as const;

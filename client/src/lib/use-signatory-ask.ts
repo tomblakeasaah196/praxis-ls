@@ -4,6 +4,7 @@
  */
 import * as React from "react";
 import { partySignatory, type NamedSignatory } from "@shared";
+import { findByName } from "@praxis/shared/rules/signatory-name";
 import type { WhoMaySign } from "./signatory-api";
 
 type Draft = { full_name: string; role: string; email: string };
@@ -22,6 +23,8 @@ export function useSignatoryAsk(who: WhoMaySign | undefined, from?: Person | nul
     ? { full_name: name, role: from?.role || "", email: from?.email || "" }
     : { full_name: "", role: "", email: "" };
   const draft: Draft = { ...start, ...typed };
+  // The one this goes to is somebody else than who may sign: said before it leaves.
+  const stranger = who && !needed && name && !findByName(who.people, name) ? { full_name: name, role: from?.role || "", email: from?.email || "" } : null;
 
   function read(): { signatory?: NamedSignatory } | null {
     if (!who || !asking) return {};
@@ -41,10 +44,15 @@ export function useSignatoryAsk(who: WhoMaySign | undefined, from?: Person | nul
     asking,
     needed,
     draft,
+    stranger,
     errors,
     read,
     set: (patch: Partial<Draft>) => setTyped((now) => ({ ...now, ...patch })),
     add: () => setAdding(true),
+    addStranger: () => {
+      if (stranger) setTyped(stranger);
+      setAdding(true);
+    },
     cancel: () => {
       setAdding(false);
       setTyped({});

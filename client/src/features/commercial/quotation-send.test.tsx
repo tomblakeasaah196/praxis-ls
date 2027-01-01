@@ -71,6 +71,17 @@ describe("who may accept the quotation", () => {
     expect(h.sent).toEqual([]);
   });
 
+  it("says the person it goes to may not accept it, with one button that names them as well", async () => {
+    const user = userEvent.setup();
+    const box = await open({ needed: false, company: "Client Example", people: [{ signatory_id: "s-1", full_name: "Awa Example", role: null, email: "awa@client.example" }] });
+    await user.type(await within(box).findByRole("textbox", { name: /^To/ }), "peter@client.example");
+    expect(within(box).getByText(/Peter Example receives this email and cannot sign it/)).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Add to Who May Sign" }));
+    await user.click(within(box).getByRole("button", { name: "Send Quotation" }));
+    await waitFor(() => expect(h.sent).toHaveLength(1));
+    expect(h.sent[0].signatory).toEqual({ full_name: "Peter Example", role: null, email: "peter@client.example" });
+  });
+
   it("is said, not asked, when somebody is listed; another can be added on the way", async () => {
     const user = userEvent.setup();
     const box = await open({ needed: false, company: "Client Example", people: [{ signatory_id: "s-1", full_name: "Awa Example", role: null, email: "awa@client.example" }] });

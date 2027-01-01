@@ -515,7 +515,32 @@ describe("a delivery nobody has signed for (BIL-10)", () => {
     expect(screen.getByText(/Handed to Awa Ndiaye/)).toBeInTheDocument();
     expect(screen.getByText("They confirmed by email")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View Message" })).toBeInTheDocument();
-    expect(screen.queryByText(/On paper/)).toBeNull();
+    expect(screen.queryByText(/By hand/)).toBeNull();
+  });
+});
+
+/* Found by clicking, 01/01/2027: a printed copy they signed was shown as signed online. */
+describe("how the client signed", () => {
+  const signed = { status: "SIGNED", signed_at: "2026-12-29T10:00:00Z", signed_by_name: "Paul Example", signature_request_id: "r1" };
+  const byHand = { name: "Paul Example", title: null, signed_at: signed.signed_at, by_hand: true, copy: "v9", confirmed_by: "Ada Test", confirmed_at: signed.signed_at };
+  const shows = (over: object) => render(<PaperSignatures order={{ ...signed, ...over } as never} />);
+
+  it("online, when they did it online", () => {
+    shows({ client_signature: { name: "Paul Example", title: null, signed_at: signed.signed_at } });
+    expect(screen.getByText("Online, 29 Dec 2026")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View Signed Copy" })).toBeNull();
+  });
+
+  it("by hand, with who confirmed it, when, and the copy itself", () => {
+    shows({ client_signature: byHand });
+    expect(screen.getByText("By hand. Confirmed by Ada Test, 29 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View Signed Copy" })).toBeInTheDocument();
+    expect(screen.queryByText(/Online/)).toBeNull();
+  });
+
+  it("by hand on one day and filed by us on another, with no request at all", () => {
+    shows({ signature_request_id: null, signature_vault_id: "v9", client_signature: { ...byHand, confirmed_at: "2026-12-31T10:00:00Z" } });
+    expect(screen.getByText("By hand, 29 Dec 2026. Confirmed by Ada Test, 31 Dec 2026")).toBeInTheDocument();
   });
 });
 
@@ -709,6 +734,21 @@ describe("Send to Client", () => {
     await user.click(within(box).getByRole("button", { name: "Send to Client" }));
     await waitFor(() => expect(h.calls).toHaveLength(1));
     expect(h.calls[0].body).not.toHaveProperty("signatory");
+  });
+
+  it("says the contact it goes to may not sign, and one button names them as well", async () => {
+    const user = userEvent.setup();
+    const signatories = { needed: false, company: "Acme", people: [{ signatory_id: "s-1", full_name: "Awa Example", role: "Manager", email: "awa@client.example" }] };
+    order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, signatories } });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    await user.click(await within(box).findByRole("button", { name: /Hervé Kamga/ }));
+    expect(within(box).getByText("Not on the list of who may sign")).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Add to Who May Sign" }));
+    expect(within(box).getByRole("textbox", { name: /Full Name/ })).toHaveValue("Hervé Kamga");
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body.signatory).toMatchObject({ full_name: "Hervé Kamga", email: "h.kamga@client.example" });
   });
 
   it("asks nobody we do not know to sign online", async () => {

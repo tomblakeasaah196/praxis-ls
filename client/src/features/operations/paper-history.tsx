@@ -33,6 +33,7 @@ const WORDS: Record<What, string> = {
   NOT_SENT: "The email did not leave",
   CLIENT_REFUSED: "The client refused to sign",
   CLIENT_SIGNED: "Signed by the client",
+  CLIENT_SIGNED_BY_HAND: "Signed by the client by hand, confirmed by us",
   DELIVERED_NOT_SIGNED: "Delivered, not signed",
   DECLARED: "Declaration recorded",
   CANCELLED: "Cancelled",

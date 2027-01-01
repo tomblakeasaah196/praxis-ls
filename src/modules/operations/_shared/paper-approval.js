@@ -187,9 +187,9 @@ function paperApproval({
         before: { status: row.status, approval_state: row.approval_state, sent_at: row.sent_at, sent_to: row.sent_to },
         after: { status: "DRAFT", approval_state: null, reason },
       });
-      // Whoever approved it hears that it is no longer the paper they approved.
+      // Whoever approved it, asked for it, sent it or has its file hears that it is being changed.
       await require("../../../services/workflow/notify-approvals").onReopened(client, {
-        entityRef: ref(id), eventKey: unlocking.eventKey, actorUserId: actor.user_id || null, reason,
+        entityRef: ref(id), eventKey: unlocking.eventKey, actorUserId: actor.user_id || null, reason, sentBy: row.sent_by,
       });
     });
   }

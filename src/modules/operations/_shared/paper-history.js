@@ -67,7 +67,9 @@ async function paperHistory(client, { prefix, id }) {
     const kind = deliveryProof.notSigned(deliveryProof.proofOf(facts)) && action.endsWith(".delivered")
       ? ["DELIVERED_NOT_SIGNED", "proof_reason"] : KINDS[action.slice(prefix.length + 1)];
     if (!kind) return [];
-    const [what, ...words] = kind;
+    const [did, ...words] = kind;
+    // Online it is the client's own act. One of ours recorded the other kind: the copy they signed by hand.
+    const what = did === "CLIENT_SIGNED" && by ? "CLIENT_SIGNED_BY_HAND" : did;
     return [{ what, by, at, note: words.map((word) => facts && facts[word]).find(Boolean) || null }];
   });
 }

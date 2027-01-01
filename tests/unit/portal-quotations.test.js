@@ -250,7 +250,7 @@ describe("accepting is signing — exactly like proposals", () => {
     const out = await service.completeSigning(client, { clientId: "c1", quotationId: ID, me: ME, code: "123456", presetCode: "STAMP" });
     expect(mockCalls.map((x) => x[0])).toEqual(["verifyOtp", "complete", "accept"]);
     expect(mockCalls[2]).toEqual(["accept", ID, false, "PORTAL", { name: "Elisha Godwin", email: "elisha@goum.cm" }]);
-    expect(out).toMatchObject({ accepted: true, signature: { signer_name: "Elisha Godwin", verify_code: "ABCDEFGH" } });
+    expect(out).toMatchObject({ accepted: true, signature: { signer_name: "Elisha Godwin", verify_code: "ABCD-EFGH" } });
   });
 
   it("accepts nothing when the code is wrong", async () => {
@@ -271,6 +271,11 @@ describe("declining", () => {
     await expect(service.decline(client, { clientId: "c1", quotationId: ID, me: ME, reasonCode: "WHATEVER" })).rejects.toMatchObject({ code: "UNKNOWN_DECLINE_REASON" });
     await service.decline(client, { clientId: "c1", quotationId: ID, me: ME, reasonCode: "PRICE", note: "Too high for Q4" });
     expect(mockCalls).toContainEqual(["decline", ID, "PRICE", "The price: Too high for Q4"]);
+    // Read back in the reader's language, with what they typed as they typed it (found by clicking, 01/01/2027).
+    mockQuotation.decline_reason_code = "PRICE";
+    const reads = async (lang) => (await service.get(client, { clientId: "c1", quotationId: ID, lang })).quotation.decline_reason;
+    expect(await reads("fr")).toBe("Le prix: Too high for Q4");
+    expect(await reads("en")).toBe("The price: Too high for Q4");
   });
 
   it("an answered quotation cannot be answered again", async () => {

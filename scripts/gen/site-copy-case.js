@@ -647,7 +647,7 @@ const CASES = {
       "sign.otp.OTP_EXHAUSTED", "sign.otp.OTP_COOLDOWN", "sign.unavailable", "done.body",
       "status.with", "status.awaitingBody", "status.submittedBody", "status.returnedBody",
       "status.approvedBody", "status.rejectedBody", "status.gone", "status.goneHint",
-      "status.keepPrivate", "ctaHint", "de.title", "de.withCompany", "de.lead",
+      "status.keepPrivate", "de.title", "de.withCompany", "de.lead",
       "de.promiseSign", "de.promiseSaved", "de.printBlank", "de.printHint",
       "de.langSwitch", "de.unavailable", "de.unavailableHint", "de.chooseTitle",
       "de.chooseLead", "de.noForms", "de.next", "de.back", "de.optional", "de.required",
@@ -697,7 +697,7 @@ const CASES = {
       "de.status.submittedBody", "de.status.returnedTitle", "de.status.returnedBody",
       "de.status.approvedBody", "de.status.rejectedBody", "de.status.correct",
       "de.status.finish", "de.status.portal", "de.status.gone", "de.status.goneHint",
-      "de.status.keepPrivate", "de.cta", "de.ctaHint",
+      "de.status.keepPrivate", "de.cta",
     ],
   },
   "site.quotation": {
@@ -712,7 +712,7 @@ const CASES = {
     ],
     PROSE: [
       "pages.page", "pages.loading", "pages.failed", "pages.more", "ship.sent",
-      "notListed", "agree", "confirmBody", "accepted",
+      "agree", "confirmBody", "accepted",
       "declined", "answeredAlready", "expired",
       "unavailable", "unavailableHint", "signingUnavailable",
       "ship.body", "ship.bodyAsked", "ship.datePlaceholder",
@@ -725,7 +725,7 @@ const CASES = {
       "resend", "draw", "clear", "cancel", "decline", "declineTitle", "declineNote", "signedBy", "verify",
     ],
     PROSE: [
-      "codeSent", "resent", "failed", "otp.OTP_INVALID", "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED",
+      "nameFirst", "codeSent", "resent", "notListed", "failed", "otp.OTP_INVALID", "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED",
       "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN", "otp.OTP_REQUIRED",
     ],
   },
@@ -740,7 +740,7 @@ const CASES = {
     ],
     PROSE: [
       "pages.page", "pages.loading", "pages.failed", "pages.more", "test", "nameHint", "commentsHint",
-      "codeGoes", "codeGoesListed", "notListed", "padWait", "padFailed", "pictureType", "pictureFailed", "agree",
+      "codeGoes", "codeGoesListed", "padWait", "padFailed", "pictureType", "pictureFailed", "agree",
       "paperBody", "paperChosen", "copyTypes", "copyReceived", "copyRefused", "signed", "signedNote", "declined", "amended", "closed",
       "noWay", "unavailable", "unavailableHint",
     ],

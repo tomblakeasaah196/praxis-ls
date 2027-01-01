@@ -121,8 +121,8 @@ describe("the page where it is signed", () => {
 
   test("the code email is in it too", async () => {
     jest.spyOn(otp, "issue").mockResolvedValue({ code: "123456", otp: { otp_id: "o1", sent_to: "ama@example.test" }, resent: false });
-    await page.sendOtp(db(ENGLISH), { token: TOKEN, lang: "fr" });
-    await page.sendOtp(db(), { token: TOKEN, lang: "fr" });
+    await page.sendOtp(db(ENGLISH), { token: TOKEN, lang: "fr", fullName: "Ama Example" });
+    await page.sendOtp(db(), { token: TOKEN, lang: "fr", fullName: "Ama Example" });
     const texts = mockSent.mock.calls.map(([, m]) => m.text);
     expect(texts).toHaveLength(2);
     expect(texts[0]).not.toMatch(/Bonjour|votre/i);

@@ -461,6 +461,7 @@ describe("the worksheet: cost, price and margin as you type", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     routes.current[`PATCH /quotations/${ID}`] = quotation({ approval_state: "APPROVED" });
     fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change It" }));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
     expect((writes(`/quotations/${ID}`)[0].body as { lines: Record<string, unknown>[] }).lines[2]).toMatchObject({ unit_cost: 200_000, unit_price: 200_000 });
     await waitFor(() => expect(screen.queryByText("Set back to cost.")).toBeNull());
@@ -1179,6 +1180,52 @@ describe("the language switch in the header", () => {
     fireEvent.click(segment("FR"));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
     expect(writes(`/quotations/${ID}`)[0].body).toEqual({ language: "FR" });
+  });
+
+  /* Meeting of 31/12/2026: an approved quotation lost its approval in one press. */
+  const APPROVED = { approval_state: "APPROVED", our_signature: null, client_signature: null, awaits_our_signature: false };
+  const AGAIN = "The quotation is a draft again. Send it for approval once more.";
+
+  it("asks before it takes the approval off, and says so afterwards", async () => {
+    editorAt(quotation(APPROVED));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    fireEvent.click(segment("FR"));
+    const ask = await screen.findByRole("dialog", { name: "Change the language?" });
+    expect(ask).toHaveTextContent("This quotation is approved. Changing its language makes it a draft again, to be approved once more.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep It as Approved" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(writes(`/quotations/${ID}`)).toHaveLength(0);
+    expect(segment("EN")).toHaveAttribute("aria-checked", "true");
+
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ language: "FR", approval_state: null });
+    fireEvent.click(segment("FR"));
+    fireEvent.click(await screen.findByRole("button", { name: "Change It" }));
+    expect(await screen.findByText(AGAIN)).toBeInTheDocument();
+    expect(writes(`/quotations/${ID}`).map((w) => w.body)).toEqual([{ language: "FR" }]);
+  });
+
+  it("so does another currency, whose message says both things", async () => {
+    editorAt(quotation({ ...APPROVED, our_signature: { name: "Ada Test", title: null, signed_at: "2026-12-26T10:00:00Z" } }), CURRENCIES);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await untilOffered(screen.getByLabelText("Currency"), "EUR (Euro)");
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ currency: "EUR", approval_state: null });
+    choose(screen.getByLabelText("Currency"), "EUR (Euro)");
+    const ask = await screen.findByRole("dialog", { name: "Change the currency?" });
+    expect(ask).toHaveTextContent("to be approved once more. Our signature comes off it too.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Change It" }));
+    expect(await screen.findByText(`Now in EUR. Every figure stays as you typed it. Nothing was converted. ${AGAIN}`)).toBeInTheDocument();
+  });
+
+  it("and a note typed in passing, which goes back to what it was when the approval is kept", async () => {
+    editorAt(quotation({ ...APPROVED, notes: "As agreed." }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    const notes = () => screen.getByRole("textbox", { name: /^Notes/ });
+    fireEvent.change(notes(), { target: { value: "Something else." } });
+    fireEvent.blur(notes());
+    const ask = await screen.findByRole("dialog", { name: "Change this quotation?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep It as Approved" }));
+    await waitFor(() => expect(notes()).toHaveValue("As agreed."));
+    expect(writes(`/quotations/${ID}`)).toHaveLength(0);
   });
 
   const ENGLISH_ONLY = { "/document-templates/languages": { types: { QUOTATION: ["en"] }, families: {} } };

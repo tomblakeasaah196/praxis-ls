@@ -53,7 +53,8 @@ import { LoadedEmailWindow, type EmailWindowHandle } from "@/components/mail/loa
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { SignatoryAsk } from "@/components/signatory-ask";
 import { useSignatoryAsk } from "@/lib/use-signatory-ask";
-import type { WhoMaySign } from "@/lib/signatory-api";
+import { nameSignatory, type WhoMaySign } from "@/lib/signatory-api";
+import { findByName, sameName } from "@praxis/shared/rules/signatory-name";
 
 /**
  * Sign as the current user.
@@ -422,6 +423,11 @@ const partyOf = (c: Candidate, kind: PartyDraft["party_kind"]): PartyDraft => ({
 /** The most the server keeps of the message. */
 const MESSAGE_MAX = 2000;
 
+/** The company's own address is a mailbox, not a person: whoever reads it there signs only if they are on the list. */
+const isMailbox = (p: Pick<PartyDraft, "source" | "full_name">, who: WhoMaySign | undefined) => Boolean(who && p.source === "ON_FILE" && sameName(p.full_name, who.company));
+/** May this person sign it? Always, where no list is kept (SIG-23). The server refuses by the same rule. */
+const maySign = (p: Pick<PartyDraft, "source" | "full_name">, who: WhoMaySign | undefined) => !who || isMailbox(p, who) || Boolean(findByName(who.people, p.full_name));
+
 const keyOf = (p: PartyDraft) => `${p.source}:${p.source_ref || p.email}`;
 
 /**
@@ -501,16 +507,18 @@ export function SendForSignatureModal({
         setCands(r);
         setMessage(r.message?.text ?? "");
         /*
-         * Pre-select the counterparty's primary contact, and nobody else.
+         * Pre-select the counterparty's primary contact, and nobody else; when
+         * they may not sign this and somebody on file may, that person.
          *
          * It is right almost every time and it is one click to change — but an
          * internal countersignature is NOT pre-selected, because adding our own
          * name to a chain is a decision, and a chain that silently includes us
          * is one somebody has to notice to remove.
          */
+        const theirs = r.counterparty?.signatories ?? [];
+        const listed = (c: Candidate) => maySign(c, r.signatories) && !isMailbox(c, r.signatories);
         const primary =
-          r.counterparty?.signatories.find((c) => c.is_primary) ||
-          r.counterparty?.signatories[0];
+          theirs.find((c) => c.is_primary && listed(c)) || theirs.find(listed) || theirs.find((c) => c.is_primary) || theirs[0];
         if (primary) setParties([partyOf(primary, "COUNTERPARTY")]);
       } catch (e) {
         if (!cancelled) setError(errMsg(e));
@@ -556,7 +564,26 @@ export function SendForSignatureModal({
 
   // Only what the client signs is held to the list: a chain of our own people is not.
   const outside = parties.find((p) => p.party_kind === "COUNTERPARTY");
-  const signer = useSignatoryAsk(outside ? cands?.signatories : null, outside && { name: outside.full_name, role: outside.party_role, email: outside.email });
+  const who = cands?.signatories;
+  // A person is added beside their name below. Only a mailbox leaves the name to be asked for.
+  const mailbox = outside && isMailbox(outside, who) ? outside : null;
+  const signer = useSignatoryAsk(outside && who ? { ...who, needed: who.needed && mailbox !== null } : null, mailbox && { email: mailbox.email });
+  const strangers = parties.filter((p) => p.party_kind === "COUNTERPARTY" && !maySign(p, who));
+  const [listing, setListing] = React.useState<string | null>(null);
+
+  async function addToList(p: PartyDraft) {
+    setListing(keyOf(p));
+    setError(null);
+    try {
+      const now = await nameSignatory({ entity_ref: entityRef, doc_type: docType }, { full_name: p.full_name.trim(), role: p.party_role?.trim() || null, email: p.email.trim() });
+      setCands((c) => (c ? { ...c, signatories: now } : c));
+      toast.success(tv("{{name}} can now sign this for {{company}}.", { name: p.full_name, company: now?.company ?? "" }));
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setListing(null);
+    }
+  }
 
   const overrides = parties.filter((p) => p.source === "OVERRIDE").length;
   const manualReady =
@@ -566,7 +593,7 @@ export function SendForSignatureModal({
     (manual.override_reason || "").trim().length >= 3;
 
   async function submit() {
-    if (!parties.length) return;
+    if (!parties.length || strangers.length) return;
     // Both are asked, so that what is missing in either is said at once.
     const choice = mail.current ? mail.current.choice() : {};
     const named = signer.read();
@@ -807,11 +834,11 @@ export function SendForSignatureModal({
                   {tr("Choose at least one signatory.")}
                 </p>
               ) : (
-                <ol className="space-y-1">
+                <ol className="space-y-1" aria-label={tr("Signing Order")}>
                   {parties.map((p, i) => (
                     <li
                       key={keyOf(p)}
-                      className="flex items-center gap-2 rounded-lg border border-[rgb(var(--ink)/0.1)] px-3 py-1.5 text-sm"
+                      className="flex flex-wrap items-center gap-2 rounded-lg border border-[rgb(var(--ink)/0.1)] px-3 py-1.5 text-sm"
                     >
                       <span className="num w-5 text-muted-foreground">
                         {i + 1}
@@ -864,6 +891,16 @@ export function SendForSignatureModal({
                       >
                         ✕
                       </button>
+                      {strangers.includes(p) ? (
+                        <div className="flex basis-full flex-wrap items-center justify-between gap-2 pb-1 pl-7">
+                          <Pill tone="warn">{tr("Not on the List of Who May Sign")}</Pill>
+                          {can("create") ? (
+                            <Button size="sm" variant="outline" loading={listing === keyOf(p)} disabled={busy || listing !== null} onClick={() => void addToList(p)}>
+                              {tr("Add to Who May Sign")}
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </li>
                   ))}
                 </ol>
@@ -922,6 +959,11 @@ export function SendForSignatureModal({
           </>
         )}
 
+        {strangers.length ? (
+          <Callout tone="warn">
+            {tv("This cannot be sent yet: {{names}} may not sign it. Add them to who may sign, or take them out of the signing order.", { names: strangers.map((p) => p.full_name).join(", ") })}
+          </Callout>
+        ) : null}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
@@ -931,7 +973,7 @@ export function SendForSignatureModal({
             <Button
               onClick={submit}
               loading={busy}
-              disabled={!parties.length || busy}
+              disabled={!parties.length || strangers.length > 0 || busy}
             >
               {tr("Send")}
             </Button>

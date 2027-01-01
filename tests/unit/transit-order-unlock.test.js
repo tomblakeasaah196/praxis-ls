@@ -44,12 +44,14 @@ let row;
 let signed;
 let file;
 let approvers;
+let team;
 const client = {
   query: jest.fn(async (sql) => {
     if (/feature_state/.test(sql)) return { rows: [{ state: "on" }] };
     if (/FROM document_signature/.test(sql)) return { rows: signed };
     if (/FROM dossier_visible/.test(sql)) return { rows: [{ status: file }] };
     if (/SELECT acted_by FROM approval_task/.test(sql)) return { rows: approvers };
+    if (/SELECT requested_by FROM approval_task/.test(sql)) return { rows: team };
     return { rows: [] };
   }),
 };
@@ -62,6 +64,7 @@ beforeEach(() => {
   mockRequests = [];
   file = "OPEN";
   approvers = [];
+  team = [];
   row = {
     transit_order_id: ID, status: "ISSUED", approval_state: "APPROVED", approval_note: null, entity_id: "e1", dossier_id: "d1",
     ot_number: "TRO-2026-0007", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 100, declared_currency: "XAF",
@@ -135,6 +138,17 @@ describe("opened again", () => {
       userId: SENDER, eventTypeKey: "transit_order.unlocked", entityRef: REF, title: "Transit order unlocked", category: "approvals",
       about: { actorUserId: ME.user_id, note: "The declared value is wrong" },
     }));
+  });
+
+  test("whoever works from it is told too, in words that do not say they approved it (TRO-20)", async () => {
+    const OFFICER = "00000000-0000-4000-8000-000000000003";
+    approvers = [{ acted_by: SENDER }];
+    team = [{ user_id: SENDER }, { user_id: OFFICER }];
+    await unlock();
+    // The one who approved it and sent it hears once.
+    expect(notify.mock.calls.map(([, n]) => [n.userId, n.about.variant])).toEqual([[SENDER, undefined], [OFFICER, "team"]]);
+    // Who had sent it is asked for before the unlocking clears it, and never whoever unlocks.
+    expect(client.query.mock.calls.find(([sql]) => /FROM approval_task WHERE entity_ref = \$1 AND requested_by/.test(sql))[1]).toEqual([REF, SENDER, ME.user_id, ID]);
   });
 
   test("nobody is told of their own unlocking", async () => {

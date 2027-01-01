@@ -12,6 +12,7 @@ import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { PaperSignature, PaperTrail } from "@/lib/operations-api";
 import { testSendsNoEmail } from "@/lib/test-mail";
+import { howSigned } from "./paper-words";
 
 function Side({ label, who, about, done, action }: { label: string; who: string; about?: string | null; done?: boolean; action?: React.ReactNode }) {
   return (
@@ -45,10 +46,10 @@ export type SignedPaper = PaperTrail & {
 /** What stands on the client's side: signed, refused, asked, or not yet. */
 function theirs(order: SignedPaper): SignatureSide {
   if (order.signed_at) {
-    const online = Boolean(order.signature_request_id);
     return {
       who: order.signed_by_name || order.client_signature?.name || tr("Signed"),
-      about: online ? tv("Online, {{date}}", { date: dateFmt(order.signed_at) }) : tv("On paper, {{date}}", { date: dateFmt(order.signed_at) }),
+      // With no request behind it, one of ours filed the copy they signed by hand.
+      about: howSigned(order.client_signature, order.signed_at, !order.signature_request_id),
       done: true,
     };
   }
@@ -76,7 +77,7 @@ export function PaperSignatures({ order }: { order: SignedPaper }) {
       // A company that does not sign this paper in the app has no line of its own.
       missing={order.status === "DRAFT" ? tr("Signed when it is approved") : order.awaits_our_signature ? tr("Not yet") : null}
       client={theirs(order)}
-      scan={order.signature_vault_id}
+      scan={order.signature_vault_id || order.client_signature?.copy}
       message={order.handed?.message}
       why={order.handed?.reason}
       remarks={order.remarks}

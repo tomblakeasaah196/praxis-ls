@@ -118,6 +118,7 @@ const COPY = {
     emailNote:
       "Cette adresse a été fournie par l'expéditeur et ne peut pas être modifiée ici. Si elle est incorrecte, demandez à l'expéditeur de réémettre la demande.",
     nameLabel: "Votre nom, tel qu'il figurera sur le document",
+    nameFirst: "Saisissez d'abord votre nom complet.",
     roleLabel: "Votre fonction",
     nameNote:
       "Vous déclarez votre nom ; c'est le contrôle de cette adresse e-mail qui est prouvé.",
@@ -173,6 +174,7 @@ const COPY = {
     emailNote:
       "This address was provided by the sender and cannot be changed here. If it is wrong, ask the sender to reissue the request.",
     nameLabel: "Your name, as it will appear on the document",
+    nameFirst: "Enter your full name first.",
     roleLabel: "Your role",
     nameNote: "You state your name; what is proved is your control of this email address.",
     document: "What you are signing",
@@ -221,12 +223,16 @@ const COPY = {
   },
 } as const;
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, error = null, children }: { label: string; hint?: string; error?: string | null; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className="text-sm font-medium">{label}</span>
       <div className="mt-1">{children}</div>
-      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-1 text-sm text-destructive">{error}</p>
+      ) : hint ? (
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      ) : null}
     </label>
   );
 }
@@ -241,6 +247,9 @@ export function SignPage() {
   const [outcome, setOutcome] = React.useState<"SIGNED" | "DECLINED" | null>(null);
 
   const [name, setName] = React.useState("");
+  const nameBox = React.useRef<HTMLInputElement>(null);
+  const [nameAsked, setNameAsked] = React.useState(false);
+  const named = name.trim().length > 1;
   const [role, setRole] = React.useState("");
   const [code, setCode] = React.useState("");
   const [verified, setVerified] = React.useState(false);
@@ -319,6 +328,13 @@ export function SignPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  /** A code is somebody's: with no name, the page asks for one and sends nothing. */
+  const askCode = () => {
+    setNameAsked(true);
+    if (named) return void sendCode();
+    nameBox.current?.focus();
   };
 
   const sendCode = () =>
@@ -472,8 +488,8 @@ export function SignPage() {
           </div>
         )}
         {/* Rule 2 — the name is theirs to state, and the page says what that means. */}
-        <Field label={c.nameLabel} hint={c.nameNote}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+        <Field label={c.nameLabel} hint={c.nameNote} error={nameAsked && !named ? c.nameFirst : null}>
+          <Input ref={nameBox} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         </Field>
         <Field label={c.roleLabel}>
           <Input value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} />
@@ -546,7 +562,7 @@ export function SignPage() {
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant={data.otp ? "outline" : "default"} onClick={sendCode} loading={busy} disabled={!name.trim()}>
+              <Button variant={data.otp ? "outline" : "default"} onClick={askCode} loading={busy}>
                 {data.otp ? c.resend : c.sendCode}
               </Button>
               {data.otp && data.otp.resends_remaining === 0 && data.otp.cooldown_until ? (

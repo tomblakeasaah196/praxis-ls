@@ -4,7 +4,7 @@
  * of the people who may sign. Accents, capitals and word order do not count, and
  * one small slip is allowed. Nothing looser: a wrong yes is a forged signature.
  */
-const { findByName, sameName } = require("../../src/modules/master/party_signatory/signatory-name");
+const { findByName, sameName } = require("../../packages/shared/rules/signatory-name");
 
 const person = (full_name, more = {}) => ({ signatory_id: full_name, full_name, ...more });
 const LIST = [person("Hélène Dupont-Moreau"), person("Jean Paul Tamfu"), person("Li Wei"), person("Amina Sow")];

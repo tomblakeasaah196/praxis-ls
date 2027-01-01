@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1333 keys in 41 sections.
+ * 1331 keys in 41 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -108,7 +108,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.contacts.services","accountOpening","Contacts · Services","Services You Need","Prestations Souhaitées"],
   ["site.accountOpening.contacts.servicesHint","accountOpening","Contacts · Services Hint","Optional: it helps us prepare your first request.","Facultatif : cela nous aide à préparer votre première demande."],
   ["site.accountOpening.cta","accountOpening","Cta","Open an Account","Ouvrir un Compte"],
-  ["site.accountOpening.ctaHint","accountOpening","Cta Hint","New client? Open your account online.","Nouveau client ? Ouvrez votre compte en ligne."],
   ["site.accountOpening.datePlaceholder","accountOpening","Date Placeholder","dd/mm/yyyy","jj/mm/aaaa"],
   ["site.accountOpening.de.back","accountOpening","De · Back","Zurück","Zurück"],
   ["site.accountOpening.de.badEmail","accountOpening","De · Bad Email","Geben Sie eine vollständige E-Mail-Adresse ein, z.B. name@firma.de","Geben Sie eine vollständige E-Mail-Adresse ein, z.B. name@firma.de"],
@@ -156,7 +155,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.de.contacts.services","accountOpening","De · Contacts · Services","Gewünschte Leistungen","Gewünschte Leistungen"],
   ["site.accountOpening.de.contacts.servicesHint","accountOpening","De · Contacts · Services Hint","Optional: So können wir Ihre erste Anfrage vorbereiten.","Optional: So können wir Ihre erste Anfrage vorbereiten."],
   ["site.accountOpening.de.cta","accountOpening","De · Cta","Konto eröffnen","Konto eröffnen"],
-  ["site.accountOpening.de.ctaHint","accountOpening","De · Cta Hint","Neukunde? Eröffnen Sie Ihr Konto online.","Neukunde? Eröffnen Sie Ihr Konto online."],
   ["site.accountOpening.de.datePlaceholder","accountOpening","De · Date Placeholder","TT/MM/JJJJ","TT/MM/JJJJ"],
   ["site.accountOpening.de.docs.OTHER","accountOpening","De · Docs · OTHER","Weitere Unterlagen","Weitere Unterlagen"],
   ["site.accountOpening.de.docs.OTHER_hint","accountOpening","De · Docs · OTHER hint","Alles Weitere, das wir haben sollten.","Alles Weitere, das wir haben sollten."],
@@ -839,7 +837,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.declined","quotation","Declined","Declined. The team will be in touch.","Refusé. L’équipe va vous recontacter."],
   ["site.quotation.expired","quotation","Expired","This quotation is no longer valid. Ask your contact for an updated one.","Ce devis n’est plus valable. Demandez-en un nouveau à votre contact."],
   ["site.quotation.goToAnswer","quotation","Go To Answer","Go to Your Answer","Aller à votre réponse"],
-  ["site.quotation.notListed","quotation","Not Listed","You are not an authorised signatory of this company. We have told the team. Reply to the email this quotation came with to be added, then try again.","Vous n’êtes pas un signataire autorisé de cette société. L’équipe est prévenue. Répondez à l’e-mail qui accompagnait ce devis pour être ajouté, puis réessayez."],
   ["site.quotation.pages.failed","quotation","Pages · Failed","The quotation cannot be shown here right now. Try again, or download the PDF.","Le devis ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF."],
   ["site.quotation.pages.loading","quotation","Pages · Loading","Preparing the quotation.","Préparation du devis."],
   ["site.quotation.pages.more","quotation","Pages · More","The rest of this quotation is in the PDF.","La suite de ce devis est dans le PDF."],
@@ -1135,7 +1132,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.messageFrom","sign","Message From","Message","Message"],
   ["site.sign.nameHint","sign","Name Hint","As it will read on the document.","Tel qu’il figurera sur le document."],
   ["site.sign.noWay","sign","No Way","This document cannot be signed online right now. Reply to the email this link came in and the team will help you.","Ce document ne peut pas être signé en ligne pour le moment. Répondez à l’e-mail qui contenait ce lien et l’équipe vous aidera."],
-  ["site.sign.notListed","sign","Not Listed","You are not an authorised signatory of this company. We have told the person who sent you this document. Reply to their email to be added, then try again.","Vous n’êtes pas un signataire autorisé de cette société. Nous avons prévenu la personne qui vous a envoyé ce document. Répondez à son e-mail pour être ajouté, puis réessayez."],
   ["site.sign.padFailed","sign","Pad Failed","Your code is accepted, but the signature area did not open. Check your connection, then try again. You will not need a new code.","Votre code est accepté, mais la zone de signature ne s’est pas ouverte. Vérifiez votre connexion, puis réessayez. Un nouveau code ne sera pas nécessaire."],
   ["site.sign.padWait","sign","Pad Wait","Your code is accepted. The signature area is opening.","Votre code est accepté. La zone de signature s’ouvre."],
   ["site.sign.pages.failed","sign","Pages · Failed","The document cannot be shown here right now. Try again, or download the PDF.","Le document ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF."],
@@ -1176,7 +1172,9 @@ exports.SITE_COPY_ENTRIES = [
   ["site.signing.how","signing","How","How do you want to sign?","Comment voulez-vous signer ?"],
   ["site.signing.langSwitch","signing","Lang Switch","Language","Langue"],
   ["site.signing.name","signing","Name","Your name","Votre nom"],
+  ["site.signing.nameFirst","signing","Name First","Enter your full name first.","Saisissez d’abord votre nom complet."],
   ["site.signing.next","signing","Next","Next","Suivant"],
+  ["site.signing.notListed","signing","Not Listed","You are not an authorised signatory of this company. We have told the person who wrote to you. Reply to their email to be added, then try again.","Vous n’êtes pas un signataire autorisé de cette société. Nous avons prévenu la personne qui vous a écrit. Répondez à son e-mail pour être ajouté, puis réessayez."],
   ["site.signing.otp.OTP_COOLDOWN","signing","Otp · OTP COOLDOWN","Too many codes sent. Wait a while, then try again.","Trop de codes envoyés. Patientez un moment, puis réessayez."],
   ["site.signing.otp.OTP_EXHAUSTED","signing","Otp · OTP EXHAUSTED","Too many wrong codes. Send a new one.","Trop de codes erronés. Demandez-en un nouveau."],
   ["site.signing.otp.OTP_EXPIRED","signing","Otp · OTP EXPIRED","That code has expired. Send a new one.","Ce code a expiré. Demandez-en un nouveau."],

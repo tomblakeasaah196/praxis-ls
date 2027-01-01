@@ -71,6 +71,7 @@ import {
 } from "@/lib/quotation-api";
 import { headingLabel, resolveHeading } from "@/lib/client-headings";
 import { SignatureSides } from "@/features/operations/paper-signatures";
+import { howSigned } from "@/features/operations/paper-words";
 import { requestHref } from "@/features/sales/old-links";
 import { ImportCostingDialog } from "./quotation-lines";
 import { QuotationRate } from "./quotation-rate";
@@ -135,6 +136,8 @@ function QuotationEditor({ id }: { id: string }) {
   const [saving, setSaving] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  /** Counts the changes given up on, so that a box goes back to what is stored. */
+  const [kept, setKept] = React.useState(0);
   const chain = React.useRef<Promise<unknown>>(Promise.resolve());
 
   const status = q?.status || "DRAFT";
@@ -242,15 +245,49 @@ function QuotationEditor({ id }: { id: string }) {
     }
   }
 
+  /**
+   * A change made on this page. An approved quotation loses its approval with
+   * any of them (owner, 17/12/2026), and our signature with it, so that is asked
+   * first and said again once it is done. Kept as approved, the box goes
+   * back to what is stored.
+   */
+  async function change(patch: QuotationPatch, about: { title?: string; lapses?: string; done?: string } = {}) {
+    const lapses = status === "DRAFT" && approved;
+    if (lapses) {
+      const ok = await confirm({
+        title: about.title ?? tr("Change this quotation?"),
+        body: [
+          about.lapses ?? tr("This quotation is approved. This change makes it a draft again, to be approved once more."),
+          q?.our_signature ? tr("Our signature comes off it too.") : "",
+        ].filter(Boolean).join(" "),
+        confirmLabel: tr("Change It"),
+        cancelLabel: tr("Keep It as Approved"),
+      });
+      if (!ok) {
+        setKept((n) => n + 1);
+        return;
+      }
+    }
+    if (!(await save(patch))) return;
+    const said = [about.done, lapses ? tr("The quotation is a draft again. Send it for approval once more.") : null].filter(Boolean).join(" ");
+    if (said) toast.info(said);
+  }
+
+  const onLanguage = (next: QuotationLanguage) =>
+    change({ language: next }, {
+      title: tr("Change the language?"),
+      lapses: tr("This quotation is approved. Changing its language makes it a draft again, to be approved once more."),
+    });
+
   /** The same figures in another currency: said, because the total looks like another price. */
-  async function onCurrency(currency: string) {
-    if (!(await save({ currency }))) return;
-    toast.info(
-      Object.keys(sheet.prices).length > 0
+  const onCurrency = (currency: string) =>
+    change({ currency }, {
+      title: tr("Change the currency?"),
+      lapses: tr("This quotation is approved. Changing its currency makes it a draft again, to be approved once more."),
+      done: Object.keys(sheet.prices).length > 0
         ? tv("Now in {{currency}}. Every figure stays as you typed it, family prices included. Nothing was converted.", { currency })
         : tv("Now in {{currency}}. Every figure stays as you typed it. Nothing was converted.", { currency }),
-    );
-  }
+    });
 
   async function onSubmitForApproval() {
     if (!q) return;
@@ -330,7 +367,7 @@ function QuotationEditor({ id }: { id: string }) {
           tone="info"
           title={clientLanguage === "FR" ? tr("This client writes in French.") : tr("This client writes in English.")}
           action={
-            <Button size="sm" variant="outline" icon={null} onClick={() => void save({ language: clientLanguage })}>
+            <Button size="sm" variant="outline" icon={null} onClick={() => void onLanguage(clientLanguage)}>
               {clientLanguage === "FR" ? tr("Switch to French") : tr("Switch to English")}
             </Button>
           }
@@ -392,7 +429,7 @@ function QuotationEditor({ id }: { id: string }) {
         ours={q.our_signature}
         missing={q.awaits_our_signature ? tr("Not yet") : null}
         client={
-          q.client_signature ? { who: q.client_signature.name, about: tv("Online, {{date}}", { date: dateFmt(q.client_signature.signed_at) }), done: true }
+          q.client_signature ? { who: q.client_signature.name, about: howSigned(q.client_signature, q.client_signature.signed_at), done: true }
           : accepted ? { who: q.answered_by_name || tr("Accepted"), about: q.answered_at ? dateFmt(q.answered_at) : null, done: true }
           : { who: tr("Not yet"), about: null, done: false }
         }
@@ -410,7 +447,7 @@ function QuotationEditor({ id }: { id: string }) {
               <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
                 {tr("Import From Costing")}
               </Button>
-              <Button size="sm" disabled={!toSave} onClick={() => void save(bodyOf(sheet))}>
+              <Button size="sm" disabled={!toSave} onClick={() => void change(bodyOf(sheet))}>
                 {tr("Save Worksheet")}
               </Button>
             </div>
@@ -440,13 +477,14 @@ function QuotationEditor({ id }: { id: string }) {
         <h2 id="q-details" className="text-base font-semibold">{tr("Details")}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Field label={tr("Title")}>
-            <Input defaultValue={q.title || ""} readOnly={!editable} maxLength={200} onBlur={(e) => editable && e.target.value !== (q.title || "") && void save({ title: e.target.value.trim() || null })} />
+            <Input key={`title-${kept}`} defaultValue={q.title || ""} readOnly={!editable} maxLength={200} onBlur={(e) => editable && e.target.value !== (q.title || "") && void change({ title: e.target.value.trim() || null })} />
           </Field>
           <Field label={tr("Valid Until")}>
-            <DateField value={q.valid_until ? String(q.valid_until).slice(0, 10) : ""} disabled={!editable} onChange={(v) => void save({ valid_until: v || null })} />
+            <DateField value={q.valid_until ? String(q.valid_until).slice(0, 10) : ""} disabled={!editable} onChange={(v) => void change({ valid_until: v || null })} />
           </Field>
           <Field label={tr("Payment Days")} about={tr("Days the client has to pay after the invoice. Starts with the client's own terms.")}>
             <Input
+              key={`days-${kept}`}
               type="number"
               min="0"
               max="365"
@@ -458,7 +496,7 @@ function QuotationEditor({ id }: { id: string }) {
                 const raw = e.target.value.trim();
                 const v = raw === "" ? null : Math.max(0, Math.min(365, Math.round(Number(raw))));
                 if (v !== null && Number.isNaN(v)) return;
-                if (v !== (q.payment_terms_days ?? null)) void save({ payment_terms_days: v });
+                if (v !== (q.payment_terms_days ?? null)) void change({ payment_terms_days: v });
               }}
             />
           </Field>
@@ -466,7 +504,7 @@ function QuotationEditor({ id }: { id: string }) {
             <CurrencySelect value={ccy} allowEmpty={false} disabled={!editable} onChange={(code) => code !== ccy && void onCurrency(code)} />
           </Field>
           <Field label={tr("Quote Model")}>
-            <Select value={q.quote_model || "HT_ON_TOP"} disabled={!editable} onChange={(e) => void save({ quote_model: e.target.value as "HT_ON_TOP" | "TTC" })}>
+            <Select value={q.quote_model || "HT_ON_TOP"} disabled={!editable} onChange={(e) => void change({ quote_model: e.target.value as "HT_ON_TOP" | "TTC" })}>
               <option value="HT_ON_TOP">{tr("HT Plus VAT")}</option>
               <option value="TTC">{tr("TTC")}</option>
             </Select>
@@ -493,19 +531,20 @@ function QuotationEditor({ id }: { id: string }) {
         <Field label={tr("Notes")} about={tr("Start a line with a dash for a bullet, or with 1. for a numbered list. Indent with two spaces to nest. They print as typed.")}>
           <Textarea
             rows={6}
+            key={`notes-${kept}`}
             defaultValue={q.notes || ""}
             readOnly={!editable}
             maxLength={8000}
-            onBlur={(e) => editable && e.target.value !== (q.notes || "") && void save({ notes: e.target.value.trim() ? e.target.value : null })}
+            onBlur={(e) => editable && e.target.value !== (q.notes || "") && void change({ notes: e.target.value.trim() ? e.target.value : null })}
           />
         </Field>
         <Field label={tr("Terms")} about={tr("Starts with the standard terms from Quotation Settings, in the quotation's language. Changes here apply to this quotation only.")}>
           <Textarea
             rows={8}
             defaultValue={q.terms || ""}
-            key={`terms-${q.language}-${q.updated_at || ""}`}
+            key={`terms-${q.language}-${q.updated_at || ""}-${kept}`}
             readOnly={!editable}
-            onBlur={(e) => editable && e.target.value !== (q.terms || "") && void save({ terms: e.target.value.trim() ? e.target.value : null })}
+            onBlur={(e) => editable && e.target.value !== (q.terms || "") && void change({ terms: e.target.value.trim() ? e.target.value : null })}
           />
         </Field>
       </section>
@@ -532,7 +571,7 @@ function QuotationEditor({ id }: { id: string }) {
                   label={tr("Language")}
                   value={language as QuotationLanguage}
                   options={languageLock ? LANGUAGE_OPTIONS.map((o) => ({ ...o, disabled: o.value !== language })) : LANGUAGE_OPTIONS}
-                  onChange={(v) => editable && void save({ language: v })}
+                  onChange={(v) => editable && void onLanguage(v)}
                 />
                 {languageLock ? <InfoHint label={tr("About the language")}>{languageLock}</InfoHint> : null}
               </span>
@@ -637,7 +676,7 @@ function QuotationEditor({ id }: { id: string }) {
         }}
         onImport={(p) => {
           setImporting(false);
-          void save({ ...bodyOf(imported(p).sheet), costing_id: p.costing.costing_id, margin_percent: null });
+          void change({ ...bodyOf(imported(p).sheet), costing_id: p.costing.costing_id, margin_percent: null });
         }}
       />
       {confirmDialog}

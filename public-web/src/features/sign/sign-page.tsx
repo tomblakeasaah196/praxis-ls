@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
    before anything here renders. */
 import "@/components/signing/signing-i18n";
 import "./sign-i18n";
+import { useNameFirst } from "@/components/signing/name-first";
 import { loadLater, loadPad } from "./load-pad";
 import {
   checkCode,
@@ -391,12 +392,12 @@ function SignedCard({ signed, test }: { signed: SignPayload["signed"]; test: boo
 
 /** What a refused step means for the page: a code to type again, a paper that moved on, or try again. */
 const MOVED_ON = new Set(["ALREADY_SIGNED", "ALREADY_DECLINED", "ALREADY_SETTLED", "REQUEST_CLOSED", "DOCUMENT_AMENDED", "PRESET_NOT_ALLOWED", "NOT_ON_PAPER", "COPY_FULL"]);
-/** Refusals the page words itself, by the key of `site.sign` that says it. */
+/** Refusals the page words itself, by the key of `site` that says it. */
 const OWN_WORDS: Record<string, string> = {
-  EMPTY_SIGNATURE: "pictureFailed",
-  COPY_FULL: "copyReceived",
-  NOT_AUTHORISED_SIGNATORY: "notListed",
-  SIGNING_UNAVAILABLE: "noWay",
+  EMPTY_SIGNATURE: "sign.pictureFailed",
+  COPY_FULL: "sign.copyReceived",
+  NOT_AUTHORISED_SIGNATORY: "signing.notListed",
+  SIGNING_UNAVAILABLE: "sign.noWay",
 };
 
 function useSignError() {
@@ -409,9 +410,9 @@ function useSignError() {
         const words = t(key);
         return { message: words === key ? t("site.signing.otp.OTP_INVALID") : words, code: true, stale: false };
       }
-      const own = /FILE/.test(why) ? "copyTypes" : OWN_WORDS[why];
+      const own = /FILE/.test(why) ? "sign.copyTypes" : OWN_WORDS[why];
       const stale = MOVED_ON.has(why) || (e instanceof PublicApiError && e.isNotFound);
-      return { message: own ? t(`site.sign.${own}`) : messageFor(e, t("site.signing.failed")), code: false, stale };
+      return { message: own ? t(`site.${own}`) : messageFor(e, t("site.signing.failed")), code: false, stale };
     },
     [t],
   );
@@ -463,7 +464,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const onPaperOnly = card.assurance_level === "WET";
   const drawn = card.visual_mark === "DRAWN";
   const { Pad, failed: noPad, retry: retryPad } = usePad(drawn && step !== "who");
-  const nameOk = name.trim().length >= 2;
+  const nameFirst = useNameFirst(name);
   const listed = data.signer.listed_only === true;
   const theirs = !listed || name.trim().toLowerCase() === codeFor.trim().toLowerCase();
   const hasCode = sent && !verified && theirs && !onPaperOnly;
@@ -546,7 +547,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
     <div className="grid gap-4">
       {step === "who" ? (
         <>
-          <Input label={t("site.signing.name")} hint={t("site.sign.nameHint")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
+          <Input {...nameFirst.field} label={t("site.signing.name")} hint={t("site.sign.nameHint")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
           <Input label={t("site.signing.role")} value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} autoComplete="organization-title" />
           {cards.length > 1 ? (
             <fieldset className="grid gap-2">
@@ -573,9 +574,9 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
           )}
           <div className="flex flex-wrap gap-2">
             {hasCode ? (
-              <Button onClick={() => setStep("code")} disabled={!nameOk || busy}>{t("site.sign.haveCode")}</Button>
+              <Button onClick={() => nameFirst.then(() => setStep("code"))} disabled={busy}>{t("site.sign.haveCode")}</Button>
             ) : null}
-            <Button variant={hasCode ? "outline" : "default"} onClick={() => void begin()} disabled={!nameOk || busy} loading={busy}>
+            <Button variant={hasCode ? "outline" : "default"} onClick={() => nameFirst.then(begin)} loading={busy}>
               {t(onPaperOnly ? "site.sign.paperGet" : verified && theirs ? "site.signing.next" : hasCode ? "site.signing.resend" : "site.signing.sendCode")}
             </Button>
             <Button variant="ghost" onClick={onDecline} disabled={busy}>{t("site.signing.decline")}</Button>

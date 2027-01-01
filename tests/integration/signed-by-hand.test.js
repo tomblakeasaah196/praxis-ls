@@ -34,6 +34,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
   let requests;
   let signing;
   let copies;
+  let certificate;
   const mails = [];
 
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
@@ -84,6 +85,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     requests = require("../../src/modules/vault/signature_request/signature_request.service");
     signing = require("../../src/modules/vault/signature_public/signature_public.service");
     copies = require("../../src/modules/vault/signature_wet/signed_copy.service");
+    certificate = requests.generateCertificate;
     jest.spyOn(requests, "generateCertificate").mockResolvedValue({ doc_id: null });
     jest.spyOn(require("../../src/modules/vault/signature_request/signature_request.mail"), "send").mockImplementation(async (_c, m) => { mails.push(m); });
     await raw.query("UPDATE workflow SET is_active = false");
@@ -113,7 +115,26 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     await wet.bind(c, { ingestId: scan.ingest_id, printJobId: job.print_job_id, actor: ours });
     expect(await statusOf(p)).toBe(after);
     expect((await requests.get(c, p.request)).status).toBe("COMPLETED");
+    await readsByHand(p);
   });
+
+  /** It said "Online" of a copy nobody signed online, and its certificate that a code had been emailed. */
+  async function readsByHand(p) {
+    const service = require(`../../src/modules/operations/${p.table}/${p.table}.service`);
+    const paper = await service.get(c, p.id);
+    expect(paper.client_signature).toMatchObject({ name: "Paul Example", by_hand: true, confirmed_by: "Sender", confirmed_at: expect.any(Date), copy: expect.any(String) });
+    const story = await require("../../src/modules/operations/_shared/paper-history").paperHistory(c, { prefix: p.table, id: p.id });
+    expect(story.find((h) => h.what.startsWith("CLIENT_SIGNED"))).toMatchObject({ what: "CLIENT_SIGNED_BY_HAND", by: "Sender" });
+    const { rows: signatures } = await c.query("SELECT * FROM document_signature WHERE entity_ref = $1", [p.ref]);
+    const seals = (language) => require("../../src/services/signatures/seal-view").build(c, signatures, { language, origin: "https://tenant.test" });
+    expect((await seals("en"))[0]).toMatchObject({ method: "Signed by hand", byHand: "By hand. Confirmed by Sender" });
+    expect((await seals("fr"))[0].byHand).toBe("À la main. Confirmé par Sender");
+    const print = jest.spyOn(require("../../src/modules/documents/template/template.service"), "renderPdfFromData").mockResolvedValue({ doc_id: null, content_hash: "x" });
+    await certificate(c, { id: p.request });
+    const { acts: [act] } = print.mock.calls[0][1].data;
+    print.mockRestore();
+    expect(act.identity_words).toMatch(/^Signed on a printed copy, checked and confirmed by Sender, \d{2}\/\d{2}\/\d{4}/);
+  }
 
   test("the client sends it back from the page: it is filed, we are told, and one click makes the order Signed", async () => {
     const p = await sent("transit_order", "TRANSIT_ORDER");
@@ -140,6 +161,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
 
     await copies.confirm(c, { ingestId: copy.ingest_id, actor: ours });
     expect(await statusOf(p)).toBe("SIGNED");
+    await readsByHand(p);
     expect(await waiting(p)).toBeNull();
     expect((await c.query("SELECT DISTINCT status FROM document_vault WHERE doc_id = ANY($1::uuid[])", [copy.files.map((f) => f.doc_id)])).rows).toEqual([{ status: "VERIFIED" }]);
     expect(await one("SELECT signer_name, assurance_level, document_vault_id AS doc FROM document_signature WHERE signature_request_id = $1", [p.request]))
@@ -231,7 +253,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     const copy = await waiting(p);
     await c.query("UPDATE signature_request SET requires_signatory = false WHERE request_id = $1", [p.request]);
     mails.length = 0;
-    await signing.sendOtp(c, { token: p.token });
+    await signing.sendOtp(c, { token: p.token, fullName: "Paul Example" });
     await signing.verifyOtp(c, { token: p.token, code: String(mails[0].text).match(/^\d{6}$/m)[0] });
     await signing.complete(c, { token: p.token, presetCode: "STAMP", fullName: "Paul Example" });
     expect(await statusOf(p)).toBe("SIGNED");

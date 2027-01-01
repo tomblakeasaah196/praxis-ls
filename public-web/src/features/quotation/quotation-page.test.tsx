@@ -62,7 +62,7 @@ const ANSWERED = READ(
     open: false,
     signing: { available: false, cards: [] },
     decline_reasons: [],
-    signature: { signer_name: "Marie Nguema", signer_role: "Finance", signed_at: "2026-11-18T09:00:00Z", mark: "STAMP", assurance: "OTP", verify_code: "ABCD1234" },
+    signature: { signer_name: "Marie Nguema", signer_role: "Finance", signed_at: "2026-11-18T09:00:00Z", mark: "STAMP", assurance: "OTP", verify_code: "ABCD-EFGH-JKMN" },
   },
   { status: "ACCEPTED", answered_at: "2026-11-18T09:00:00Z" },
 );
@@ -185,7 +185,7 @@ describe("the public quotation page", () => {
     fireEvent.click(await screen.findByRole("button", { name: L(en.accept) }));
     fireEvent.change(screen.getByLabelText(L(en.name)), { target: { value: "Somebody Else" } });
     fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
-    expect((await screen.findByRole("alert")).textContent).toBe(en.notListed);
+    expect((await screen.findByRole("alert")).textContent).toBe(sharedEn.notListed);
     expect(screen.getByLabelText(L(en.name))).toBeTruthy();
   });
 
@@ -219,8 +219,12 @@ describe("the public quotation page", () => {
     });
     renderAt("/public/q/tok123");
     fireEvent.click(await screen.findByRole("button", { name: L(en.accept) }));
-    const send = screen.getByRole("button", { name: L(en.sendCode) }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
+    const send = screen.getByRole("button", { name: L(en.sendCode) });
+    // Pressed with no name: it asks for one, goes to the box, and sends nothing.
+    fireEvent.click(send);
+    expect(screen.getByRole("alert").textContent).toBe(sharedEn.nameFirst);
+    expect(document.activeElement).toBe(screen.getByLabelText(new RegExp(L(en.name))));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.change(screen.getByLabelText(L(en.name)), { target: { value: "Marie Nguema" } });
     fireEvent.change(screen.getByLabelText(L(en.role)), { target: { value: "Finance" } });
     fireEvent.click(send);
@@ -265,7 +269,7 @@ describe("the public quotation page", () => {
       pickup_contact_name: "Paul Ewane",
       pickup_contact_phone: "+237 699 00 11 22",
     });
-    expect(screen.getByText("ABCD-1234")).toBeTruthy();
+    expect(screen.getByText("ABCD-EFGH-JKMN")).toBeTruthy();
     expect(screen.getAllByText(L(en.status.ACCEPTED)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull();
     expect(screen.queryByRole("button", { name: L(en.decline) })).toBeNull();

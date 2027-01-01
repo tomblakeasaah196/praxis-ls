@@ -44,6 +44,8 @@
 "use strict";
 
 const { logger } = require("../../../config/logger");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
+const byHand = require("../../../services/signatures/by-hand");
 
 // Read when used: the signature engine loads the paper back through its template.
 const engine = () => require("../../vault/document_signature/document_signature.service");
@@ -63,6 +65,13 @@ const OPEN_REQUEST = new Set(["DRAFT", "SENT", "PARTIALLY_SIGNED", "AMENDED"]);
 
 /** What a page shows of one signature. */
 const shown = (s) => (s ? { name: s.signer_name, title: s.signer_role || null, signed_at: s.signed_at } : null);
+
+/** The client's: given online, or by hand on a printed copy, and then the copy and who of ours confirmed it. */
+async function theirsShown(client, s) {
+  if (!s || !byHand.isByHand(s)) return shown(s);
+  const seen = (await byHand.confirmations(client, [s])).get(s.signature_id);
+  return { ...shown(s), by_hand: true, copy: s.document_vault_id || null, confirmed_by: (seen && seen.by) || null, confirmed_at: (seen && seen.at) || null };
+}
 
 /**
  * @param {object} paper
@@ -93,17 +102,36 @@ function paperSignature({ docType, prefix, reason }) {
   /** Does this company sign this paper in the app at all? */
   const used = async (client) => (await ways(client)).length > 0;
 
-  /** The signatures that stand on it: ours, and the client's when given online. */
+  /** The signatures that stand on it: ours, and the client's, online or by hand. */
   async function read(client, id) {
     const { rows } = await client.query(
-      `SELECT party, signer_name, signer_role, signed_at FROM document_signature
+      `SELECT signature_id, party, signer_name, signer_role, signed_at, assurance_level, document_vault_id FROM document_signature
         WHERE entity_ref = $1 AND revoked_at IS NULL ORDER BY signed_at DESC`,
       [ref(id)],
     );
     return {
       ours: shown(rows.find((s) => s.party === "INTERNAL")),
-      theirs: shown(rows.find((s) => s.party !== "INTERNAL")),
+      theirs: await theirsShown(client, rows.find((s) => s.party !== "INTERNAL")),
     };
+  }
+
+  /**
+   * The client's side when nothing was signed through a request: one of ours
+   * filed the copy they signed by hand, which the trail holds the name and the
+   * day of. Null while there is no such copy on a paper that is signed.
+   */
+  async function filed(client, id, { copy, name, at }) {
+    if (!copy || !at) return null;
+    const people = await identityPrefix(client);
+    const { rows } = await client.query(
+      `SELECT COALESCE(l.actor_name_snapshot, u.full_name) AS by, l.created_at AS at
+         FROM ledger_seen l LEFT JOIN ${people}person_seen u ON u.user_id = l.actor_user_id
+        WHERE l.entity_ref = $1 AND l.action = ANY ($2) AND l.actor_user_id IS NOT NULL
+        ORDER BY l.created_at DESC, l.ledger_id DESC LIMIT 1`,
+      [ref(id), ["signed", "delivered", "signed_copy_added"].map((act) => `${prefix}.${act}`)],
+    );
+    const [who] = rows;
+    return { name: name || null, title: null, signed_at: at, by_hand: true, copy, confirmed_by: (who && who.by) || null, confirmed_at: (who && who.at) || null };
   }
 
   /** The client was asked to sign and has not answered: whom, and since when. */
@@ -173,7 +201,7 @@ function paperSignature({ docType, prefix, reason }) {
     }
   }
 
-  return { asked, awaited, confirm, read, seal, used, withdraw };
+  return { asked, awaited, confirm, filed, read, seal, used, withdraw };
 }
 
 module.exports = { paperSignature, OPEN_REQUEST, REPLACED };

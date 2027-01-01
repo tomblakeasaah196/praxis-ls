@@ -187,7 +187,12 @@ d("a signed paper (SIG-01, 02, 03)", () => {
     await c.query("ROLLBACK TO SAVEPOINT refused");
     expect(await notes.get(c, id)).toMatchObject({ status: "ISSUED", address: "Gate 4", paper: { version: 1, signed: true } });
 
+    // The officer of its file hears that it is open again, and why (TRO-20).
+    const { user_id: officer } = await one("INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, 'The Officer', 'x', 'ACTIVE') RETURNING user_id", [`officer.${tag}@example.test`]);
+    await c.query("UPDATE dossier SET owner_ops_id = $2 WHERE dossier_id = $1", [dossier, officer]);
     const draft = await notes.correct(c, { id, reason: "The gate was wrong", patch: { address: "Gate 9" }, actor: user });
+    expect((await c.query("SELECT user_id, body FROM notification WHERE entity_ref = $1 AND event_type_key = 'delivery_note.unlocked'", [refOf(id)])).rows)
+      .toEqual([{ user_id: officer, body: expect.stringMatching(/to be changed\. Reason: The gate was wrong\.$/) }]);
     expect(draft).toMatchObject({ status: "DRAFT", ref: number, approval_state: null, address: "Gate 9", unlock_reason: "The gate was wrong" });
     // Saved from a page that was open before that: said, and not written over it.
     await expect(notes.correct(c, { id, reason: "The gate was wrong", patch: { address: "Gate 5" }, actor: user })).rejects.toMatchObject({ message: expect.stringMatching(/^Somebody else opened/) });

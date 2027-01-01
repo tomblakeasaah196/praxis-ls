@@ -7,7 +7,8 @@
  * forgive, because "Sow" and "Sou" are two families. A name left out is not a
  * slip either: "Jean Tamfu" is not "Jean Paul Tamfu".
  *
- * PURE: no database.
+ * PURE: no database. Shared, so that a Send window says somebody may not sign by
+ * the same rule as the server refuses them.
  */
 "use strict";
 

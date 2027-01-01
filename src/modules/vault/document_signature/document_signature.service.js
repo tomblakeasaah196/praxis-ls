@@ -47,7 +47,7 @@ const METHOD_WORDS = {
   // paper no longer names the method, so the verification page MUST.
   AES_PASSWORD: { fr: "Vérifié par mot de passe", en: "Verified by password" },
   AES_PASSWORD_WINDOW: { fr: "Vérifié par mot de passe, dans une fenêtre de signature de 5 minutes", en: "Verified by password, within a 5-minute signing window" },
-  WET:     { fr: "Signé à la main et rapproché",          en: "Signed by hand and reconciled" },
+  WET:     { fr: "Signé à la main",          en: "Signed by hand" },
 };
 /** Every assurance a row may carry (migration 14210 moved this out of a CHECK). */
 const ASSURANCE_LEVELS = new Set([
