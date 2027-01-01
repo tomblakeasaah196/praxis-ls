@@ -33,8 +33,8 @@ authorities ([Give Someone Access](#ctl-user-access)). The CEO can give that to 
 on the *Control: Users & Roles* line, at **Approve**.
 
 **Approvals** also opens for anyone who has something to decide, whatever their role: whoever may approve a
-kind of record, holds a role named in an approval chain, or is someone's line manager. They read only what
-they may answer.
+kind of record, holds a role named in the approval chain of clients, suppliers, your own companies or treasury
+accounts, or is someone's line manager. They read only what they may answer.
 
 A tab you cannot open is not in your tab bar, and a button you cannot use is not drawn.
 

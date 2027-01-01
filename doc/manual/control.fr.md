@@ -27,8 +27,9 @@ confier à un autre rôle, dans Roles, sur la ligne *Control: Users & Roles*, au
 (« Approbation »).
 
 **Approvals** s'ouvre aussi pour toute personne qui a quelque chose à décider, quel que soit son rôle : celle
-qui peut approuver un type de fiche, qui a un rôle nommé dans un circuit d'approbation, ou qui est le
-responsable hiérarchique de quelqu'un. Elle ne lit que les demandes auxquelles elle peut répondre.
+qui peut approuver un type de fiche, qui a un rôle nommé dans le circuit d'approbation des clients, des
+fournisseurs, de vos propres sociétés ou des comptes de trésorerie, ou qui est le responsable hiérarchique de
+quelqu'un. Elle ne lit que les demandes auxquelles elle peut répondre.
 
 Un onglet que vous ne pouvez pas ouvrir n'est pas dans votre barre d'onglets, et un bouton que vous ne pouvez
 pas utiliser n'est pas affiché.

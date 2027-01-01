@@ -281,7 +281,7 @@ Ce que vous pouvez faire dépend d'une question : quelqu'un a-t-il déjà été 
 | Où elle en est | Que faire |
 |---|---|
 | **Open** ou **Computed** (« Calculée ») | Corrigez le salaire, la présence ou la retenue, puis appuyez sur **Recompute** (« Recalculer ») |
-| **Submitted** (« Soumise ») ou **Approved** (« Approuvée ») | Rejetez-la, corrigez, et relancez le mois |
+| **Submitted** (« Soumise ») ou **Approved** (« Approuvée ») | [Rejetez-la](#pay-approve), corrigez, puis relancez le mois. Si elle est revenue à **Computed**, appuyez sur **Recompute** |
 | **Validated** (« Validée »), rien de payé | [Annulez-la et refaites-la](#pay-cancel) |
 | **Paid** (« Payée ») | [Corrigez le prochain bulletin de la personne](#pay-correct). Un bulletin payé ne change jamais |
 
