@@ -85,8 +85,8 @@ n'avez pas besoin d'expliquer où vous étiez.
 
 ## Les tickets de votre entreprise {#sf-tickets screen=/support}
 
-[Support & Feedback](/support) liste tous les tickets envoyés par votre entreprise, les plus récents
-d'abord, avec la personne qui les a ouverts. Ouvrez-le depuis **Monitor** (« Pilotage »), puis **Support &
+[Support & Feedback](/support) liste tous les tickets envoyés par votre entreprise, avec la personne
+qui les a ouverts. Ceux dont l'envoi ou la dernière réponse est le plus récent viennent d'abord. Ouvrez-le depuis **Monitor** (« Pilotage »), puis **Support &
 Feedback** (« Assistance et suggestions »).
 
 ![La page Support & Feedback](shot:sf-list)

@@ -252,7 +252,8 @@ invoice**. It shows only what you can open.
 ## LIVE and TEST {#gs-live-test}
 
 **LIVE** is your company's real work. **TEST** is a practice copy of your workspace, with sample data:
-anything you do in TEST stays in TEST. Use it to learn, or to try something before doing it for real.
+anything you do in TEST stays in TEST. Use it to learn, or to try something before doing it for real. Do not enter
+real work in TEST: it never reaches LIVE.
 
 Chat, calls and mail are the one exception: they are your real ones in LIVE and in TEST alike, because
 the people on them are real. A message you send from TEST reaches your colleague, and in TEST the bell
@@ -264,11 +265,12 @@ still rings for a new message or call. Practice work done in TEST is never poste
 
 1. At the top, press **TEST** to go to TEST, or **LIVE** to come back. On a phone, press the LIVE or
    TEST badge at the top.
-2. A window asks you to confirm. Press the switch button, or **Stay in LIVE** to stay where you are. If you are
-   on a call, it goes on after the switch, but the sharing of your screen stops.
+2. A window asks you to confirm, with LIVE in green and TEST in red. Press **Switch to TEST** or **Switch to LIVE**, or
+   the other button, such as **Stay in LIVE**, to change nothing. If you are on a call, it goes on after the switch, but
+   the sharing of your screen stops.
 3. Praxis reloads in the other one, on the same page. You stay signed in.
 
-In TEST, a banner across the top says **TEST MODE**. Press **Switch to live** in it to go back.
+LIVE is green and TEST is red everywhere. In TEST, a red banner across the top says **TEST MODE**. Press **Switch to live** in it to go back.
 
 If Praxis is open in more than one window, or in the installed app as well as a browser tab, each
 window stays in the one it shows, also after a reload, an update or a locked screen. When you switch in one

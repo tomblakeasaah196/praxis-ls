@@ -22,7 +22,7 @@ Le haut de l'écran vous salue et indique quelles données vous regardez : **liv
 | Élément | Ce qu'il montre |
 |---|---|
 | Le message d'accueil | Good morning, good afternoon ou good evening (« Bonjour » ou « Bonsoir »), avec votre prénom |
-| Your network, live ou test (« Votre réseau, en direct » ou « en test ») | Les données affichées par l'écran. Dans TEST, le mot est orange |
+| Your network, live ou test (« Votre réseau, en direct » ou « en test ») | Les données affichées par l'écran. Dans TEST, le mot est rouge |
 | La ligne en dessous | Le nombre de dossiers d'opérations actifs et le nombre de tâches qui attendent votre approbation. Chaque nombre ne s'affiche que si vous pouvez ouvrir ce qu'il compte. Les approbations sont les vôtres : celles qui attendent votre rôle, vous nommément, ou un module que vous approuvez |
 | **Operations Files** (« Dossiers d'opérations ») | Ouvre [Operations · Files](/operations/files), la liste complète |
 | **Invoices** (« Factures ») | Ouvre [Billing · Invoices](/billing/invoices) |

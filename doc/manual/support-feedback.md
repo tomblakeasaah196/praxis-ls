@@ -83,8 +83,8 @@ to explain where you were.
 
 ## Your Company's Tickets {#sf-tickets screen=/support}
 
-[Support & Feedback](/support) lists every ticket your company has sent, newest first, with who raised
-it. Open it from **Monitor**, then **Support & Feedback**.
+[Support & Feedback](/support) lists every ticket your company has sent, with who raised it. Those sent or
+answered last come first. Open it from **Monitor**, then **Support & Feedback**.
 
 ![Support & Feedback](shot:sf-list)
 

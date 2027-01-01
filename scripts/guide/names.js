@@ -34,6 +34,14 @@ const NAMES = Object.freeze([
   ["MAERSK SELAH", "ATLANTIC SELAH"],
   ["MSC LUCIA", "EQUATOR LUCIA"],
   ["MSC KRIBI", "EQUATOR KRIBI"],
+  ["@sodecoton-sample.test", "@coton-mayo.test"],
+  ["@dangote.test", "@nkolo.test"],
+  ["@total.test", "@nyong-petroleum.test"],
+  ["sabc.example", "mont-febe-boissons.example"],
+  ["prometal.example", "mungo-metal.example"],
+  ["nestle.example", "mungo-foods.example"],
+  ["chococam.example", "choco-mungo.example"],
+  ["maersk-cm.example", "ligne-atlantique.example"],
 ]);
 
 const ident = (s) => `"${s.replace(/"/g, '""')}"`;
@@ -45,7 +53,7 @@ async function textColumns(client, schema) {
     `SELECT c.relname AS table, array_agg(a.attname::text) AS columns, array_agg(format_type(a.atttypid, NULL)) AS types
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = '' AND a.attidentity = ''
-      WHERE n.nspname = $1 AND c.relkind = 'r' AND a.atttypid IN ('text'::regtype, 'varchar'::regtype, 'json'::regtype, 'jsonb'::regtype)
+      WHERE n.nspname = $1 AND c.relkind = 'r' AND format_type(a.atttypid, NULL) IN ('text', 'character varying', 'citext', 'public.citext', 'json', 'jsonb')
       GROUP BY c.relname`,
     [schema],
   );

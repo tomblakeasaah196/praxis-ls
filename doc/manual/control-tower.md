@@ -23,7 +23,7 @@ TEST ([LIVE and TEST](#gs-live-test)).
 | Part | What it shows |
 |---|---|
 | The greeting | Good morning, good afternoon or good evening, with your first name |
-| Your network, live or test | Which data the screen shows. In TEST the word is orange |
+| Your network, live or test | Which data the screen shows. In TEST the word is red |
 | The line under it | How many operations files are in motion, and how many tasks are awaiting your approval. Each count shows only when you can open what it counts. The approvals are your own: the ones waiting for your role, for you by name, or for a module you approve |
 | **Operations Files** | Opens [Operations · Files](/operations/files), the full list |
 | **Invoices** | Opens [Billing · Invoices](/billing/invoices) |

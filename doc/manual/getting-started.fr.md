@@ -276,7 +276,8 @@ exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous
 
 **LIVE**, c'est le vrai travail de votre entreprise. **TEST** est une copie d'entraînement de votre espace,
 avec des données d'exemple : tout ce que vous faites dans TEST reste dans TEST. Servez-vous-en pour
-apprendre, ou pour essayer quelque chose avant de le faire pour de vrai.
+apprendre, ou pour essayer quelque chose avant de le faire pour de vrai. Ne saisissez
+pas de vrai travail dans TEST : il n'arrive jamais dans LIVE.
 
 Le chat, les appels et les e-mails sont la seule exception : ce sont vos vrais échanges, dans LIVE comme dans TEST,
 parce que les personnes qui s'y trouvent sont réelles. Un message envoyé depuis TEST arrive bien chez votre
@@ -289,12 +290,13 @@ d'entraînement fait dans TEST n'est jamais publié dans le chat.
 
 1. En haut, appuyez sur **TEST** pour aller dans TEST, ou sur **LIVE** pour revenir. Sur un téléphone,
    appuyez sur le badge LIVE ou TEST en haut.
-2. Une fenêtre vous demande de confirmer. Appuyez sur le bouton qui confirme le changement, ou sur **Stay in LIVE** (« Rester en LIVE ») pour
-   rester où vous êtes. Si vous êtes en appel, il continue après le changement, mais le partage de votre écran
-   s'arrête.
+2. Une fenêtre vous demande de confirmer, avec LIVE en vert et TEST en rouge. Appuyez sur **Switch to TEST** (« Passer en
+   TEST ») ou sur **Switch to LIVE** (« Passer en LIVE »), ou sur l'autre bouton, par exemple
+   **Stay in LIVE** (« Rester en LIVE »), pour ne rien changer. Si vous êtes en appel, il continue après le changement, mais le
+   partage de votre écran s'arrête.
 3. Praxis se recharge dans l'autre environnement, sur la même page. Vous restez connecté.
 
-Dans TEST, une bannière en haut de l'écran indique **TEST MODE**. Appuyez sur **Switch to live** (« Passer en LIVE ») dans cette
+LIVE est en vert et TEST en rouge partout. Dans TEST, une bannière rouge en haut de l'écran indique **TEST MODE**. Appuyez sur **Switch to live** (« Passer en LIVE ») dans cette
 bannière pour revenir.
 
 Si Praxis est ouvert dans plusieurs fenêtres, ou dans l'application installée en plus d'un onglet du
