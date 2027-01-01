@@ -2059,7 +2059,7 @@ comes back to you as **Sent Back**, with the reason: correct it the same way, th
 | No payment requests yet | You have not asked for a payment. | Press **New Payment Request**. |
 | No cash to account for | You hold no cash advance. | Nothing. |
 | No purchase requests yet | You have not asked for a purchase. | Press **New Purchase Request**. |
-| No file of yours is open | You own no open file and have no open task on one. | Choose **Overhead**, or ask Finance to raise the request for the file. |
+| No operations files yet. | You own no open file and have no open task on one. | Choose **Overhead**, or ask Finance to raise the request for the file. |
 | This file has no costing yet | The file has no budget, so no money can be asked for on it. | Ask whoever prepares the file's costing to create it. |
 | The costing is not approved yet | The file's budget still waits for its approval. | You can raise the request now. It is paid once the costing is approved. |
 | How Is It Paid? | You submit a request with no **Disbursement Method**. | Choose one and press **Save**. |

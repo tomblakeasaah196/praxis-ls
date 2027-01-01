@@ -593,6 +593,8 @@ async function main() {
     await require("../video/pay-ground").ensurePayData(console.warn);
     // Brice's own notebook (My Workspace, My Notes), put back as seeded.
     await require("../video/notes-ground").ensureNotesData(console.warn);
+    // No real company in a picture: the sample's borrowed names become invented ones (scripts/guide/names.js).
+    await require("./names").putNames("invented");
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

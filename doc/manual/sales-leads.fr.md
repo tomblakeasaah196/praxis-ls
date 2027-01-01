@@ -26,6 +26,7 @@ cours quitte la liste mais reste dans Master Data ; une nouvelle demande le fait
 | **Due Today** (« Pour aujourd'hui ») et **Overdue** (« En retard ») | Les sociétés dont la prochaine étape est due aujourd'hui, ou en retard. |
 | **Open Value** (« Valeur en cours ») | Ce que valent les demandes en cours, si votre rôle peut voir les montants. |
 | **List** (« Liste ») et **Board** (« Tableau ») | Les mêmes sociétés en lignes, ou en colonnes selon leur avancement. |
+| **Sort by** (« Trier par ») | L'ordre de la liste. Elle s'ouvre avec la prochaine étape la plus proche en premier. |
 | Le bouton en forme de roue, **Task Settings** (« Réglages des tâches ») | À qui un nouveau prospect est envoyé, et son degré d'urgence ([Choisir de qui viennent les tâches automatiques](#ws-tasks-settings)). Affiché aux personnes qui peuvent approuver dans My Workspace. |
 
 Chaque ligne montre le nom de la société, s'il s'agit d'un **Prospect** ou d'un **Client**, et sa prochaine
@@ -94,7 +95,7 @@ Le bouton principal propose toujours l'étape qui fait avancer la société :
 
 Une étape que votre rôle ne peut pas faire est sautée : le bouton ne propose jamais ce qui vous est interdit.
 
-Les cinq onglets :
+Les six onglets :
 
 | Onglet | Ce qu'il contient |
 |---|---|
@@ -102,6 +103,7 @@ Les cinq onglets :
 | **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes aux lettres. |
 | **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Chiffrage »). |
 | **Quotations** (« Devis ») | Les devis envoyés à la société, si votre rôle peut les voir. |
+| **Signatories** (« Signataires ») | Les personnes qui peuvent accepter un devis ou signer un document pour la société. |
 | **Details** (« Détails ») | Le contact, l'adresse et le responsable de la société. |
 
 ### Écrire à la société {#sales-lead-email needs="MOD-72 create"}
@@ -118,9 +120,28 @@ Les cinq onglets :
 1. Ouvrez la fiche de la société, puis son onglet **Emails** (« E-mails »).
 2. Appuyez sur une conversation : qui a écrit, à qui, le texte et les fichiers, du plus récent au plus
    ancien. Vous pouvez la lire même si elle est dans une boîte aux lettres que vous n'avez pas.
-3. Pour répondre, appuyez sur **Open in Mail** (« Ouvrir dans la messagerie »). Sans cette boîte,
+3. Les images gardées sur un autre site web attendent que vous appuyiez sur **Show Images** (« Afficher les
+   images »), comme dans la messagerie.
+4. Pour répondre, appuyez sur **Open in Mail** (« Ouvrir dans la messagerie »). Sans cette boîte,
    l'onglet indique laquelle c'est, pour savoir à qui demander une réponse.
-4. Pour ajouter un fichier à une demande, appuyez sur **File on** (« Classer sur ») à côté de lui. S'il y a plusieurs demandes, choisissez la bonne.
+5. Pour ajouter un fichier à une demande, appuyez sur **File on** (« Classer sur ») à côté de lui. S'il y a
+   plusieurs demandes, choisissez la bonne.
+
+### Dire qui peut signer {#sales-lead-signatories needs="MOD-20 edit"}
+
+Seules les personnes de cette liste peuvent accepter un devis ou signer un document en ligne pour la société.
+Le code qui sert à signer est envoyé à leur propre adresse e-mail.
+
+1. Ouvrez la fiche de la société, puis son onglet **Signatories** (« Signataires »).
+2. Appuyez sur **+ Add** (« + Ajouter »). **Copy From a Contact** (« Copier depuis un contact ») reprend le
+   contact de la société.
+3. Saisissez le **Full Name** (« Nom complet »), le **Role** (« Rôle ») et l'**Email** (« E-mail »), puis
+   cochez sous **May Sign** (« Peut signer ») les documents que la personne peut signer.
+4. Appuyez sur **Add Signatory** (« Ajouter un signataire »).
+
+Pour modifier une personne, ouvrez les trois points à côté d'elle : **Edit** (« Modifier »), **Stop Signing**
+(« Retirer le droit de signer ») ou **Remove** (« Retirer »). Ce qu'elle a signé reste signé. Quand la société
+devient cliente, ses signataires la suivent.
 
 ### Demander des documents {#sales-lead-documents needs="MOD-72 create"}
 
@@ -224,13 +245,14 @@ L'étape de la demande suit aussi le travail : **Contacted** (« Contacté ») d
 **Quoted** (« Chiffrée ») dès que le devis est envoyé, **Won** (« Gagné ») dès que le client l'accepte. Elle
 ne recule jamais seule.
 
-Quand les opérations la renvoient, toutes les personnes concernées sont averties de la même façon,
-l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton principal devient
-**Create Quotation** (« Créer le devis »).
+Le prix vous parvient dès que le chiffrage est approuvé. Toutes les personnes concernées sont averties de la
+même façon, l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton principal devient
+**Create Quotation** (« Créer le devis »). Si le chiffrage est modifié puis approuvé de nouveau plus tard, vous
+êtes averti encore une fois : vérifiez le devis qui en est tiré.
 
 Un approbateur peut d'abord renvoyer le prix aux opérations. La demande affiche alors **Sent Back**
-(« Renvoyé ») à côté de **Costing** (« Chiffrage »), avec la date : les opérations le corrigent, et vous
-n'avez rien à redemander.
+(« Renvoyé ») à côté de **Costing** (« Chiffrage »), avec la personne qui l'a renvoyé, la date et le motif :
+les opérations le corrigent, et vous n'avez rien à redemander.
 
 Pour retirer la demande pendant qu'elle est en chiffrage, ouvrez-la et appuyez sur
 **Withdraw Costing Request** (« Retirer la demande de chiffrage »). Les opérations sont prévenues d'arrêter.
@@ -259,6 +281,7 @@ quand le chiffrage est prêt ou retiré.
 | A costing is already asked for on this request. An approver sent it back, and Operations are correcting it. | Le prix n'a pas été approuvé, et les opérations le modifient. | Attendez-le : il vous parvient dès qu'il est approuvé. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | La personne choisie ne peut pas chiffrer. | Choisissez quelqu'un d'autre, ou laissez-la aux **Operations**. |
 | A reminder was sent on 23/12/2026 10:00. You can send another from 23/12/2026 14:00. | Quelqu'un les a déjà relancés dans les quatre dernières heures. | Attendez l'heure indiquée, ou appelez-les. |
+| The reminder reached nobody. Tell them yourself, or try again in a moment. | Ni la notification ni le message ne sont arrivés. | Appelez-les, ou appuyez de nouveau sur **Remind**. |
 | Nobody can price this request yet, so there is nobody to remind. | Personne ne l'a prise, et personne dans l'équipe des opérations ne peut chiffrer. | Demandez aux opérations de la confier à quelqu'un dans **Costing Requests**. |
 
 ### Créer le devis {#sales-lead-quote needs="MOD-27 create"}
@@ -307,8 +330,9 @@ traiter une autre demande ouverte ou, pour un prospect qui n'a plus rien d'ouver
 
 ### Quand une demande est gagnée {#sales-lead-won needs="MOD-20 edit"}
 
-Un client qui accepte un devis en ligne gagne la demande. **Mark Won** (« Marquer gagnée ») sur la demande
-aussi, pour ceux qui peuvent approuver. Dans les deux cas, aussitôt :
+Un client qui accepte un devis en ligne gagne la demande.
+[Une acceptation que vous enregistrez pour lui](#sales-quotations-answer) aussi, tout comme **Mark Won**
+(« Marquer gagnée ») sur la demande, pour ceux qui peuvent approuver. Dans tous les cas, aussitôt :
 
 - La société devient client. S'il manque à sa fiche des champs exigés par votre société, comme le NIU,
   le RCCM ou le téléphone, elle est enregistrée en **Draft** (« Brouillon »), et la finance reçoit une
@@ -347,18 +371,21 @@ Quand la demande d'un prospect est gagnée, le bouton principal indique **Make C
 ## Devis {#sales-quotations screen=/sales/quotations}
 
 Un devis, c'est une feuille de calcul et un document. Vous le chiffrez par famille ou par ligne en voyant la marge à
-mesure que vous saisissez, il est approuvé, puis il part chez le client avec un lien auquel il répond.
+mesure que vous saisissez, il est approuvé, puis il part chez le client avec un lien auquel il répond. Une
+ligne en haut montre où il en est : **Prepare** (« Préparer »), **Approve** (« Approuver »), **Send**
+(« Envoyer »), **Client's Answer** (« Réponse du client »), **Accepted** (« Accepté »).
 
 ![La feuille de calcul d'un devis](shot:sales-quotation-worksheet)
 
 | Onglet | Ce qu'il montre |
 |---|---|
-| **Worksheet** (« Feuille de calcul ») | Une ligne pour chaque famille avec son coût, son prix et sa marge, ou toutes les lignes : choisissez **By Family** (« Par famille ») ou **By Line** (« Par ligne »). Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** (« TVA ») et **Total (TTC)**. |
+| **Worksheet** (« Feuille de calcul ») | Une ligne pour chaque famille avec sa quantité, son coût, son prix, sa TVA et sa marge, ou toutes les lignes : choisissez **By Family** (« Par famille ») ou **By Line** (« Par ligne »). Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** (« TVA ») et **Total (TTC)**. |
 | **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. Les coûts comptés dans le chiffrage et non facturés au client y sont nommés, et ils diminuent la marge. |
 | **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. Il montre vos modifications avant l'enregistrement, et dit qu'elles ne sont pas encore enregistrées. |
 
-La liste des devis montre pour chacun sa société, sa demande, son total et son statut. Si votre rôle voit les
-marges, elle montre aussi **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** sur chaque ligne, et leurs
+La liste des devis montre pour chacun sa société, sa demande, son total et son statut. Un devis s'affiche
+comme **Draft** (« Brouillon ») tant qu'il n'est pas approuvé : c'est à ce moment qu'il reçoit son numéro. Si
+votre rôle voit les marges, elle montre aussi **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** sur chaque ligne, et leurs
 totaux au-dessus de la liste. Les totaux suivent la recherche et le statut choisis, une devise à la fois.
 
 ### Chiffrer la feuille de calcul {#sales-quotations-price needs="MOD-27 edit"}
@@ -366,14 +393,18 @@ totaux au-dessus de la liste. Les totaux suivent la recherche et le statut chois
 1. Ouvrez le devis. Les lignes venues d'un chiffrage arrivent à leur coût : rien n'est majoré à votre place.
 2. Choisissez **By Family** (« Par famille ») ou **By Line** (« Par ligne »). La feuille s'ouvre comme vous
    l'avez laissée, sur n'importe quel ordinateur.
-   - **By Family** : saisissez le prix de toute la famille sur sa ligne. Appuyez sur son nom pour voir ses lignes.
-   - **By Line** : saisissez chaque **Unit Price** (« Prix unitaire »).
+   - **By Family** : sur la ligne de la famille, saisissez la quantité sous **Qty** (« Qté »), puis le
+     **Unit Price** (« Prix unitaire ») ou le **Price** (« Prix ») entier. L'autre suit. Appuyez sur son nom
+     pour voir ses lignes.
+   - **By Line** : saisissez chaque **Unit Price**. La case sous **VAT** (« TVA ») dit si la ligne porte la
+     TVA.
 
    Les marges changent pendant la saisie, et une marge négative prend la couleur d'alerte. Une ligne sans coût
    compte comme ne coûtant rien. Ce que vous payez pour le client n'a pas de prix à saisir : il est facturé à
    son coût unitaire plus la **Supplier VAT** (« TVA fournisseur »). Le ⓘ à côté de son prix le dit.
-3. Pour le reste d'une ligne, appuyez sur ses **Details** (« Détails ») : sa TVA, sa famille, ce qu'elle est, le
-   coût venu du chiffrage, et **Remove** (« Retirer »). Sur un téléphone, le coût de chaque ligne s'y trouve.
+3. Pour le reste d'une ligne, appuyez sur ses **Details** (« Détails ») : un autre taux de TVA, sa famille,
+   ce qu'elle est, le coût venu du chiffrage, et **Remove** (« Retirer »). Sur un téléphone, le coût de chaque
+   ligne s'y trouve.
 4. Choisissez comment chaque famille s'imprime, sous **Prints As** (« Impression ») :
 
    | Choix | Ce que voit le client |
@@ -382,11 +413,12 @@ totaux au-dessus de la liste. Les totaux suivent la recherche et le statut chois
    | **One Total** (« Un total ») | La famille sur une ligne avec son total. C'est le choix par défaut. |
    | **One Price** (« Un prix ») | La famille sur une ligne, au prix que vous avez saisi pour elle. |
 
-   **Set All Families** (« Régler toutes les familles ») applique un même choix à toutes les familles. Les
-   flèches à côté d'une famille la montent ou la descendent.
+   **Print All Families As** (« Imprimer toutes les familles en »), au-dessus, applique un même choix à toutes
+   les familles. Les flèches à côté d'une famille la montent ou la descendent.
 5. Appuyez sur **Preview** (« Aperçu ») pour voir les pages, enregistrées ou non. Appuyez ensuite sur
    **Save Worksheet** (« Enregistrer la feuille de calcul »), ou sur **Send for Approval** (« Envoyer pour
-   approbation »), qui enregistre d'abord.
+   approbation »), qui enregistre d'abord. Si vous partez avec des lignes non enregistrées, Praxis demande
+   d'abord.
 
 Un prix saisi sur une famille est conservé au franc près. Il est réparti sur les prestations de la famille selon ce
 que chacune coûte, et ne touche jamais ce que vous payez pour le client. Ajoutez une ligne, retirez-en une ou
@@ -398,7 +430,7 @@ chiffrage ») les garde pour les familles présentes dans le chiffrage, et nomme
 Changer la **Currency** (« Devise ») ne convertit rien : chaque montant reste tel que vous l'avez saisi.
 
 Dans une autre devise que le franc, une ligne sous les totaux dit ce que vaut une unité en francs aujourd'hui. Le
-taux est fixé quand vous envoyez le devis : il s'imprime sous le total, et la facture, établie en francs, l'utilise.
+taux est fixé quand le devis est approuvé : il s'imprime sous le total, et la facture, établie en francs, l'utilise.
 
 Chaque ligne commence avec sa propre TVA, telle que le catalogue des frais la définit pour ce frais. Sur le
 devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
@@ -406,19 +438,23 @@ affiche 0 : il est facturé au montant que vous payez, TVA du fournisseur compri
 honoraires et des sommes payées pour le client reste une seule ligne. Le total montre ensuite vos prestations,
 leur TVA et ce que vous payez pour le client, chacun sur sa ligne. La facture s'imprime de la même façon.
 
-Pour vendre une prestation sans TVA, choisissez **No VAT** (« Sans TVA ») dans ses **Details** (« Détails »), puis
-écrivez le **Reason for No VAT** (« Motif de l'absence de TVA ») sous la ligne, en 10 caractères au moins.
-L'approbateur du devis le lit. Il n'est pas imprimé pour le client. Aucun motif n'est demandé quand le frais lui-même
+Pour vendre une prestation sans TVA, décochez sa **VAT**, puis écrivez le **Reason for No VAT** (« Motif de
+l'absence de TVA ») sous la ligne, en 10 caractères au moins. Quand plusieurs lignes d'une famille ont le même
+motif, il est écrit une seule fois, sous la famille. L'approbateur du devis le lit. Il n'est pas imprimé pour le client. Aucun motif n'est demandé quand le frais lui-même
 se vend à 0 %, ni quand votre société ne facture pas de TVA.
 
-Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
+Sous la feuille, **Notes From the Costing** (« Notes du chiffrage ») montre ce que les opérations ont écrit sur
+le chiffrage. Ces notes portent la mention **Internal** (« Interne ») et ne sont jamais imprimées ; appuyez sur
+**Copy** (« Copier ») pour en reprendre les mots.
+
+**Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux
 espaces pour l'imbriquer. **Terms** reprend vos conditions standard dans la langue du devis. **Payment Days**
 (« Délai de paiement (jours) ») reprend les conditions du client.
 
 **EN** et **FR**, en haut, fixent la langue dans laquelle le devis s'imprime. La langue ne change plus tant que le
-devis est en attente d'approbation, ni une fois qu'il est envoyé : le ⓘ à côté du bouton dit pourquoi. Le bouton n'apparaît pas quand les
-devis de votre entreprise sont dans une seule langue ([Document Templates](#set-templates)).
+devis est en attente d'approbation, ni une fois qu'il est envoyé : le ⓘ à côté du bouton dit pourquoi. Le bouton
+n'apparaît pas quand les devis de votre entreprise sont dans une seule langue ([Document Templates](#set-templates)).
 
 ### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
 
@@ -427,27 +463,78 @@ Chaque devis est approuvé avant de partir chez le client, par la chaîne **Quot
 **Approvals**, **Chains** (« Chaînes »).
 
 1. Appuyez sur **Send for Approval** (« Envoyer pour approbation »), puis confirmez. Le devis indique
-   **Awaiting Approval** (« En attente d'approbation ») et il est verrouillé. S'il est vendu à son coût ou
+   **Awaiting Approval** (« En attente d'approbation ») et il est verrouillé. Une ligne dit de qui il attend
+   la réponse. S'il est vendu à son coût ou
    en dessous, écrivez d'abord pourquoi : l'approbateur lit votre raison sur le devis et dans l'e-mail.
    Changer les lignes efface la raison. Une prestation sans TVA dit aussi pourquoi d'abord : la ligne qui ne
    le dit pas vous est montrée.
 2. Pour le modifier pendant l'attente, appuyez sur **Withdraw** (« Retirer »). Il se déverrouille ;
    renvoyez-le pour approbation quand il est prêt.
-3. Une fois approuvé, il indique **Approved** (« Approuvé ») et **Send** (« Envoyer ») apparaît. S'il n'est
-   pas approuvé, il indique **Not Approved** (« Non approuvé ») avec le motif de l'approbateur : modifiez-le
-   et renvoyez-le.
+3. Une fois approuvé, il indique **Approved** (« Approuvé »), reçoit son numéro, et **Send** (« Envoyer »)
+   apparaît. S'il n'est pas approuvé, il indique **Not Approved** (« Non approuvé ») avec le motif de
+   l'approbateur : modifiez-le et renvoyez-le.
 
-Une modification faite après l'approbation retire l'approbation : renvoyez-le pour approbation.
+L'approbateur appuie sur **Approve** (« Approuver ») ou **Reject** (« Rejeter ») sur le devis lui-même, ou répond
+depuis **Approvals**. Quand votre entreprise signe ses documents dans Praxis, la signature de l'approbateur est
+apposée sur le devis avec l'approbation. Si elle manque encore, **Sign** (« Signer ») prend la place de **Send**.
+
+Une modification faite après l'approbation retire l'approbation et la signature : Praxis demande d'abord, et le
+devis est renvoyé pour approbation. Il garde son numéro.
 
 ### Envoyer le devis {#sales-quotations-send needs="MOD-27 edit"}
 
-1. Appuyez sur **Send** (« Envoyer »). L'objet nomme le devis, dans la forme choisie par votre entreprise ; le devis reçoit son numéro à ce
-   moment.
-2. Vérifiez les destinataires et le message, puis envoyez. Le client reçoit un e-mail avec votre message,
-   l'objet du devis, son total et sa durée de validité, le PDF et un bouton pour le consulter et y
-   répondre. Il part avec votre signature d'e-mail.
+1. Appuyez sur **Send** (« Envoyer »).
+2. Choisissez **From** (« De ») quand vous pouvez envoyer depuis plusieurs boîtes aux lettres. Pour répondre dans
+   une conversation que vous avez déjà avec le client, cochez **Attach to an Existing Conversation** (« Rattacher
+   à une conversation existante ») et choisissez-la.
+3. Vérifiez **To** (« À »), **Cc** et le **Message**. L'objet nomme le devis, dans la forme choisie par votre
+   entreprise.
+4. Sous **Who May Sign** (« Qui peut signer »), lisez qui peut l'accepter. Quand personne n'est indiqué, nommez
+   la personne qui peut signer selon le client : sans elle, le devis ne part pas.
+5. Appuyez sur **Send Quotation** (« Envoyer le devis »). Le client reçoit un e-mail avec votre message, l'objet
+   du devis, son total et sa durée de validité, le PDF et un bouton pour le consulter et y répondre.
 
-En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
+Laissez **Follow Up in Three Working Days** (« Relancer dans trois jours ouvrés ») coché pour recevoir un rappel
+dans vos tâches. En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
+
+Une fois le devis envoyé, **Send Again** (« Renvoyer ») envoie de nouveau le même devis. Les trois points,
+**Quotation actions** (« Actions sur le devis »), contiennent **Copy Link** (« Copier le lien »), **Views**
+(« Vues », quand le client l'a ouvert) et, en dernier, **Revoke Link** (« Révoquer le lien »), qui ferme le lien
+aussitôt.
+
+Pour modifier un devis que le client a reçu, appuyez sur le cadenas ouvert, **Revise** (« Réviser »). Une copie
+s'ouvre comme version suivante, à faire approuver de nouveau. Le client garde la première jusqu'à ce que vous
+envoyiez la nouvelle.
+
+### Enregistrer la réponse du client {#sales-quotations-answer needs="MOD-27 approve"}
+
+La plupart des clients répondent sur le lien. Quand l'un d'eux répond autrement, notez-le pour lui, avec sa
+preuve.
+
+1. Ouvrez le devis, puis les trois points, et appuyez sur **Record Acceptance** (« Enregistrer l'acceptation »).
+2. Choisissez comment le client a accepté :
+
+   | Choix | Ce qui est demandé |
+   |---|---|
+   | **By Email** (« Par e-mail ») | L'e-mail où il a accepté. Proposé quand vous pouvez ouvrir la messagerie |
+   | **Signed Copy** (« Copie signée ») | Le scan du devis qu'il a signé |
+   | **Purchase Order** (« Bon de commande ») | Le numéro de son bon de commande, et sa copie |
+
+3. Appuyez sur **Record Acceptance**. La preuve est gardée sur le devis et dans les documents du dossier
+   d'opérations qui s'ouvre. Cette action est irréversible.
+
+Quand le client refuse, appuyez plutôt sur **Record Decline** (« Enregistrer le refus ») et choisissez la raison.
+
+### Demander au client de payer {#sales-quotations-pro-forma needs="MOD-27 edit"}
+
+1. Ouvrez un devis accepté et appuyez sur **Pro Forma** (« Facture pro forma »).
+2. Sous **The Client Pays Now** (« Le client paie maintenant »), dites ce qu'il faut demander maintenant : rien
+   pour l'instant, un pourcentage ou un montant.
+3. Appuyez sur **Save and Open the Pro Forma** (« Enregistrer et ouvrir la pro forma »). Vérifiez la page, puis
+   envoyez-la depuis là.
+
+La facture pro forma ne comptabilise rien. Pour demander une vraie facture d'acompte, appuyez sur
+**Ask for a Deposit** (« Demander un acompte ») derrière les trois points, si votre rôle le permet.
 
 ### Conditions standard {#sales-quotations-terms needs="MOD-27 approve"}
 
@@ -465,7 +552,10 @@ En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 | This quotation is waiting for approval. Withdraw it from approval to change it. | Il est verrouillé pendant l'attente. | Appuyez sur **Withdraw**, modifiez-le, puis renvoyez-le. |
 | Add at least one line before sending this quotation for approval | La feuille de calcul est vide. | Ajoutez une ligne ou importez un chiffrage. |
 | Choose the client or the prospect this quotation is for | Personne n'est désigné sur le devis. | Choisissez la société sous **Details** (« Détails »). |
-| At least 10 characters. | Une prestation est sans TVA, et le motif sous sa ligne manque ou est trop court. | Écrivez pourquoi, ou choisissez sa TVA dans **Details**. |
+| At least 10 characters. | Une prestation est sans TVA, et le motif en dessous manque ou est trop court. | Écrivez pourquoi, ou cochez sa **VAT**. |
+| This quotation passed its last valid day before it was sent. Change Valid Until, then send it for approval again. | Il a été approuvé, puis il a attendu trop longtemps. | Changez **Valid Until** (« Valable jusqu'au »), puis appuyez sur **Send for Approval**. |
+| We have not signed this quotation yet. Sign it first, then send it to the client. | Votre entreprise signe ses documents, et celui-ci n'a pas de signature. | Appuyez sur **Sign**, ou demandez-le à l'approbateur. |
+| No unit price times 3 comes to this total, so it prints as 1. Type a unit price to change the total. | Le prix saisi pour la famille ne se divise pas par sa quantité. | Rien si 1 convient, ou saisissez un **Unit Price**. |
 | There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | La facture est établie en francs : il faut donc le taux le jour où le devis part. | Ajoutez le taux dans [Currencies](/master/currencies) (« Devises »). |
 | These services have different VAT. Type a price on each. | Un seul prix ne peut pas porter deux taux de TVA. | Ouvrez la famille et saisissez un **Unit Price** sur chaque prestation. |
 | This price does not cover what we pay for the client in this family. | Le prix saisi pour la famille est trop bas. | Saisissez un prix supérieur à ce que vous payez pour le client. |
@@ -510,7 +600,9 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 
 ### Lire une demande {#sales-costing-read needs="MOD-46 view"}
 
-1. Ouvrez [Costing · Costing Requests](/costing/requests) et appuyez sur une ligne.
+1. Ouvrez [Costing · Costing Requests](/costing/requests) et appuyez sur une ligne. La demande s'ouvre tant que
+   personne n'a commencé à la chiffrer. Ensuite, la ligne ouvre son chiffrage, et **Open the Costing Request**
+   (« Ouvrir la demande de chiffrage »), derrière les trois points du chiffrage, montre la demande.
 2. Lisez le service, la date limite, qui a demandé et qui d'autre a été averti, puis la note des ventes.
 3. Plus bas, lisez l'expédition : les détails que les ventes ont choisis dans le formulaire, puis ce que
    seule la demande du client indique, comme ses conteneurs.
@@ -520,8 +612,8 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 ### Chiffrer une demande {#sales-costing-price needs="MOD-46 create"}
 
 1. Ouvrez [Costing · Costing Requests](/costing/requests).
-2. Appuyez sur **Start Pricing** (« Commencer le chiffrage ») sur une ligne. Un chiffrage s'ouvre dans
-   l'éditeur, avec la demande de la société au-dessus. Si personne ne l'avait prise, elle est maintenant à
+2. Appuyez sur **Start Pricing** (« Commencer le chiffrage ») sur une ligne que personne n'a
+   commencée. Un chiffrage s'ouvre dans l'éditeur, avec la demande de la société au-dessus. Si personne ne l'avait prise, elle est maintenant à
    vous, et sa date limite est dans votre **Today** (« Aujourd'hui »). **Shipment** (« Expédition ») dit ce
    que les ventes vous demandent de chiffrer : l'itinéraire, la marchandise, les conteneurs, leur note et les
    documents.
@@ -531,13 +623,15 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
    demande remplissent les quantités par conteneur.
 4. Saisissez le prix de chaque ligne de frais, ou 0 pour celle qui ne coûte rien. Un chiffrage où il manque
    un prix n'est pas soumis : la fiche nomme la ligne.
-5. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »). Le chiffrage part dans son circuit
-   d'approbation ; la fiche indique qui doit décider.
+5. Appuyez sur **Save** (« Enregistrer »), puis sur **Submit for Approval** (« Soumettre pour approbation »). Le
+   chiffrage part dans son circuit d'approbation ; la fiche indique qui doit décider, et cette personne appuie
+   sur **Approve** (« Approuver ») ou **Reject** (« Rejeter ») sur le chiffrage. Il reçoit son numéro quand il
+   est approuvé.
 
 ### Corriger un chiffrage renvoyé {#sales-costing-correct needs="MOD-46 edit"}
 
-Un approbateur qui n'est pas d'accord renvoie le chiffrage avec un motif. Il redevient un brouillon, sous le
-même numéro, et la personne qui l'avait soumis est avertie.
+Un approbateur qui n'est pas d'accord renvoie le chiffrage avec un motif. Il redevient un brouillon,
+et la personne qui l'avait soumis est avertie.
 
 1. Ouvrez le chiffrage. [Costing · Costing](/costing/costing) liste ceux à corriger sous **Sent Back**
    (« Renvoyé »).
@@ -549,13 +643,16 @@ chaque renvoi et son motif, même une fois le chiffrage approuvé. Dans un circu
 qui soumet un chiffrage ne l'approuve pas aussi, sauf la Direction générale, à qui une confirmation est
 demandée.
 
-### L'envoyer aux ventes {#sales-costing-send needs="MOD-46 edit"}
+### Quand le prix part aux ventes {#sales-costing-send}
 
-1. Ouvrez le chiffrage, ou trouvez sa ligne dans **Costing Requests** (« Demandes de chiffrage »).
-2. Une fois le chiffrage approuvé, appuyez sur **Send to Sales** (« Envoyer aux ventes »). Le commercial, le
-   responsable de la demande, ceux qui devaient la chiffrer et les personnes ajoutées reçoivent une
-   notification et un message. La ligne indique **Priced** (« Chiffrée »), et le **Trail** (« Historique »),
-   en bas du chiffrage, dit qui l'a envoyé et quand.
+Il n'y a rien à faire. Dès que le chiffrage est approuvé, le prix part tout seul aux ventes. Le commercial, le
+responsable de la demande, ceux qui devaient la chiffrer et les personnes ajoutées reçoivent une notification
+et un message. La demande indique **Priced** (« Chiffrée »), et le **Trail** (« Historique »), en bas du
+chiffrage, dit quand il a été **Sent to Sales** (« Envoyé aux ventes »).
+
+Un chiffrage approuvé est verrouillé. Pour le modifier, appuyez sur le cadenas ouvert, **Request Unlock**
+(« Demander le déverrouillage »), et dites pourquoi. Une fois qu'il est modifié et approuvé de nouveau, les
+ventes sont averties de vérifier le devis qui en est tiré.
 
 #### Messages You May See
 
@@ -563,7 +660,6 @@ demandée.
 |---|---|---|
 | No price yet for Haulage. Type it, or 0 if it costs nothing, then submit again. | Cette ligne de frais n'a pas de prix. | Saisissez son prix, puis soumettez de nouveau le chiffrage. |
 | Price at least one line on the costing before sending it to Sales. | Le chiffrage est vide. | Ajoutez d'abord les lignes. |
-| The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | C'est un brouillon, ou il attend encore l'approbation. | Soumettez-le pour approbation et attendez la décision. |
 | This costing request is already settled. | Elle a été chiffrée ou retirée. | Rien : elle est terminée. |
 | Sales withdrew this request on 26 Dec 2026. There is nothing left to price. | Les ventes n'ont plus besoin de ce prix. | Laissez le chiffrage tel quel. Si elles redemandent, vous le reprenez. |
 | Costing CST-2026-0051 replaced this one. Open that one to go on. | Ce chiffrage a été refusé, et un autre a été fait depuis pour la même expédition. | Ouvrez celui qui est nommé. |

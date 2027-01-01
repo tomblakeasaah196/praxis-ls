@@ -69,6 +69,8 @@ const dataUrl = (file, type) => `data:${type};base64,${fs.readFileSync(path.join
  * tenant publishes, read from its own `/api/tenant/branding` and committed here as data.
  */
 async function applyBranding(log = console.warn) {
+  // The ground finds its records by the sample's own names: after pictures, they still carry the invented ones.
+  await require("../guide/names").putNames("sample", log);
   const branding = require("../../src/modules/branding/branding.service");
   const look = JSON.parse(fs.readFileSync(path.join(BRAND, "branding.json"), "utf8"));
   const { logoUrl } = await branding.uploadLogo({ dataUrl: dataUrl("logo.webp", "image/webp"), slug: SLUG });

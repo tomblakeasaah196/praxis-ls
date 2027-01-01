@@ -945,7 +945,7 @@ indiqué par son immatriculation.
 
 ```legend mdp-client-signatory
 1: Part d'une personne que vous connaissez déjà
-2: Les documents que cette personne peut signer
+2: Les documents que cette personne peut signer, une case pour chacun
 ```
 
 ```legend mdp-client-actions

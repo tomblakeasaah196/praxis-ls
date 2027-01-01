@@ -409,7 +409,7 @@ que vous avez passés ou reçus.
 
 | Sur l'écran d'appel | Ce qu'il fait |
 |---|---|
-| **Mute** (« Couper le micro ») / **Unmute** (« Réactiver le micro ») | Coupe votre micro, ou le rouvre. Votre interlocuteur lit qu'il est coupé |
+| **Mute** (« Muet ») / **Unmute** (« Réactiver ») | Coupe votre micro, ou le rouvre. Votre interlocuteur lit qu'il est coupé |
 | **Noise Filter** (« Antibruit ») | Atténue un endroit bruyant, par exemple un parc à conteneurs |
 | **Sound** (« Son ») | Sur un téléphone, envoie le son vers le haut-parleur, l'écouteur ou un casque. Sur un ordinateur, choisit le haut-parleur. Affiché seulement quand il y a un choix |
 | **Minimise Call** (« Réduire l'appel ») | Met l'appel de côté, pour que vous puissiez utiliser Praxis en parlant |

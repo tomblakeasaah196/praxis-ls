@@ -680,7 +680,7 @@ L'ⓘ à côté du nom d'une liste dit à quoi elle sert et où elle est utilis�
 | A container type needs a size: its rates are looked up by it. (« Un type de conteneur doit avoir une taille : elle sert à trouver ses tarifs. ») | **Size Key** est vide | Saisissez-la, par exemple `20` |
 | Say what one weighs in kilograms, more than 0. (« Indiquez ce qu'une unité pèse en kilogrammes, plus de 0. ») | **Kilograms in One** est vide ou à zéro | Saisissez-le, par exemple `1000` pour une tonne |
 
-### Les transporteurs et les autorités {#mds-carriers screen=/master/operating-standards?tab=carriers needs="MOD-84 view"}
+### Les transporteurs et les autorités {#mds-carriers needs="MOD-84 view"}
 
 **Carriers & Authorities** (« Transporteurs et autorités ») liste ceux qui transportent ou manutentionnent la
 marchandise et ceux qui fixent un tarif officiel : ce sont les rangées des grilles de

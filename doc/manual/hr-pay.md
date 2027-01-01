@@ -205,7 +205,7 @@ Nobody is paid from this page. Validating the payroll asks Finance for its money
 
 1. Open the validated payroll.
 2. Read **Payment**: **To Pay**, **Asked of Finance**, **Paid** and **Not Asked Yet**, then each payment
-   request with its number and where it stands.
+   request and where it stands.
 3. If an amount is **Not Asked Yet**, press **Request Payment**, then **Request Payment** again to confirm. It
    happens when the request could not be made, or was rejected.
 4. Press the three dots, then **Pay List**, and give the list to whoever makes the transfers
@@ -733,8 +733,8 @@ do:
   - wait: 1500
 crop: viewport
 marks:
-  1: button "Request Payment" | Asks Finance for what is not asked yet
-  2: heading "Payment" | What was asked and what is paid
+  1: heading "Payment" | What was asked and what is paid
+  2: text "Not Asked Yet" | If it is not zero, press Request Payment
   3: button "Payroll actions" | The Pay List, or cancel this payroll
 ```
 

@@ -2,7 +2,7 @@
 title: Sales & CRM · Leads
 area: sales
 summary: Work every company from its first request to the win: the open pipeline, the company's record, its one Next Move, emailing it, asking for its papers, having Operations price a request, pricing, approving and sending the quotation, and what your quotations earn.
-covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-mails.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, client/src/features/commercial/quotations.tsx, client/src/features/commercial/margins.tsx, client/src/features/commercial/margin-totals.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-settings.tsx, src/modules/sales/lead, src/modules/costing/costing_request, src/modules/commercial/quotation
+covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-mails.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, client/src/features/commercial/quotations.tsx, client/src/features/commercial/margins.tsx, client/src/features/commercial/margin-totals.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-settings.tsx, client/src/features/commercial/quotation-actions.tsx, client/src/features/commercial/accept-dialog.tsx, client/src/features/commercial/pro-forma-dialog.tsx, client/src/features/masterdata/signatories-tab.tsx, src/modules/sales/lead, src/modules/costing/costing_request, src/modules/commercial/quotation
 ---
 
 **Leads** is where a sale starts and ends. A company comes in, you open its record, and everything you do
@@ -388,7 +388,7 @@ are on the costing, and names those it clears before you import. Another **Curre
 stays as you typed it.
 
 In another currency than francs, a line under the totals says what one unit is worth in francs today. The rate is
-fixed when you send the quotation: it prints under the total, and the invoice, which is in francs, uses it.
+fixed when the quotation is approved: it prints under the total, and the invoice, which is in francs, uses it.
 
 Each line starts with its own VAT, as the Financial Dictionary sets it for that charge. On the quotation the
 VAT is an amount on every line, and the rate stands once, beside the total. A disbursement shows 0: it is
@@ -398,12 +398,13 @@ client's behalf, each on its own row. The invoice prints the same way.
 
 To sell a service without VAT, untick its **VAT**, then write the **Reason for No VAT** under the line, in at
 least 10 characters. When several lines of a family have the same reason, it is written once, under the
-family. Whoever approves the quotation reads it. It is not printed for the client. No reason
-is asked when the charge itself is sold at 0 %, or when your company charges no VAT.
+family. Whoever approves the quotation reads it. It is not printed for the client. No reason is asked when
+the charge itself is sold at 0 %, or when your company charges no VAT.
 
 Under the worksheet, **Notes From the Costing** shows what Operations wrote on the costing. It is marked
-**Internal** and never printed; press **Copy** to use its words. **Notes** and **Terms** print on the quotation as you type them. Start a line with a
-dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
+**Internal** and never printed; press **Copy** to use its words.
+
+**Notes** and **Terms** print on the quotation as you type them. Start a line with a dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
 with your standard terms in the quotation's language. **Payment Days** starts with the client's own terms.
 
 **EN** and **FR**, at the top, set the language the quotation prints in. The language is fixed while the
@@ -416,8 +417,7 @@ Every quotation is approved before it goes to the client, by the **Quotation** c
 [Approvals](/control/approvals). It goes to the CEO first; change who approves under **Approvals**, **Chains**.
 
 1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked. A
-   line says whose answer it waits for.
-   If it is priced at or below its cost, write why first: the approver reads your reason on the quotation
+   line says whose answer it waits for. If it is priced at or below its cost, write why first: the approver reads your reason on the quotation
    and in the email. Changing the lines clears the reason. A service without VAT says why first too: the line
    that does not is shown to you.
 2. To change it while it waits, press **Withdraw**. It unlocks; send it for approval again when ready.
@@ -554,8 +554,8 @@ Operations' side: the requests Sales asked to price, before any operations file 
 ### Price a Request {#sales-costing-price needs="MOD-46 create"}
 
 1. Open [Costing · Costing Requests](/costing/requests).
-2. Press **Start Pricing** on a row nobody has started. A costing opens in the Costing editor, with the company's request
-   above it. If nobody held it, it is now yours, and its deadline is on your **Today**. **Shipment** says
+2. Press **Start Pricing** on a row nobody has started. A costing opens in the Costing editor, with the
+   company's request above it. If nobody held it, it is now yours, and its deadline is on your **Today**. **Shipment** says
    what Sales asked you to price: the route, the goods, the containers, their note and the papers.
 3. Add the lines, or press **Suggest Charges** to load the service's usual charges. They are ticked to
    match what the request covers, from its Incoterm and direction: a charge outside it comes unticked,
@@ -594,7 +594,6 @@ is changed and approved again, Sales are told to check the quotation made from i
 |---|---|---|
 | No price yet for Haulage. Type it, or 0 if it costs nothing, then submit again. | That charge has no price. | Type its price, then submit the costing again. |
 | Price at least one line on the costing before sending it to Sales. | The costing is empty. | Add the lines first. |
-| The costing must be approved before it goes to Sales. Sales quote only from an approved costing. | It is a draft, or still waiting for approval. | Submit it for approval and wait for the decision. |
 | This costing request is already settled. | It was priced or withdrawn. | Nothing: it is done. |
 | Sales withdrew this request on 26 Dec 2026. There is nothing left to price. | Sales no longer need this price. | Leave the costing as it is. If they ask again, you go on from it. |
 | Costing CST-2026-0051 replaced this one. Open that one to go on. | This costing was refused, and another was made for the same shipment since. | Open the one it names. |
@@ -642,7 +641,7 @@ do:
   - wait: button "Save Worksheet"
 sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-families.tsx, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-rate.tsx, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
 marks:
-  1: combobox "Set All Families" | How every family prints
+  1: combobox "Print All Families As" | How every family prints
   2: button "Send for Approval" | Sends it to the Quotation chain
   3: tab "Margin" | The margin by family, as you type
 ```

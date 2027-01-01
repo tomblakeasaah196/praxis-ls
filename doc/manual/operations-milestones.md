@@ -66,7 +66,7 @@ whoever owns it.
 2. Choose the date in **New Delivery Date**, or **Delivery Date** the first time.
 3. When a date was already promised, say why it moves. Only your team reads the reason.
 4. To write to the client at the same time, tick **Tell the client**, check the message, then press **Save and
-   Send** or **Change Date And Send**. Otherwise press **Save Date** or **Change Date**. ![Changing the delivery date](shot:ms-date)
+   Send** or **Change Date And Send**. Otherwise press **Save Date** or **Change Date**. You see this tick only if you may write emails here. ![Changing the delivery date](shot:ms-date)
 
 Every date that is still to come follows the new one, before and after the delivery. When the time is short,
 each stage gets less of it, in proportion to its share, so a delivery promised in 48 hours has a plan that fits
@@ -156,10 +156,10 @@ nobody has answered.
 
 What comes next depends on the question:
 
-- **About one stage**, asked from the portal. The window carries the name of the stage, and your reply goes back
+- About one stage, asked from the portal. The window carries the name of the stage, and your reply goes back
   to the client's portal. The stage itself also shows how many questions it has: press the number to read them and
   to answer in the same place, with **Send**.
-- **About the file**. Tick **Internal note, not shown to the client** and press **Add Note** to write for your team
+- About the file: tick **Internal note, not shown to the client** and press **Add Note** to write for your team
   only. Press **Mark Resolved** when it is settled.
 
 For a question that came by phone or by email, press **Log a Query**, fill in the **Subject**, who asked and the
@@ -308,12 +308,12 @@ do:
   - wait: dialog
 crop: modal
 marks:
-  1: button "Complete" | Finishes the stage
+  1: css=[role="dialog"] button:has-text("Complete") | Finishes the stage
 ```
 
 ```shot ms-date
 open: /operations/milestones
-as: brice
+as: nadege
 do:
   - fill: role=combobox[name="Operations File"] = SBX-2026-0011
   - click: css=[role="option"]:has-text("SBX-2026-0011")
@@ -335,7 +335,7 @@ do:
   - wait: dialog
 crop: modal
 marks:
-  1: label "Name (English)" | What the stage is called
+  1: role=textbox[name="Name (English)"] | What the stage is called
   2: label "Share of the Time (%)" | The other stages give it up, so the total stays 100 %
   3: label "Show this stage to the client" | Untick it for a stage of your own
 ```

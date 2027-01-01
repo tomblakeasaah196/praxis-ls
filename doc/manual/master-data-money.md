@@ -173,9 +173,10 @@ Its sections:
 
 **Edit** on a row changes it, and **Remove** takes it off after asking.
 
-**Authorisation Letter** writes the letter for the bank listing the active signatories, and opens it. It
-waits for the approver of *Bank Letters* in [Control · Approval Chains](/control/approval-chains), who signs
-it by approving it. It then gets its number and is filed under **Documents**. Until then, **Signatories** and
+**Authorisation Letter** asks who signs for the company (**Signed for the Company By**, optional). Press
+**Generate Letter**: the letter for the bank listing the active signatories is written and opens. It waits
+for the approver of *Bank Letters* in [Control · Approval Chains](/control/approval-chains), who signs it by
+approving it. It then gets its number and is filed under **Documents**. Until then, **Signatories** and
 **Documents** show **Bank Letter Waiting for Approval**, with **Open Letter**.
 
 [Watch: an account's signatories](video:mdm1-treasury-currencies-tax@01:12)

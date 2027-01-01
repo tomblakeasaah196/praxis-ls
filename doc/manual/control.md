@@ -310,7 +310,7 @@ The severities, worst first: **Hard Block**, **Escalated**, **Red**, **Soft Bloc
    - **Request Documents**, at the top of the card, to ask a client or a supplier for everything that is
      missing. **Request by Email**, in the menu of one problem, asks for that document alone;
    - **Open**, for anything else, such as a date to correct.
-3. To ask by email, check who it goes to, tick the **Documents** you need, set **Due by** if there is a date,
+3. To ask by email, check who it goes to, tick the **Documents** you need, set **Due by (Optional)** if there is a date,
    read the message, and press **Send Request**. They reply to the email, and what they send comes back to
    the card, with **Approve** or **Send Back** for each file. With no answer, **Chase Again** writes a reminder
    to read before it goes, once a day at most.
@@ -777,15 +777,15 @@ marks:
 ```shot ctl-approval-review
 open: /control/approvals
 as: patrick
-env: live
 device: both
 do:
-  - click: button "Review"
+  - click: :text("Transit order for")
   - wait: dialog
+  - wait: 9000
 crop: modal
 marks:
   1: text "This Request" | Who asked, and the step
-  2: button "Next Approval" | The next one
+  2: text "Open Record" | The record's own page
   3: button "Reject" | Asks you why
   4: button "Approve" | Your answer
 ```
@@ -846,8 +846,8 @@ as: josiane
 device: desktop
 marks:
   1: button "New User" | Add a person
-  2: button "Archived" | People removed
-  3: textbox "Search name or email…" | Finds a person
+  2: text "Archived" | People removed
+  3: searchbox "Search name or email…" | Finds a person
   4: text "Serge Ndzana" | Press a person to open their page
 ```
 
@@ -874,7 +874,7 @@ do:
   - click: text "Nadège Tchouameni"
   - wait: button "All Users"
 marks:
-  1: button "Edit User" | Name, email and status
+  1: button "Edit" | Name, email and status
   2: button "User Actions: Nadège Tchouameni" | Invitation, password, remove
   3: button "Save Roles" | Saves the roles pressed
   4: text "Extra Access" | More for this person alone
@@ -911,7 +911,7 @@ marks:
   1: button "Add Auditor" | An auditor, until a set day
   2: text "The client portal is off." | Client logins wait for it
   3: text "Sign-In" | Whether they have signed in
-  4: button "Actions for" | Resend the invitation, remove access
+  4: [aria-label^="Actions for"] | Resend the invitation, remove access
 ```
 
 ```shot ctl-audit

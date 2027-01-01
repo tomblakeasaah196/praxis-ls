@@ -298,8 +298,10 @@ Dans TEST, une bannière en haut de l'écran indique **TEST MODE**. Appuyez sur 
 bannière pour revenir.
 
 Si Praxis est ouvert dans plusieurs fenêtres, ou dans l'application installée en plus d'un onglet du
-navigateur, chaque fenêtre reste dans l'environnement qu'indique sa bannière. Quand vous basculez dans une
-fenêtre, les autres vous le signalent : rechargez une fenêtre pour qu'elle suive.
+navigateur, chaque fenêtre reste dans l'environnement qu'elle affiche, même après un rechargement, une mise à jour ou un
+verrouillage de l'écran. Quand vous basculez dans une fenêtre, les autres vous le signalent et ne changent pas.
+Basculez dans chaque fenêtre que vous voulez changer. Une nouvelle fenêtre s'ouvre dans le dernier environnement
+choisi, et une déconnexion remet toutes les fenêtres en LIVE.
 
 > **Important:** Ce que vous avez saisi sans l'enregistrer peut être perdu quand vous basculez, car Praxis se
 > recharge. Enregistrez d'abord.

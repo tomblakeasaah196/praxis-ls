@@ -44,9 +44,9 @@ Sans le mot **Estimate**, tous les tarifs et toutes les dates utilisés sont con
 
 ## Les charges additionnelles d'un dossier {#xc-file needs="MOD-29 view"}
 
-Ouvrez le dossier depuis [Operations · Files](/operations/files) et appuyez sur **Extra Charges** (« Charges
-additionnelles ») en haut, ou ouvrez son onglet **Extra Charges**. Les deux s'affichent pour un import maritime,
-et pour un transit routier vers un pays voisin. Vous ne saisissez rien : les montants viennent du dossier.
+Ouvrez le dossier depuis [Operations · Files](/operations/files), puis son onglet **Extra Charges** (« Charges
+additionnelles »). Il est aussi derrière les trois points, **Operations file actions** (« Actions du dossier d'opérations »). Il s'affiche pour un import
+maritime, et pour un transit routier vers un pays voisin. Vous ne saisissez rien : les montants viennent du dossier.
 
 | Ce que vous voyez | Ce que cela signifie |
 |---|---|
@@ -55,7 +55,7 @@ et pour un transit routier vers un pays voisin. Vous ne saisissez rien : les mon
 | **Each Extra Day** (« Chaque jour de plus ») | Ce qu'un jour de plus au port ajoute, hors TVA |
 | **Estimated Gate-Out** (« Date de sortie du port prévue ») | Le jour où vous attendez la sortie des conteneurs du port. Le tableau compte jusqu'à ce jour |
 | **Empty Back After (Days)** (« Vide rendu après (jours) ») | Combien de jours après la sortie du port le vide est rendu. **Detention** (« Détention ») est comptée à partir de là |
-| **Try a Discount (%)** (« Essayer une remise (%) ») | Ce qu'une remise de la compagnie maritime ferait gagner. C'est un essai : rien n'est enregistré |
+| **Estimated Discount (%)** (« Remise estimée (%) ») | La remise que vous attendez de la compagnie maritime sur ses propres charges, **Demurrage** (« Surestaries ») et **Detention** (« Détention »). Une fois enregistrée sur le dossier, elle s'imprime sur le PDF pour le client, sous réserve de l'accord de la compagnie maritime |
 
 Le tableau donne chaque charge avec ses jours, le jour où elle commence et son montant. Appuyez sur **Storage**
 (« Magasinage ») pour voir comment le montant est partagé, par exemple entre l'autorité portuaire et le terminal. Avec
@@ -73,7 +73,8 @@ exemple 15 à 24, et le jour où le premier commence. Un conteneur sorti du port
    (« Franchise au port (jours) ») ou **Free Time for the Empty (Days)** (« Franchise du vide (jours) »). Laissés vides, les
    jours habituels sont utilisés, affichés en gris. Avec des conteneurs ordinaires et frigorifiques ensemble, les
    deux s'affichent, **11 / 2** par exemple : le ⓘ dit lequel est lequel.
-5. Appuyez sur **Save on the File** (« Enregistrer sur le dossier »). Pour revenir à ce qui était enregistré, appuyez
+5. Quand vous attendez une remise de la compagnie maritime, saisissez-la dans **Estimated Discount (%)** (« Remise estimée (%) »).
+6. Appuyez sur **Save on the File** (« Enregistrer sur le dossier »). Pour revenir à ce qui était enregistré, appuyez
    plutôt sur **Undo** (« Annuler »).
 
 Les deux champs **Free Time** sont aussi dans le formulaire du dossier : vous pouvez les remplir à son ouverture.
@@ -113,12 +114,13 @@ Les charges sont inscrites à leur coût exact, sans marge ni frais.
    s'ouvre.
 
 Chaque charge devient une ligne, au montant exact. Les ajouter de nouveau change les lignes déjà présentes et ne les
-ajoute jamais deux fois. Une remise que vous avez essayée n'est pas incluse.
+ajoute jamais deux fois. La remise estimée n'est pas incluse.
 
 ### Envoyer les charges au client {#xc-pdf needs="MOD-28 view or MOD-29 view"}
 
 1. Appuyez sur **PDF for the Client** (« PDF pour le client »).
-2. Vérifiez la page : elle dit quand la franchise se termine, chaque charge et le total avec la TVA. Les conteneurs
+2. Vérifiez la page : elle dit quand la franchise se termine, chaque charge, la remise estimée quand il y en a une, et le
+   total avec la TVA. Les conteneurs
    qui n'ont pas les mêmes dates ont chacun leur ligne. Quand il y a trop de dates pour une seule page, il y a une
    ligne par type de conteneur.
 3. Imprimez-la, téléchargez-la ou envoyez-la par e-mail avec les boutons de la page.
@@ -133,7 +135,7 @@ ajoute jamais deux fois. Une remise que vous avez essayée n'est pas incluse.
 | The costing is waiting for a decision. Update it once it is decided. « Le chiffrage attend une décision. Mettez-le à jour une fois la décision prise. » | Quelqu'un doit encore l'approuver | Relancez l'approbateur, puis appuyez de nouveau sur **Update Costing** (« Mettre à jour le chiffrage ») |
 | Creating a costing is not in your access. Ask someone who prepares them. « Créer un chiffrage ne fait pas partie de vos accès. Adressez-vous à une personne qui les prépare. » | Le dossier n'a pas de chiffrage et vous ne pouvez pas en créer | Demandez à la personne qui prépare les chiffrages |
 | No extra charge is due on these dates, so there is nothing to quote. « Aucune charge additionnelle n'est due à ces dates : il n'y a rien à chiffrer dans un devis. » | Tout est encore gratuit ce jour-là | Essayez un jour plus tardif |
-| This operations file is closed. Reopen it to change its papers. « Ce dossier est clôturé. Rouvrez-le pour modifier ses documents. » | Le dossier est terminé ou annulé | Rouvrez d'abord le dossier, s'il y a lieu |
+| This operations file is closed. Reopen it to change its papers. « Ce dossier est clôturé. Rouvrez-le pour modifier ses documents. » | Le dossier est terminé ou annulé | Un dossier clos le reste : ses charges se lisent seulement |
 | There is no exchange rate between EUR and XAF. Add it in Master Data, Currencies. « Il n'y a pas de taux de change entre EUR et XAF. Ajoutez-le dans Données de référence, Devises. » | Une liste de prix est dans une autre devise | Ajoutez le taux dans [Master Data · Currencies](/master/currencies) |
 
 ## Être prévenu avant que cela coûte {#xc-warnings needs="MOD-29 view"}
@@ -160,14 +162,15 @@ En **TEST**, personne n'est prévenu, car ces dossiers servent à s'exercer.
 
 Le simulateur répond à la même question avant l'ouverture d'un dossier. L'onglet **Simulations** liste ce qui a été
 calculé et enregistré, avec la compagnie maritime, le jour de sortie des conteneurs et le total hors TVA. Appuyez sur une
-simulation pour l'ouvrir.
+simulation pour l'ouvrir. Les chiffres du haut ne montrent que celles faites **For a File** (« Pour un dossier »), ou **Without a
+File** (« Sans dossier »).
 
 ![Une simulation pour un conteneur, avec ses charges](shot:xc-simulation)
 
 ### Calculer les charges {#xc-simulate needs="MOD-28 view"}
 
 1. Ouvrez [Sales & CRM · Extra-charge Simulation](/sales/extra-charge-simulation) et appuyez sur **New Simulation**
-   (« Nouvelle simulation »).
+   (« Nouvelle simulation »). Elle s'ouvre sur sa propre page.
 2. S'il existe un dossier, choisissez-le : tout ce qu'il connaît est rempli. Sinon, laissez le champ vide.
 3. Choisissez **Shipping Line** (« Compagnie maritime ») et **Port**.
 4. Saisissez **Unloaded On** (« Déchargé le »), le jour où les conteneurs descendent du navire.
@@ -179,10 +182,12 @@ simulation pour l'ouvrir.
 
 ### Enregistrer une simulation {#xc-simulation-save needs="MOD-28 create or MOD-28 edit"}
 
-1. Appuyez sur **Save Simulation** (« Enregistrer la simulation »).
+1. Appuyez sur **Save Simulation** (« Enregistrer la simulation »), en haut de la page.
 2. Pour la modifier plus tard, ouvrez-la depuis la liste et changez ce qu'il faut.
-3. Appuyez sur **Save Changes** (« Enregistrer les modifications ») pour y garder les changements, ou sur **Save as New**
-   (« Enregistrer comme nouvelle ») pour garder les deux.
+3. Appuyez sur **Save Changes** (« Enregistrer les modifications ») pour y garder les changements. Pour garder les deux,
+   appuyez sur **Simulation actions** (« Actions sur la simulation »), les trois points, puis sur **Save as New** (« Enregistrer comme nouvelle »).
+
+**View** (« Voir ») montre une simulation enregistrée telle qu'elle s'imprime.
 
 Une simulation enregistrée montre ce qu'elle disait ce jour-là. Dès que vous changez quelque chose, elle est recalculée avec
 les tarifs du jour.

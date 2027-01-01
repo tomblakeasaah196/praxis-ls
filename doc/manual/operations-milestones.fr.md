@@ -64,7 +64,7 @@ imputé à celui qui en a la charge.
 2. Choisissez la date dans **New Delivery Date** (« Nouvelle date de livraison »), ou **Delivery Date** (« Date de livraison ») la première fois.
 3. Quand une date était déjà promise, dites pourquoi elle change. Seule votre équipe lit la raison.
 4. Pour écrire au client en même temps, cochez **Tell the client** (« Prévenir le client »), vérifiez le message, puis appuyez sur **Save and
-   Send** (« Enregistrer et envoyer ») ou **Change Date And Send** (« Changer la date et envoyer »). Sinon, appuyez sur **Save Date** (« Enregistrer la date ») ou **Change Date**. ![Changer la date de livraison](shot:ms-date)
+   Send** (« Enregistrer et envoyer ») ou **Change Date And Send** (« Changer la date et envoyer »). Sinon, appuyez sur **Save Date** (« Enregistrer la date ») ou **Change Date**. Vous ne voyez cette case que si vous pouvez écrire des e-mails ici. ![Changer la date de livraison](shot:ms-date)
 
 Toutes les dates encore à venir suivent la nouvelle, avant et après la livraison. Quand le temps est court,
 chaque étape en reçoit moins, en proportion de sa part : une livraison promise en 48 heures a donc un plan qui
@@ -154,10 +154,10 @@ livraison à l'étranger, l'étape affiche **No date yet** (« Pas encore de dat
 
 La suite dépend de la question :
 
-- **Sur une étape**, posée depuis le portail. La fenêtre porte le nom de l'étape, et votre réponse retourne sur le
+- Sur une étape, posée depuis le portail. La fenêtre porte le nom de l'étape, et votre réponse retourne sur le
   portail du client. L'étape elle-même montre aussi combien de questions elle a : appuyez sur ce nombre pour les lire et
   y répondre au même endroit, avec **Send** (« Envoyer »).
-- **Sur le dossier**. Cochez **Internal note, not shown to the client** (« Note interne, invisible pour le client ») et appuyez sur **Add Note** (« Ajouter une note ») pour écrire à votre équipe
+- Sur le dossier : cochez **Internal note, not shown to the client** (« Note interne, invisible pour le client ») et appuyez sur **Add Note** (« Ajouter une note ») pour écrire à votre équipe
   seulement. Appuyez sur **Mark Resolved** (« Marquer comme résolue ») quand c'est réglé.
 
 Pour une question venue par téléphone ou par e-mail, appuyez sur **Log a Query** (« Enregistrer une demande »), remplissez **Subject** (« Objet »), qui l'a posée et les

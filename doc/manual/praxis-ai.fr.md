@@ -69,7 +69,7 @@ laquelle il s'agit. Répondez avec son nom ou son numéro.
 
 Les chiffres de la comptabilité indiquent la société et les jours sur lesquels ils portent. Si vous ne nommez aucune
 société, ils portent sur toutes vos sociétés ensemble. Si vous demandez ce que dit une loi ou un texte officiel,
-Praxis cite la phrase qui se trouve dans Learning (« Formation ») et donne le lien vers sa page. Il n'interprète pas
+Praxis cite la phrase qui se trouve dans Learning (« Apprendre ») et donne le lien vers sa page. Il n'interprète pas
 le texte.
 
 > **Tip:** Plus la question est précise, meilleure est la réponse. `Quelles factures échues en novembre ne

@@ -288,7 +288,7 @@ open: /support
 as: brice
 device: desktop
 do:
-  - click: text "The proforma PDF prints the wrong due date"
+  - click: :text-is("The proforma PDF prints the wrong due date"):visible
   - wait: dialog "The proforma PDF prints the wrong due date"
 crop: modal
 marks:
@@ -302,7 +302,7 @@ marks:
 open: /support
 as: brice
 do:
-  - click: text "The proforma PDF prints the wrong due date"
+  - click: :text-is("The proforma PDF prints the wrong due date"):visible
   - wait: dialog "The proforma PDF prints the wrong due date"
   - click: button "Rate the Fix"
   - wait: dialog "Rate This Resolution"

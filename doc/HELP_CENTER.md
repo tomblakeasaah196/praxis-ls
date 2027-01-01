@@ -393,7 +393,9 @@ It stands on the training-video tooling and does not copy it:
 - `scripts/video/ground.js` decides where it may run: **a development database on this machine,
   never a deployed site, never a real tenant**;
 - the scene's `prepare` pattern applies the Smart LS look through the product's own branding service,
-  creates the invented cast (`scripts/video/cast.js`) and loads the TEST sample data;
+  creates the invented cast (`scripts/video/cast.js`) and loads the TEST sample data. The sample borrows the
+  names of real companies, which the films keep: for the pictures they become invented ones
+  (`scripts/guide/names.js`), so a chapter writes the invented name. The next film's ground puts them back;
 - pictures are taken **in TEST**, where the sample data is;
 - a fixed clock, so a date in a picture is the same on every run: 01/12/2026 at 10:00, Douala
   (Africa/Douala). Dates on screen read day-first, as the product prints them;
@@ -1292,6 +1294,8 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
 - 01/01/2027 · JBS Praxis with the chat that brings the guide up to date (HLP-08) · `scripts/guide/practice-copy.sh`:
   the pictures' copy in a cloud session, on the pictures' own day (§6.1). Without it the sample data stopped at
   "The books have no month for 04/11/2026" from the first day of the year.
+- 01/01/2027 · JBS Praxis, same chat · No real company in a picture: the sample's borrowed names become invented ones
+  for the pictures (`scripts/guide/names.js`, §6.1). The sample data and the films keep theirs (decision D4 of 15/12/2026).
 
 ## 16 · Why the guide is a gate
 

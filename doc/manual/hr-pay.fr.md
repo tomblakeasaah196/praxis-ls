@@ -216,8 +216,8 @@ Personne n'est payé depuis cette page. Valider la paie demande l'argent aux Fin
 
 1. Ouvrez la paie validée.
 2. Lisez **Payment** (« Paiement ») : **To Pay** (« À payer »), **Asked of Finance** (« Demandé aux Finances »),
-   **Paid** (« Payé ») et **Not Asked Yet** (« Pas encore demandé »), puis chaque demande de décaissement avec
-   son numéro et où elle en est.
+   **Paid** (« Payé ») et **Not Asked Yet** (« Pas encore demandé »), puis chaque demande de décaissement et
+   où elle en est.
 3. S'il reste un montant **Not Asked Yet**, appuyez sur **Request Payment** (« Demander le paiement »), puis de
    nouveau sur **Request Payment** pour confirmer. Cela arrive quand la demande n'a pas pu être faite, ou a été
    rejetée.
@@ -750,8 +750,8 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 ```
 
 ```legend pay-validated
-1: Demande aux Finances ce qui ne l'est pas encore
-2: Ce qui a été demandé et ce qui est payé
+1: Ce qui a été demandé et ce qui est payé
+2: Si ce n'est pas zéro, demandez le paiement
 3: La liste de paie, ou l'annulation de cette paie
 ```
 

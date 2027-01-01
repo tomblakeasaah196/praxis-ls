@@ -554,7 +554,7 @@ the day before it starts. A row without a currency takes your base currency.
 
 ## Operating Standards {#mds-standards screen=/master/operating-standards}
 
-Operating Standards is one page for the lists every form picks from. A change here shows on every file,
+**Operating Standards** is one page for the lists every form picks from. A change here shows on every file,
 quotation and rate at once. Everyone can read them; only whoever holds the Operating Standards right can add to
 them and change them.
 
@@ -618,7 +618,7 @@ The ⓘ beside a list's name says what the list is for and where it is used. Eac
 | A container type needs a size: its rates are looked up by it. | **Size Key** is empty | Type it, such as `20` |
 | Say what one weighs in kilograms, more than 0. | **Kilograms in One** is empty or zero | Enter it, such as `1000` for a tonne |
 
-### Carriers and Authorities {#mds-carriers screen=/master/operating-standards?tab=carriers needs="MOD-84 view"}
+### Carriers and Authorities {#mds-carriers needs="MOD-84 view"}
 
 **Carriers & Authorities** lists who carries or handles the goods and who sets an official rate: these are
 the rows of the grids in [Expense Rates](#mds-rates). Choose a **Kind** to see one only: **Shipping Line**,

@@ -320,7 +320,7 @@ Les gravités, de la pire à la plus légère : **Hard Block** (« Bloqué »), 
      problème, ne demande que ce document ;
    - **Open** (« Ouvrir »), pour tout le reste, par exemple une date à corriger.
 3. Pour demander par e-mail, vérifiez à qui il part, cochez les **Documents** dont vous avez besoin, remplissez
-   **Due by** (« À fournir avant le ») s'il y a une date, lisez le message, et appuyez sur **Send Request**
+   **Due by (Optional)** (« À fournir avant le (facultatif) ») s'il y a une date, lisez le message, et appuyez sur **Send Request**
    (« Envoyer la demande »). Le contact répond à l'e-mail, et ce qu'il envoie revient sur la carte, avec
    **Approve** (« Approuver ») ou **Send Back** (« Renvoyer ») pour chaque fichier. Sans réponse, **Chase
    Again** (« Relancer ») prépare un rappel à relire avant l'envoi, une fois par jour au plus.
@@ -800,10 +800,17 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 ```
 
 ```legend ctl-approvals
-1: Combien attendent
+1: Appuyez sur un total pour ne voir que celles-là
 2: Ce qui attend
-3: L'étape atteinte
-4: Décide ici
+3: Qui a demandé
+4: L'ouvre pour être décidée
+```
+
+```legend ctl-approval-review
+1: Qui a demandé, et l'étape
+2: La page de la fiche
+3: Vous demande pourquoi
+4: Votre réponse
 ```
 
 ```legend ctl-chains
@@ -833,8 +840,8 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 ```legend ctl-users
 1: Ajoute une personne
 2: Les personnes retirées
-3: Leur accès
-4: Invitation, mot de passe, retrait
+3: Trouve une personne
+4: Appuyez sur une personne pour ouvrir sa page
 ```
 
 ```legend ctl-user-new
@@ -845,15 +852,16 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 ```
 
 ```legend ctl-user-access
-1: Enregistre les rôles sélectionnés
-2: Plus d'accès pour cette personne seule
-3: Donne un accès complet à tout
+1: Nom, e-mail et statut
+2: Invitation, mot de passe, retrait
+3: Enregistre les rôles sélectionnés
+4: Plus d'accès pour cette personne seule
 ```
 
 ```legend ctl-roles
 1: Crée un rôle
 2: Fourni par défaut ou le vôtre
-3: Ce que le rôle peut faire
+3: Appuyez sur un rôle pour ouvrir sa page
 ```
 
 ```legend ctl-role-page
@@ -865,8 +873,8 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 ```legend ctl-portal
 1: Un auditeur, jusqu'à un jour fixé
 2: Les accès clients attendent son activation
-3: Son nom, son e-mail et son dernier jour
-4: Renvoie l'invitation
+3: Si la personne s'est connectée
+4: Renvoie l'invitation, retire l'accès
 ```
 
 ```legend ctl-audit

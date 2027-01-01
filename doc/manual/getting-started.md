@@ -271,8 +271,9 @@ still rings for a new message or call. Practice work done in TEST is never poste
 In TEST, a banner across the top says **TEST MODE**. Press **Switch to live** in it to go back.
 
 If Praxis is open in more than one window, or in the installed app as well as a browser tab, each
-window stays in the one its banner shows. When you switch in one window, the others tell you so:
-reload a window to follow.
+window stays in the one it shows, also after a reload, an update or a locked screen. When you switch in one
+window, the others tell you so and do not change. Switch in each window you want to change. A new window opens in
+the last one you chose anywhere, and signing out starts every window again in LIVE.
 
 > **Important:** What you have typed and not saved can be lost when you switch, because Praxis reloads. Save it
 > first.

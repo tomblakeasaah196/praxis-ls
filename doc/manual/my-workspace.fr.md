@@ -2289,7 +2289,7 @@ avec le motif : corrigez-la de la même façon, puis appuyez de nouveau sur **Su
 | No payment requests yet (« Aucune demande de décaissement ») | Vous n'avez demandé aucun paiement. | Appuyez sur **New Payment Request** (« Nouvelle demande de décaissement »). |
 | No cash to account for (« Aucune avance à justifier ») | Vous ne détenez aucune avance. | Rien. |
 | No purchase requests yet (« Aucune demande d'achat ») | Vous n'avez demandé aucun achat. | Appuyez sur **New Purchase Request**. |
-| No file of yours is open (« Aucun de vos dossiers n'est ouvert ») | Vous n'êtes responsable d'aucun dossier ouvert et n'avez aucune tâche ouverte sur un dossier. | Choisissez **Overhead** (« Frais généraux »), ou demandez aux Finances d'émettre la demande pour le dossier. |
+| No operations files yet. (« Pas encore de dossiers d'opérations. ») | Vous n'êtes responsable d'aucun dossier ouvert et n'avez aucune tâche ouverte sur un dossier. | Choisissez **Overhead** (« Frais généraux »), ou demandez aux Finances d'émettre la demande pour le dossier. |
 | This file has no costing yet (« Ce dossier n'a pas encore de chiffrage ») | Le dossier n'a pas de budget : aucun argent ne peut y être demandé. | Demandez à la personne qui prépare le chiffrage du dossier de le créer. |
 | The costing is not approved yet (« Le chiffrage n'est pas encore approuvé ») | Le budget du dossier attend encore son approbation. | Vous pouvez faire la demande maintenant. Elle est payée une fois le chiffrage approuvé. |
 | How Is It Paid? (« Comment est-elle payée ? ») | Vous envoyez une demande sans **Disbursement Method**. | Choisissez-en un et appuyez sur **Save**. |

@@ -905,7 +905,7 @@ do:
 crop: modal
 marks:
   1: label "Copy From a Contact" | Start from somebody you already know
-  2: text "May Sign" | The papers this person may sign
+  2: checkbox "Quotations" | The papers this person may sign, one box each
 ```
 
 ```shot mdp-client-actions

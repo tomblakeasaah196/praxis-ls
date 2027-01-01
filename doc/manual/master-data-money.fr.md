@@ -187,8 +187,9 @@ Ses sections :
 
 **Edit** (« Modifier ») sur une ligne la modifie, et **Remove** (« Retirer ») la retire après confirmation.
 
-**Authorisation Letter** (« Lettre d'habilitation ») rédige la lettre pour la banque qui liste les signataires
-actifs, et l'ouvre. Elle attend l'approbateur de *Bank Letters* dans
+**Authorisation Letter** (« Lettre d'habilitation ») demande qui signe pour l'entreprise (**Signed for the
+Company By**, « Signé pour l'entreprise par », facultatif). Appuyez sur **Generate Letter** (« Générer la
+lettre ») : la lettre pour la banque qui liste les signataires actifs est rédigée et s'ouvre. Elle attend l'approbateur de *Bank Letters* dans
 [Control · Approval Chains](/control/approval-chains), qui la signe en l'approuvant. Elle reçoit alors son numéro
 et est rangée dans **Documents**. D'ici là, **Signatories** (« Signataires ») et **Documents** affichent **Bank
 Letter Waiting for Approval** (« Lettre à la banque en attente d'approbation »), avec **Open Letter** (« Ouvrir la

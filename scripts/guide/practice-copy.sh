@@ -47,7 +47,7 @@ packages() {
 }
 
 # Is this number still the copy's API or worker? The list can outlive them, and numbers are used again.
-ours() { tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null | grep -qE 'src/(server|jobs/workers)\.js'; }
+ours() { [ -r "/proc/$1/cmdline" ] && tr '\0' ' ' 2>/dev/null <"/proc/$1/cmdline" | grep -qE 'src/(server|jobs/workers)\.js'; }
 
 stop() {
   local p i
