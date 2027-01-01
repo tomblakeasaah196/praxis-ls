@@ -37,6 +37,10 @@ jest.mock("../../src/middleware/rbac", () => {
   };
 });
 
+jest.mock("../../src/services/documents/numbering.service", () => ({
+  ...jest.requireActual("../../src/services/documents/numbering.service"), companyToday: async () => "2026-09-14",
+}));
+
 const accRepo = require("../../src/modules/master/treasury_account/treasury_account.repo");
 const treasury360 = require("../../src/modules/master/treasury-360.service");
 const routes = require("../../src/modules/master/treasury_account/treasury_account.routes");
@@ -103,21 +107,18 @@ describe("GET /treasury-accounts/:id/lines", () => {
   });
 
   test("This month / This year start where the tiles' sums start", async () => {
-    const { mtd, ytd } = treasury360.periodStarts();
     await get("?period=mtd");
     await get("?period=ytd");
-    expect(queries[0].params[2]).toBe(mtd);
-    expect(queries[1].params[2]).toBe(ytd);
+    expect(queries[0].params[2]).toBe("2026-09-01");
+    expect(queries[1].params[2]).toBe("2026-01-01");
   });
 
-  test("periodStarts is the 1st of the month and 1 January, whatever the server's zone", () => {
-    // Local midnight on the 1st — the instant a UTC+1 server used to print as
-    // the last day of the previous month.
-    expect(treasury360.periodStarts(new Date(2026, 8, 1, 0, 0, 0))).toEqual({
+  test("periodStarts is the 1st of the month and 1 January of the day it is given", () => {
+    expect(treasury360.periodStarts("2026-09-01")).toEqual({
       mtd: "2026-09-01",
       ytd: "2026-01-01",
     });
-    expect(treasury360.periodStarts(new Date(2026, 0, 1, 0, 0, 0))).toEqual({
+    expect(treasury360.periodStarts("2026-01-01")).toEqual({
       mtd: "2026-01-01",
       ytd: "2026-01-01",
     });

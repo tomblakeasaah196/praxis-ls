@@ -5,6 +5,7 @@ const view = require("./template.view");
 const { logger } = require("../../../config/logger");
 const { sendPdf } = require("../../../shared/http/send-pdf");
 const { pendingApprovalFor } = require("../../workflow/pending-approval");
+const { withTurnToSign } = require("../../vault/signature_request/signature_request.turn");
 const factPapers = require("../../vault/document_signature/fact-papers");
 const paperLanguage = require("../../../services/documents/paper-language");
 const actor = (req) => req.user || { user_id: null };
@@ -81,7 +82,7 @@ module.exports = {
     // Whose turn it is, and whether the reader may answer it here.
     const turn = data.approval && data.approval.state === "WAITING" ? await pendingApprovalFor(req, data.ref) : null;
     const approval = turn ? { ...data.approval, ...turn } : data.approval;
-    res.json({ data: { ...data, approval, history: view.sortHistory([...data.history, ...mail]) } });
+    res.json({ data: await withTurnToSign(req, { ...data, approval, history: view.sortHistory([...data.history, ...mail]) }, data.ref) });
   }),
   /** A paper that was refused, or made before its kind was approved, goes to its approver. */
   askApproval: asyncHandler(async (req, res) =>

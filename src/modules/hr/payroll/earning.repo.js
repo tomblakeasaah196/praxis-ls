@@ -4,6 +4,8 @@
  */
 "use strict";
 
+const { companyToday } = require("../../../services/documents/numbering.service");
+
 module.exports = {
   /**
    * Create or update an earning keyed by source_ref. Returns the row, or null
@@ -28,7 +30,7 @@ module.exports = {
    * the first one after it whose run is not validated yet. A run that is only
    * computed still counts: recomputing it picks the earning up.
    */
-  async nextPayMonth(client, entityId, today = new Date()) {
+  async nextPayMonth(client, entityId, today = null) {
     const { rows } = await client.query(
       `SELECT to_char(m.month, 'YYYY-MM') AS code
          FROM generate_series(date_trunc('month', $2::date), date_trunc('month', $2::date) + interval '24 months', interval '1 month') AS m(month)
@@ -37,7 +39,7 @@ module.exports = {
            WHERE r.entity_id = $1 AND r.period_code = to_char(m.month, 'YYYY-MM')
              AND r.status IN ('VALIDATED','DISBURSED'))
         ORDER BY m.month LIMIT 1`,
-      [entityId, today],
+      [entityId, today || (await companyToday(client, entityId))],
     );
     return rows[0].code;
   },

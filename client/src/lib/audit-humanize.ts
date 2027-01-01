@@ -401,6 +401,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "debt.party_updated": { text: "You changed a lender or borrower", kind: "update" },
   "document_signature.disowned.lockout": { text: "Signing was locked after a signature was disowned", kind: "security", sensitive: true },
   "document_signature.next_link": { text: "The next signing link was ready to send", kind: "update" },
+  "document_signature.your_turn": { text: "A colleague was told it is their turn to sign", kind: "send" },
   "document_signature.otp_sent": { text: "A signing code was sent", kind: "send" },
   "document_signature.reconcile_review": { text: "A paper signature was sent for review", kind: "update" },
   "document_signature.copy_refused": { text: "A signed copy sent back by its signer was refused", kind: "update" },

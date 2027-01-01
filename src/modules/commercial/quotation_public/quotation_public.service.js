@@ -52,6 +52,7 @@ const { signingReady } = require("../../../services/signatures/tokens");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const DOC_TYPE = "QUOTATION";
 const entityRef = (id) => `quotation:${id}`;
@@ -62,7 +63,7 @@ async function resolve(c, token) {
   if (!token || String(token).length > 200) throw notFound();
   const row = await repo.byShareHash(c, tokenHash(token));
   if (!row || rules.linkState(row) !== "OPEN") throw notFound();
-  return row;
+  return { ...row, today: await companyToday(c, row.entity_id) };
 }
 
 /** Answering needs the offer open and in date (and not withdrawn by a newer version). */
@@ -178,9 +179,9 @@ async function answering(c, row, lang) {
   // that would fail; it is never read as "no e-signature", which would let a
   // named accept stand in for the signature the tenant asked for.
   if (cards.length && !signingReady()) {
-    return { open: true, signing: { available: false, unavailable: true, cards: [] }, decline_reasons: await declineReasons(c, langOf(lang)) };
+    return { open: true, signing: { available: false, unavailable: true, cards: [] }, decline_reasons: await declineReasons(c, langOf(lang), "QUOTATION") };
   }
-  return { open: true, signing: { available: cards.length > 0, cards }, decline_reasons: await declineReasons(c, langOf(lang)) };
+  return { open: true, signing: { available: cards.length > 0, cards }, decline_reasons: await declineReasons(c, langOf(lang), "QUOTATION") };
 }
 
 /** The status the reader is shown: a sent offer past its day reads Expired. */
@@ -362,7 +363,7 @@ async function startDecline(c, { token, fullName, lang = "en", tenantName = "" }
 async function decline(c, { token, reasonCode, note = null, fullName = null, code = null, ip = null, userAgent = null, lang = "en" }) {
   const row = await resolve(c, token);
   assertAnswerable(row);
-  const chosen = await chosenReason(c, reasonCode);
+  const chosen = await chosenReason(c, reasonCode, "QUOTATION");
   const by = await kit().decline(c, {
     row, id: row.quotation_id, me: await signerOf(c, row, { fullName }), code, reasonCode, note, ip, userAgent, lang: langOf(lang),
   });

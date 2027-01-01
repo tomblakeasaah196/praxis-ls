@@ -17,7 +17,7 @@
 import { useTranslation } from "react-i18next";
 import { tr } from "@/lib/i18n";
 import { Callout } from "@/components/ui/callout";
-import { Dialog } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/dialog";
 
 export function SignOutDialog({
   open,
@@ -42,44 +42,30 @@ export function SignOutDialog({
   const { t } = useTranslation();
 
   return (
-    <Dialog
+    <ConfirmDialog
       open={open}
       onClose={onClose}
+      onConfirm={onSignOut}
+      busy={busy}
       title={t("shell.signOutTitle")}
-      description={email?.trim() || undefined}
-      size="md"
-      footer={
+      about={email?.trim() || undefined}
+      confirmLabel={t("shell.signOut")}
+      cancelLabel={t("common.cancel")}
+      body={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="btn btn-outline h-9 rounded-md px-3 text-sm"
-          >
-            {t("common.cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={onSignOut}
-            disabled={busy}
-            className="h-9 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {t("shell.signOut")}
-          </button>
+          {onCall && (
+            <Callout tone="warn" className="mb-3">
+              {tr("You are on a call. Signing out ends it.")}
+            </Callout>
+          )}
+          {warning && (
+            <Callout tone="warn" className="mb-3">
+              {warning}
+            </Callout>
+          )}
+          <p className="text-sm text-muted-foreground">{t("shell.signOutKeeps")}</p>
         </>
       }
-    >
-      {onCall && (
-        <Callout tone="warn" className="mb-3">
-          {tr("You are on a call. Signing out ends it.")}
-        </Callout>
-      )}
-      {warning && (
-        <Callout tone="warn" className="mb-3">
-          {warning}
-        </Callout>
-      )}
-      <p className="text-sm text-muted-foreground">{t("shell.signOutKeeps")}</p>
-    </Dialog>
+    />
   );
 }

@@ -1177,6 +1177,19 @@ describe("the buttons of its worksheet", () => {
     expect(await behindTheDots()).toEqual(["Create Invoice Draft", "Views", "Download PDF", "Print"]);
   });
 
+  // The refusal went by in a message that said to wait for Operations, when the costing was missing (INV-52).
+  it("an invoice refused for its file says what the file lacks, with the way to it", async () => {
+    editorAt(quotation({ status: "ACCEPTED", sent_at: "2026-11-10T09:00:00Z" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    refuse.current = new ApiError("RECONCILIATION_UNSETTLED", "This file's costing is not approved yet.", 422, { dossier_id: "file-1", cause: "COSTING_NOT_APPROVED", costing_id: "c-1" } as never);
+    await behindTheDots();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Create Invoice Draft" }));
+    const said = await screen.findByRole("dialog", { name: "Create Invoice Draft" });
+    expect(within(said).getByText("This file cannot be invoiced yet")).toBeInTheDocument();
+    expect(within(said).getByRole("link", { name: "Open Its Costing" })).toHaveAttribute("href", "/costing/costing/c-1");
+    expect(screen.queryByText("Invoice draft created")).toBeNull();
+  });
+
   it("read by a role that changes nothing, it can still be opened and printed", async () => {
     editorAt(quotation(), {}, null, { "MOD-27": ["read"] });
     await screen.findByRole("heading", { name: /QT-2026-001/ });
@@ -1203,6 +1216,44 @@ describe("the buttons of its worksheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(at()).toBeUndefined();
     expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  // QUO-11: the green line stayed while an approved price was being changed, and the page then said only "Saved".
+  it("approved, a price being changed says before and after saving that the approval comes off", async () => {
+    editorAt(quotation({ approval_state: "APPROVED", our_signature: { name: "Ada Test", title: null, signed_at: "2026-12-26T10:00:00Z" } }), {}, "LINE");
+    expect(await screen.findByText("Approved and signed.")).toBeInTheDocument();
+    typeAPrice();
+    expect(await screen.findByText("Saving takes the approval off.")).toBeInTheDocument();
+    expect(screen.getByText(/it is a draft again, to be approved once more\. Our signature comes off it too\./)).toBeInTheDocument();
+    expect(screen.queryByText("Approved and signed.")).toBeNull();
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ approval_state: null });
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change It" }));
+    expect(await screen.findByText("Saved. The approval is off: send it for approval once more.")).toBeInTheDocument();
+    expect(screen.queryByText("Saving takes the approval off.")).toBeNull();
+    // Typed again: what it says of the last save is over.
+    fireEvent.change(screen.getByLabelText("Unit price of Road haulage"), { target: { value: "1200000" } });
+    expect(await screen.findByText("Not saved yet")).toBeInTheDocument();
+  });
+
+  it("says why it was declined in the reader's words, with what the client wrote", async () => {
+    editorAt(quotation({ status: "REJECTED", decline_reason: "Le prix est trop élevé: 10 %", decline: { label_en: "The price is too high", label_fr: "Le prix est trop élevé", note: "10 %" } }));
+    expect(await screen.findByText("The price is too high: 10 %")).toBeInTheDocument();
+  });
+
+  it("a draft nobody had approved is saved, and that is all there is to say", async () => {
+    editorAt(quotation(), {}, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    typeAPrice();
+    expect(screen.queryByText("Saving takes the approval off.")).toBeNull();
+    routes.current[`PATCH /quotations/${ID}`] = quotation();
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("a new version names the quotation it replaces, and opens it", async () => {
+    editorAt(quotation({ doc_number: null, version: 3, supersedes_id: "q-before", replaces: { quotation_id: "q-before", doc_number: "QT-2026-001", version: 2 } }));
+    expect(await screen.findByRole("link", { name: "Replaces QT-2026-001 v2" })).toHaveAttribute("href", "/sales/quotations/q-before");
   });
 
   it("with no line yet, Send for Approval says what is missing instead of being dead", async () => {

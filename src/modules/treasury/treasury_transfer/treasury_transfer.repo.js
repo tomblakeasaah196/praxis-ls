@@ -121,7 +121,7 @@ async function kpis(client) {
             count(*) FILTER (WHERE status = 'APPROVED')::int AS to_send,
             count(*) FILTER (WHERE status = 'IN_TRANSIT')::int AS in_transit,
             COALESCE(SUM(amount * COALESCE(sent_rate_to_xaf, 1)) FILTER (WHERE status = 'IN_TRANSIT'), 0)::numeric AS in_transit_value,
-            count(*) FILTER (WHERE status = 'RECEIVED' AND received_on >= date_trunc('month', CURRENT_DATE))::int AS received_this_month
+            count(*) FILTER (WHERE status = 'RECEIVED' AND received_on >= date_trunc('month', (SELECT company_today())))::int AS received_this_month
        FROM treasury_transfer`,
   );
   return {

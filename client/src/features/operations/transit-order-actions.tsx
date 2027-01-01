@@ -103,6 +103,8 @@ export function OrderActions({
   // Approved before approving gave the number (26/12/2026): it still asks for it.
   const approved = draft && !over && order.approval_state === "APPROVED";
   const unsigned = Boolean(order.awaits_our_signature);
+  // Somebody of ours may have signed already: a request can ask for a second one (SIG-10).
+  const myTurn = Boolean(order.your_turn_to_sign) && canSign("approve");
   const numbered = !draft && status !== "CANCELLED";
   const sent = Boolean(order.sent_at);
   // The client has it, by our email or by a request to sign of its own.
@@ -124,7 +126,7 @@ export function OrderActions({
   let next: WorksheetStep | null = null;
   if (approved) {
     if (may("ISSUED")) next = { label: paperWord("TRANSIT_ORDER", "issueLabel"), onSelect: () => void approval.onIssue(), loading: approval.busy };
-  } else if (unsigned) {
+  } else if (unsigned || myTurn) {
     if (canSign("approve")) next = { label: tr("Sign"), onSelect: () => setOpen("countersign") };
   } else if (draft && !over) {
     // Something is missing on it: filling that in is the step, not a dead button.
@@ -140,7 +142,7 @@ export function OrderActions({
   } else if (may("LODGED")) {
     next = { label: tr("Record Declaration"), onSelect: () => setOpen("lodge") };
   }
-  const paperIsNext = status === "ISSUED" && !unsigned && !(refusal && mayUnlock) && !(maySend && !out);
+  const paperIsNext = status === "ISSUED" && !unsigned && !myTurn && !(refusal && mayUnlock) && !(maySend && !out);
   const mayEdit = draft && !pending && !approved && !over && can("edit");
 
   return (
@@ -160,8 +162,10 @@ export function OrderActions({
             : null
       }
       more={[
-        maySend && (out || refusal || status !== "ISSUED") && { label: signedByClient ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
+        maySend && (out || refusal || myTurn || status !== "ISSUED") && { label: signedByClient ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
         onPaper && !paperIsNext && { label: tr("Client Signed on Paper"), onSelect: () => setOpen("signed") },
+        // Their signature comes first; the declaration, which is otherwise the step, can still be recorded.
+        myTurn && may("LODGED") && { label: tr("Record Declaration"), onSelect: () => setOpen("lodge") },
         status === "ISSUED" && !unsigned && canSign("create") && { label: tr("Send for Signature"), onSelect: () => setOpen("request") },
       ]}
       onHistory={() => setOpen("history")}

@@ -43,8 +43,10 @@ import {
 import { AcceptedCharges } from "./accepted-charges";
 import { AlreadyBilled } from "./already-billed";
 import { papersNamed } from "./billed-on";
-import { BillsNotReady, FileNotReady, LineBills } from "./invoice-bills";
-import { billsRefused, useFileNotReady, useInvoiceBills } from "./invoice-bills-data";
+import { FileNotReady } from "./file-not-ready";
+import { fileRefused, useFileNotReady, type FileHeldUp } from "./file-not-ready-data";
+import { BillsNotReady, LineBills } from "./invoice-bills";
+import { billsRefused, useInvoiceBills } from "./invoice-bills-data";
 import { QuotedAndReal } from "./quoted-and-real";
 import { saveTaxNumber, taxNumberError } from "./client-tax-number";
 import { ClientTaxNumberField } from "./client-tax-number-field";
@@ -448,7 +450,7 @@ export function InvoiceDraftForm({
           />
         </div>
 
-        <FileNotReady dossierId={dossierId} why={notReady} />
+        <FileNotReady file={notReady} />
         <AcceptedCharges dossierId={dossierId} lines={lines} setLines={setLines} />
         <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} vat={vat} />
 
@@ -504,6 +506,8 @@ export function InvoiceSubmitForm({
   const [billedSince, setBilledSince] = React.useState<Difference[] | null>(null);
   /** What opening each bill found as it was submitted: a damaged file, a password. */
   const [refusedBills, setRefusedBills] = React.useState<PackageBlocker[] | null>(null);
+  /** Its file's reconciliation, or its costing, was opened again since the draft was made. */
+  const [heldUp, setHeldUp] = React.useState<FileHeldUp | null>(null);
 
   React.useEffect(() => {
     if (!invoice) return;
@@ -512,6 +516,7 @@ export function InvoiceSubmitForm({
     setError(null);
     setBilledSince(null);
     setRefusedBills(null);
+    setHeldUp(null);
     setNiu("");
     setNiuRead(false);
   }, [invoice]);
@@ -560,6 +565,7 @@ export function InvoiceSubmitForm({
     if (niuError) return;
     setBusy(true);
     setError(null);
+    setHeldUp(null);
     try {
       if (noTaxNumber && niu.trim()) {
         toast.success(await saveTaxNumber(noTaxNumber, niu));
@@ -575,6 +581,7 @@ export function InvoiceSubmitForm({
       const bills = billsRefused(e);
       if (refused?.violations.length) setBilledSince(refused.violations);
       else if (bills) setRefusedBills(bills);
+      else if (fileRefused(e)) setHeldUp(fileRefused(e));
       else setError(chargeRefusal(e));
     } finally {
       setBusy(false);
@@ -605,6 +612,7 @@ export function InvoiceSubmitForm({
         {books && <BooksDayNotice books={books} onUse={setEntryDate} />}
         <NotReady title={tr("This invoice is not ready to submit")} needs={needs} onEdit={() => onEdit(id)} />
         <BillsNotReady invoiceId={id} blockers={billsLack} />
+        <FileNotReady file={heldUp} />
         {noTaxNumber && (
           <ClientTaxNumberField
             missing={noTaxNumber}
@@ -685,6 +693,8 @@ export function InvoiceEditForm({
   const [entityId, setEntityId] = React.useState("");
   const [lines, setLines] = React.useState<InvoiceLine[]>([blankInvLine()]);
   const vat = useInvoiceVat(entityId, open);
+  // Given a file here, or its file opened again since: either way it would be refused.
+  const notReady = useFileNotReady(open ? dossierId : "");
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -765,6 +775,7 @@ export function InvoiceEditForm({
             />
           </div>
 
+          <FileNotReady file={notReady} />
           <AcceptedCharges dossierId={dossierId} invoiceId={invoiceId} lines={lines} setLines={setLines} />
           <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} invoiceId={invoiceId} vat={vat} />
 

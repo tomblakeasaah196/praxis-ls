@@ -47,7 +47,7 @@ describe("the standard rate SQL — one definition for every reader", () => {
     expect(sql).toMatch(/er\.dictionary_item_id = di\.dictionary_item_id/);
     expect(sql).toMatch(/rate_provider_id IS NULL/);
     expect(sql).toMatch(/container_type_ref_id IS NULL/);
-    expect(sql).toMatch(/effective_from <= CURRENT_DATE/);
+    expect(sql).toMatch(/effective_from <= \(SELECT company_today\(\)\)/);
     expect(STANDARD_RATE_COLUMNS).toMatch(/sr\.rate AS default_price\b/);
   });
 

@@ -5,6 +5,7 @@ const { insertOne, updateOne, jsonbFields } = require("../../../shared/db/query-
 const { isSamePaper } = require("../party_document_type/party_document_type.twins");
 const { acrossTheWall } = require("../../../shared/db/viewer");
 const { sortable } = require("../../../shared/records/changed-at");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const FORM_JSON = ["declaration_eu", "declaration_other", "payment_note", "layout"];
 const APP_JSON = ["answers", "possible_matches", "form_snapshot"];
@@ -132,7 +133,8 @@ async function list(client, { status = null, entityId = null, sort } = {}) {
  * advisory lock, so two applications signed in the same second cannot read
  * the same last number.
  */
-async function nextRef(client, year = new Date().getFullYear()) {
+async function nextRef(client) {
+  const year = (await companyToday(client)).slice(0, 4);
   await client.query("SELECT pg_advisory_xact_lock(hashtext('client_application.ref'))");
   const prefix = `AO-${year}-`;
   const { rows } = await client.query(

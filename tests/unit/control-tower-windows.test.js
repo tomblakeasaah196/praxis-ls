@@ -44,7 +44,7 @@ test("what came in this month: posted receipts of the month only, and only when 
   const pages = () => db.calls.map((c) => c.sql).filter((sql) => /AS _total/.test(sql));
   await receivables.listReceipts(db, { month: "current" });
   expect(pages()[0]).toMatch(/r\.status = 'POSTED_LOCKED'/);
-  expect(pages()[0]).toMatch(/date_trunc\('month', CURRENT_DATE\)/);
+  expect(pages()[0]).toMatch(/date_trunc\('month', \(SELECT company_today\(\)\)\)/);
   await receivables.listReceipts(db, {});
   expect(pages()[1]).not.toMatch(/date_trunc/);
 });

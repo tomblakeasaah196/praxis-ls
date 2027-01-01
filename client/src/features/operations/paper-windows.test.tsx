@@ -170,6 +170,30 @@ describe("what a transit order offers", () => {
     expect(paperHint("TRANSIT_ORDER", { status: "ISSUED", awaits_our_signature: true })).toBe("Approved. It waits for our signature before it can go to the client.");
   });
 
+  /** Somebody of ours had signed already, so the page of the next one offered no Sign (SIG-10). */
+  it("offers Sign to the colleague whose turn it is, on both papers, and loses nothing else", async () => {
+    const mine = { your_turn_to_sign: true, our_signature: { name: "Ada Test", title: null, signed_at: "2026-12-26" } };
+    const { unmount } = show(<OrderActions order={{ ...ORDER, ...mine } as never} onEdit={() => {}} onChanged={() => {}} />, MANAGER);
+    expect(offered()[0]).toBe("Sign");
+    expect(await menu("Transit order actions")).toEqual(["Send to Client", "Client Signed on Paper", "Send for Signature", "Print", "History", "Cancel Order"]);
+    unmount();
+    show(<NoteActions note={{ ...NOTE, ...mine } as never} onEdit={() => {}} onChanged={() => {}} />, MANAGER);
+    expect(offered()[0]).toBe("Sign");
+    for (const kind of ["TRANSIT_ORDER", "DELIVERY_NOTE"] as const)
+      expect(paperHint(kind, { status: "ISSUED", your_turn_to_sign: true })).toBe("It is your turn to sign it. Read it, then sign it.");
+  });
+
+  it("the declaration of a signed order can still be recorded while a colleague's signature is waited for", async () => {
+    show(<OrderActions order={{ ...ORDER, status: "SIGNED", allowed_transitions: ["LODGED", "CANCELLED"], your_turn_to_sign: true } as never} onEdit={() => {}} onChanged={() => {}} />, MANAGER);
+    expect(offered()[0]).toBe("Sign");
+    expect(await menu("Transit order actions")).toContain("Record Declaration");
+  });
+
+  it("does not offer Sign to somebody who may not sign for the company", () => {
+    order({ your_turn_to_sign: true } as never);
+    expect(offered()).not.toContain("Sign");
+  });
+
   it("does not offer to send an order we have not signed", () => {
     order({ awaits_our_signature: true });
     expect(offered()).not.toContain("Send to Client");

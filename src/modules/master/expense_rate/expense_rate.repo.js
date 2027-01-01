@@ -141,7 +141,7 @@ async function vatNoteCandidates(c) {
        LEFT JOIN rate_provider rp ON rp.rate_provider_id = er.rate_provider_id
        LEFT JOIN dictionary_ref ct ON ct.ref_id = er.container_type_ref_id
       WHERE er.price_includes_vat = false
-        AND (er.effective_to IS NULL OR er.effective_to >= CURRENT_DATE)
+        AND (er.effective_to IS NULL OR er.effective_to >= (SELECT company_today()))
         AND er.note ~* '(t\\.?\\s?t\\.?\\s?c|vat|tva|taxes)'
       ORDER BY di.code, er.effective_from DESC`,
   );

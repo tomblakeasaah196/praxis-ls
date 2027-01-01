@@ -60,6 +60,8 @@ const ON_PAPER = "PRINT_SIGN";
 /** What a signature taken back says to whoever verifies an old copy. The reason
  *  the paper was opened again is ours, and is not said there. */
 const REPLACED = "The document was corrected after it was signed. A new version replaces it.";
+/** And why, when the paper itself is cancelled. */
+const CANCELLED = "The document was cancelled.";
 /** A signing request that can still be answered, or that a change left behind. */
 const OPEN_REQUEST = new Set(["DRAFT", "SENT", "PARTIALLY_SIGNED", "AMENDED"]);
 
@@ -196,12 +198,21 @@ function paperSignature({ docType, prefix, reason }) {
   /** The paper is opened again: our signature and the client's link stop speaking for it. */
   async function withdraw(client, { id, actor = {} }) {
     await engine().supersedeAll(client, { entityRef: ref(id), actor, reason: REPLACED });
+    await endRequests(client, { id, actor, reason: REPLACED });
+  }
+
+  /**
+   * Nobody is asked to sign it any more: not the client by their link, nor a
+   * colleague whose turn it was. What is signed stays signed. A paper that is
+   * cancelled ends them too (SIG-10): its page told the next one to sign it.
+   */
+  async function endRequests(client, { id, actor = {}, reason = CANCELLED }) {
     for (const r of await requests().list(client, { entityRef: ref(id) })) {
-      if (OPEN_REQUEST.has(r.status)) await requests().voidRequest(client, { id: r.request_id, reason: REPLACED, actor });
+      if (OPEN_REQUEST.has(r.status)) await requests().voidRequest(client, { id: r.request_id, reason, actor });
     }
   }
 
-  return { asked, awaited, confirm, filed, read, seal, used, withdraw };
+  return { asked, awaited, confirm, endRequests, filed, read, seal, used, withdraw };
 }
 
 module.exports = { paperSignature, OPEN_REQUEST, REPLACED };

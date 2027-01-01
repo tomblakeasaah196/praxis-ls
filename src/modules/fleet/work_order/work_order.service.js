@@ -4,6 +4,7 @@ const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { companyToday } = require("../../../services/documents/numbering.service");
 const recordNumber = require("../../../services/documents/record-number");
 const factPapers = require("../../vault/document_signature/fact-papers");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
@@ -43,7 +44,7 @@ module.exports = {
       throw new AppError("INVALID_TRANSITION", `Cannot move work order ${before.status} → ${status}`, 422);
     }
     const patch = { status };
-    if (status === "DONE") patch.closed_on = new Date();
+    if (status === "DONE") patch.closed_on = await companyToday(client);
     const row = await repo.update(client, id, patch);
     const entityRef = `work_order:${id}`;
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });

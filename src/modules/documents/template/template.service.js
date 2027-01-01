@@ -822,7 +822,7 @@ async function readRecord(client, docType, recordId, opts) {
   if (INVOICE_TYPE[docType]) {
     const { rows } = await client.query(
       `SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, ${CLIENT_ADDRESS_COLUMNS},
-              COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on, je.entry_date AS posted_on, orig.doc_number AS original_number,
+              COALESCE(je.entry_date, (SELECT company_today()))::text AS taxed_on, je.entry_date AS posted_on, orig.doc_number AS original_number,
               orig.family_order AS original_family_order, ${SHIPMENT_COLUMNS}
          FROM invoice i
          LEFT JOIN client_master cm ON cm.client_id = i.client_id

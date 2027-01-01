@@ -168,7 +168,7 @@ async function legalEntities(client) {
        FROM entity_registration
       WHERE entity_id = ANY($1::uuid[])
         AND number IS NOT NULL AND btrim(number) <> ''
-        AND (expires_on IS NULL OR expires_on >= CURRENT_DATE)
+        AND (expires_on IS NULL OR expires_on >= (SELECT company_today()))
       ORDER BY is_primary DESC, kind`,
     [ids],
   )).rows;
@@ -178,7 +178,7 @@ async function legalEntities(client) {
       WHERE entity_id = ANY($1::uuid[])
         AND is_active = true
         AND holder_type = 'PERSON'
-        AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+        AND (effective_to IS NULL OR effective_to >= (SELECT company_today()))
         AND (role IN ('DIRECTOR', 'LEGAL_REPRESENTATIVE')
              OR role_tags && ARRAY['DIRECTOR', 'LEGAL_REPRESENTATIVE']::text[])
       ORDER BY (role = 'LEGAL_REPRESENTATIVE') DESC, full_name`,

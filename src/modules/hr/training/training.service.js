@@ -42,6 +42,7 @@ const vault = require("../../vault/document_vault/document_vault.service");
 const transcription = require("../../../services/ai/transcription.service");
 const { parseDataUrl } = require("../../../utils/data-url");
 const { logger } = require("../../../config/logger");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "training", events });
 const ref = (id) => "training:" + id;
@@ -458,7 +459,7 @@ async function updateAttendee(client, { trainingId, attendeeId, patch = {}, acto
   const gainsCertificate = patch.certificate_vault_id && !before.certificate_vault_id;
   if (gainsCertificate && patch.certificate_issued_on === undefined && !before.certificate_issued_on) {
     // From the day of the session, like every other pass (HIR-07).
-    fields.certificate_issued_on = rules.sessionDate(training || {}, await timezoneOf(client)) || new Date().toISOString().slice(0, 10);
+    fields.certificate_issued_on = rules.sessionDate(training || {}, await timezoneOf(client)) || (await companyToday(client));
   }
   const issuedOn = fields.certificate_issued_on || patch.certificate_issued_on || before.certificate_issued_on;
   // Only when the certificate or its date is what changed: an expiry somebody
@@ -514,9 +515,10 @@ async function updateRequirement(client, { id, patch = {}, actor = {} }) {
  * `requirementApplies`, so the matching rule exists once and the screen can
  * apply the identical one when previewing a requirement before it is saved.
  */
-async function compliance(client, requirementId, { today = new Date() } = {}) {
+async function compliance(client, requirementId, { today = null } = {}) {
   const requirement = await repo.getRequirement(client, requirementId);
   if (!requirement) throw new AppError("NOT_FOUND", "Requirement not found", 404);
+  const on = today || (await companyToday(client));
   const rows = await repo.complianceRows(client, requirementId, { timeZone: await timezoneOf(client) });
   const people = rows
     .filter((r) => rules.requirementApplies(requirement, r))
@@ -535,7 +537,7 @@ async function compliance(client, requirementId, { today = new Date() } = {}) {
         }),
         attendedOn: r.attended_on,
         warnDays: requirement.warn_days,
-        today,
+        today: on,
       }),
     }));
   const tally = people.reduce((a, p) => ({ ...a, [p.status]: (a[p.status] || 0) + 1 }), {});
@@ -559,6 +561,7 @@ const expiringCertificates = async (client, q = {}) =>
  */
 async function mine(client, employeeId) {
   const timeZone = await timezoneOf(client);
+  const today = await companyToday(client);
   const rows = await repo.mine(client, employeeId);
   return rows.map((t) => {
     const attendedOn = rules.sessionDate(t, timeZone);
@@ -584,7 +587,7 @@ async function mine(client, employeeId) {
       is_upcoming: upcoming,
       valid_until: expiresOn,
       validity: t.attended
-        ? rules.complianceStatus({ expiresOn, attendedOn, warnDays: t.requirement_warn_days ?? 30 }).status
+        ? rules.complianceStatus({ expiresOn, attendedOn, warnDays: t.requirement_warn_days ?? 30, today }).status
         : null,
     };
   });

@@ -22,6 +22,7 @@ const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers")
 const { identityPrefix } = require("../../shared/db/identity-schema");
 const companyLetter = require("../../services/documents/company-letter");
 const { overdraftLimits } = require("../../shared/finance/overdraft-limit");
+const { companyToday } = require("../../services/documents/numbering.service");
 // treasury_account.repo is loaded lazily from load() so that the require graph
 // stays a DAG (this file lives in master/, its consumer is treasury_account/
 // two levels down, and pre-loading would circle).
@@ -47,23 +48,16 @@ async function _balances(client, accountCode, mtdDate, ytdDate) {
   };
 }
 
-
-
 /**
  * Where "This month" and "This year" start. One function for the tiles' sums
  * (`load`) and for the lines behind them (`movementLines`), so a drill-in opened on the
  * 1st of the month cannot list a different month from the one its tile added.
  *
- * Written from the calendar fields, not via `toISOString()`. The inline version
- * this replaced built LOCAL midnight on the 1st and then printed it in UTC — on
- * a server east of Greenwich (Douala is UTC+1) that is 23:00 the day before, so
- * "this month" quietly began on the last day of the previous one.
+ * `today` is the company's day (companyToday), never the server's: the server is
+ * still in the old month for the first hour of the new one in Douala.
  */
-function periodStarts(now = new Date()) {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  // An ISO day for a SQL parameter — never displayed.
-  return { mtd: `${y}-${m}-01`, ytd: `${y}-01-01` };
+function periodStarts(today) {
+  return { mtd: `${today.slice(0, 7)}-01`, ytd: `${today.slice(0, 4)}-01-01` };
 }
 
 /**
@@ -84,8 +78,7 @@ async function movementLines(client, { id, side = null, period = "all", q = {} }
   if (!acc) return null;
   if (!acc.coa_code) return { rows: [], total: 0 };
   const { limit, offset } = page(q);
-  const starts = periodStarts();
-  const from = period === "mtd" ? starts.mtd : period === "ytd" ? starts.ytd : null;
+  const from = ["mtd", "ytd"].includes(period) ? periodStarts(await companyToday(client, acc.entity_id))[period] : null;
   const { rows } = await client.query(
     "SELECT jl.line_id, jl.entry_id, jl.debit, jl.credit, jl.currency, jl.dossier_id, " +
     "       je.entry_date, je.entry_no, je.description, je.source_doc_ref, " +
@@ -172,7 +165,7 @@ async function _monthlySeries(client, accountCode) {
     "       COALESCE(SUM(jl.credit),0)::numeric AS credit_sum " +
     "  FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id " +
     " WHERE jl.account_code = $1 AND je.status = 'validated' " +
-    "   AND je.entry_date >= (CURRENT_DATE - INTERVAL '12 months') " +
+    "   AND je.entry_date >= ((SELECT company_today()) - INTERVAL '12 months') " +
     " GROUP BY 1 ORDER BY 1",
     [accountCode],
   );
@@ -279,7 +272,7 @@ async function load(client, { id, viewer = null }) {
 
   const code = acc.coa_code;
 
-  const { mtd: mtdDate, ytd: ytdDate } = periodStarts();
+  const { mtd: mtdDate, ytd: ytdDate } = periodStarts(await companyToday(client, acc.entity_id));
 
   // Consolidated balances in one query (Audit #17)
   const balances = code ? await _balances(client, code, mtdDate, ytdDate) : {
@@ -294,7 +287,7 @@ async function load(client, { id, viewer = null }) {
   const leaf = code ? await _leaf(client, code) : null;
   const custodian = await _custodian(client, acc.custodian_user_id);
   const verifier = await _verifier(client, acc.verified_by);
-  const documents = withRenewal(await accRepo.listDocuments(client, id));
+  const documents = withRenewal(await accRepo.listDocuments(client, id), await companyToday(client, acc.entity_id));
   const signatories = await accRepo.listSignatories(client, id);
   const timeline = await _timeline(client, id, 25);
   const unreconciledCount = await _unreconciledCount(client, id);
@@ -382,7 +375,7 @@ async function positions(client) {
     " WHERE t.is_active = true " +
     " ORDER BY t.kind, t.is_primary DESC, t.label",
   );
-  const { mtd, ytd } = periodStarts();
+  const { mtd, ytd } = periodStarts(await companyToday(client));
   // What each account has on its way out and in (Treasury transfers, 15550).
   const transit = await require("../treasury/treasury_transfer/treasury_transfer.repo").inTransitByAccount(client);
   const overdrafts = await overdraftLimits(client);

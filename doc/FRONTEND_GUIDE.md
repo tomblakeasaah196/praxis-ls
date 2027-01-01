@@ -676,9 +676,28 @@ Three rules for the copy, and they are the reason the ban is worth the trouble:
 2. **The buttons name the action.** `confirmLabel: "Delete conversation"`, not
    "OK". A person who reads only the buttons must still know what happens.
 3. **`destructive` for anything irreversible.** It carries the warning colour,
-   the warning glyph (so the tone is never colour alone — WCAG §1.4.1) and it
+   a sign on the road (so the tone is never colour alone — WCAG §1.4.1) and it
    defaults `dismissible` to `false`, so a click outside cannot half-answer a
    question about deleting something.
+
+#### Every question has its road
+
+The picture above a question is drawn by `<ConfirmDialog>` itself (owner, 01/01/2027): a truck where the work is
+now, and the end of the road is what the answer leads to. Pointing at a button plays that answer. **A question
+writes no code for it**: the verb of `confirmLabel` gives the word at the end, in both languages
+(`components/ui/road-outcome.ts`).
+
+| The button says                                | The road                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| a loss, `destructive` (Delete, Cancel, Reject) | a stop sign and a red end: **Deleted**                           |
+| anything else `destructive`                    | a warning sign, the truck goes on                                |
+| a step forward (Approve, Send, Publish)        | a tick and a green end: **Approved**                             |
+| Close or Leave Without Saving, Discard Changes | an unfinished road to **Saved**; Keep Editing is the main button |
+| any other verb                                 | a plain road, no word                                            |
+
+A new verb gets a line in `road-outcome.ts` and its French (`"Deleted_road"`: the `_road` form is masculine and
+short). For two places instead of an outcome, `<QuestionDialog road={…}>` takes a picture of its own, as LIVE and
+TEST do (`<EnvRoad>`). **LIVE is green and TEST is red**, everywhere.
 
 #### A window never loses what was typed in it
 
@@ -2210,8 +2229,9 @@ Opt-in on `<DataList>` / `<ListPage>`, because each costs something:
 ### 7.4 Motion budget
 
 **250ms for anything in the app**, enforced by `npm run check:motion`. Entrances are 120ms.
-The pre-auth `landing-*` / `login-*` surfaces, the Control Tower's lane dashes and a ringing
-call (`.call-ring-*`, gone the moment it is answered) are exempt by selector, each with a written reason in the script — add an exemption there if a surface
+The pre-auth `landing-*` / `login-*` surfaces, the Control Tower's lane dashes, a ringing
+call (`.call-ring-*`, gone the moment it is answered) and the road of a question (`.road-*`, which shows what an
+answer does and holds no button back) are exempt by selector, each with a written reason in the script — add an exemption there if a surface
 genuinely is the exception; do not raise the budget.
 
 `prefers-reduced-motion` is honoured globally in `index.css` and the gate asserts that rule is

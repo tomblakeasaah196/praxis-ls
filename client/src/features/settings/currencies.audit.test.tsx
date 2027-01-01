@@ -225,7 +225,7 @@ describe("C-04 / D3 the base currency", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Make USD the base currency?")).toBeInTheDocument();
     expect(within(dialog).getByText(/cannot change again/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Set as Base" }).className).toMatch(/bad-fill/);
+    expect(within(dialog).getByRole("button", { name: "Set as Base" }).className).toMatch(/bg-destructive/);
   });
 
   it("once an entry is posted, Set as Base is gone and the page says why", async () => {

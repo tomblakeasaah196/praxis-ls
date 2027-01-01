@@ -3,8 +3,8 @@
  *
  * The headline mirrors the DATA ENVIRONMENT. The mock hardcoded "Your network,
  * live." — which is a lie in TEST mode, where every figure on this page comes
- * from the sandbox schema. The accent word carries that, and takes the warning
- * colour in TEST so the page reads differently at a glance, matching the shell's
+ * from the sandbox schema. The accent word carries that, and takes the red
+ * of TEST so the page reads differently at a glance, matching the shell's
  * sandbox banner.
  *
  * `<h1>` lives here, and it is the page's only one (audit F13: ~116 of 117 pages
@@ -72,7 +72,7 @@ export function TowerHero({
           <span
             className={cn(
               "not-italic",
-              isTest ? "text-[rgb(var(--warn))]" : "text-primary-ink",
+              isTest ? "text-bad" : "text-primary-ink",
             )}
           >
             {isTest ? trc("test", "network") : trc("live", "network")}

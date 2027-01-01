@@ -292,10 +292,10 @@ async function latestRatesFromBase(client, base) {
     `SELECT DISTINCT ON (quote_code)
             quote_code, rate, as_of_date::text AS as_of_date, source, is_override
        FROM fx_rate_daily
-      WHERE base_code = $1 AND as_of_date <= CURRENT_DATE
+      WHERE base_code = $1 AND as_of_date <= (SELECT company_today())
       ORDER BY quote_code,
                (is_override AND source = 'manual'
-                 AND (released_at IS NULL OR (released_at AT TIME ZONE 'UTC')::date > CURRENT_DATE)) DESC,
+                 AND (released_at IS NULL OR (released_at AT TIME ZONE 'UTC')::date > (SELECT company_today()))) DESC,
                (is_override AND source = 'manual' AND released_at IS NOT NULL) ASC,
                as_of_date DESC, is_override DESC, fetched_at DESC`,
     [base],

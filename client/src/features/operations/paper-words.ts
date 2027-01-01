@@ -63,6 +63,7 @@ export const paperHint = (
     out_for_signature?: { names: string; at: string } | null;
     file_closed?: boolean;
     awaits_our_signature?: boolean;
+    your_turn_to_sign?: boolean;
     client_refusal?: object | null;
     proof?: deliveryProof.Standing;
     unlocked_at?: string | null;
@@ -74,6 +75,7 @@ export const paperHint = (
   if (paper.approval_state === "PENDING" && paper.approval) return approvalTurn(paper.approval);
   if (paper.client_refusal) return tr("The client did not sign it. Correct it and send it again: it keeps its number.");
   if (paper.status === "DRAFT" && paper.unlocked_at) return tr("Opened to be corrected. It keeps its number, and is approved and signed again.");
+  if (paper.your_turn_to_sign) return tr("It is your turn to sign it. Read it, then sign it.");
   if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
   // Numbered, so it was issued before: a correction brought it back.
   if (paper.status === "DRAFT" && paper.ref) return tr("Being corrected. It keeps its number, and is approved and signed again.");

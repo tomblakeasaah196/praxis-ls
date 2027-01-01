@@ -19,6 +19,7 @@ const { withMoneyLog } = require("../../../shared/observability/money-log");
 const fx = require("../../../shared/finance/foreign-currency");
 const { currenciesHeld } = require("../../../shared/finance/treasury-account");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const money = (v) => Number(v || 0).toFixed(2);
 
@@ -322,7 +323,7 @@ async function writeReversal(client, { entryId, reason, entryDate, actor, ip }) 
     currency: l.currency,
     fx_rate: l.fx_rate,
   }));
-  const on = entryDate || new Date().toISOString().slice(0, 10);
+  const on = entryDate || (await companyToday(client, original.entity_id));
   const reversal = await buildAndInsert(client, {
     journalId: original.journal_id,
     entityId: original.entity_id,
@@ -355,7 +356,10 @@ async function get(client, entryId) {
 }
 
 /** One page of entries plus the filter total, for `X-Total-Count`. */
-const listPaged = (client, query) => repo.listEntries(client, query);
+const listPaged = async (client, query) => {
+  const found = await repo.listEntries(client, query);
+  return { ...found, rows: await require("./journal_entry.sources").withPapers(client, found.rows) };
+};
 
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, query) => (await repo.listEntries(client, query)).rows;

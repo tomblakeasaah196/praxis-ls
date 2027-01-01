@@ -94,6 +94,8 @@ export type DocView = {
   signed_copy_id: string | null;
   /** Approved, and nobody has signed it for the company yet. */
   to_sign?: boolean;
+  /** A signing request names the reader, and everybody before them has signed. */
+  your_turn_to_sign?: boolean;
   /** The paper of something that has already happened: where its approval stands. Null when nobody has to approve it. */
   approval?: PaperApproval | null;
   module_key: string;

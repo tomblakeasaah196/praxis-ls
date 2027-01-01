@@ -7,6 +7,7 @@
  *   beforeEach(() => companyDay.read(c));
  *   companyDay.day(-3)          three days ago, as "YYYY-MM-DD"
  *   companyDay.clockAt("23:30") the same UTC day at that hour, until jest.useRealTimers()
+ *   companyDay.clock("2043-12-31T23:30:00Z")  that very moment
  *   companyDay.justAfterMidnight()  00:30 of that day in Douala, still the day before in UTC
  */
 const { todayOf } = require("../../../src/modules/dashboard/workspace/workspace.time");
@@ -33,4 +34,4 @@ function clock(now) {
 const clockAt = (utcTime) => clock(`${new Date().toISOString().slice(0, 10)}T${utcTime}:00Z`);
 const justAfterMidnight = () => clock(`${day(-1)}T23:30:00Z`);
 
-module.exports = { read, day, clockAt, justAfterMidnight };
+module.exports = { read, day, clock, clockAt, justAfterMidnight };

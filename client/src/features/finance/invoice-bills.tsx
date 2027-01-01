@@ -1,7 +1,6 @@
 /**
  * The supporting bills, as the invoice's own windows say them (BIL-05): under
- * each line of the worksheet, before it is submitted, and before a draft is
- * begun on a file that cannot be invoiced yet.
+ * each line of the worksheet, and before it is submitted.
  */
 import * as React from "react";
 import { AccessLink } from "@/components/ui/access-link";
@@ -10,7 +9,6 @@ import { Callout } from "@/components/ui/callout";
 import { money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { InvoiceCharge, InvoicePackage, PackageBlocker } from "@/lib/invoice-package-api";
-import { serverWords } from "@/lib/server-words";
 import { chargeEndingAt, type InvoiceLine } from "./invoice-lines";
 import { AddBillDialog } from "./supporting-bill-add";
 import { blockerText, supportingBillsPath } from "./supporting-bills-words";
@@ -70,24 +68,6 @@ export function BillsNotReady({ invoiceId, blockers }: { invoiceId: string; bloc
       {blockers.map((b) => (
         <p key={`${b.code}:${"doc_id" in b ? b.doc_id : b.dictionary_item_id}`}>{blockerText(b)}</p>
       ))}
-    </Callout>
-  );
-}
-
-/** Said as soon as the file is chosen, with the way to its reconciliation. */
-export function FileNotReady({ dossierId, why }: { dossierId: string; why: string | null }) {
-  if (!why) return null;
-  return (
-    <Callout
-      tone="warn"
-      title={tr("This file cannot be invoiced yet")}
-      action={
-        <AccessLink to={`/costing/reconciliation?dossier=${dossierId}`} className="btn-surface inline-flex h-8 items-center rounded-lg px-3 text-[13px] no-underline">
-          {tr("Open Its Reconciliation")}
-        </AccessLink>
-      }
-    >
-      {serverWords(why)}
     </Callout>
   );
 }

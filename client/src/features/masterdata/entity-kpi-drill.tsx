@@ -219,7 +219,7 @@ function JournalDrill({
     cells: [
       // E-08: the entry NUMBER a person reads off the ledger, never the first
       // eight characters of a UUID, which nobody can look up anywhere.
-      sourceDocument(j.source_doc_ref) || (j.entry_no != null ? `#${j.entry_no}` : "—"),
+      sourceDocument(j.source_paper || j.source_doc_ref) || (j.entry_no != null ? `#${j.entry_no}` : "—"),
       j.entry_date ? dateDmy(j.entry_date) : "—",
       j.description || "—",
       <Pill key="status" tone={String(j.status).toUpperCase() === "VALIDATED" ? "ok" : "mute"}>

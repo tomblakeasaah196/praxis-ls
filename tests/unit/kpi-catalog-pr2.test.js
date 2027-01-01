@@ -29,7 +29,7 @@ const clientAnswering = (answer) => ({
 
 const isDwell = (sql) => /is_target_lock/.test(sql);
 const isOccupancy = (sql) => /capacity_units/.test(sql);
-const isLate = (sql) => /eta < CURRENT_DATE/.test(sql);
+const isLate = (sql) => /eta < \(SELECT company_today\(\)\)/.test(sql);
 const isDocs = (sql) => /vehicle_compliance/.test(sql);
 const isWorkOrders = (sql) => /FROM work_order/.test(sql);
 
@@ -94,7 +94,7 @@ describe("zero vs null — counts (late_vs_eta, fleet_docs_expiring, work_orders
     let seen = "";
     await operations.values(clientAnswering((sql) => { if (isLate(sql)) seen = sql; return { n: 0 }; }), guards);
     expect(seen).toMatch(/status IN \('OPEN','IN_PROGRESS'\)/);
-    expect(seen).toMatch(/eta < CURRENT_DATE/);
+    expect(seen).toMatch(/eta < \(SELECT company_today\(\)\)/);
     expect(seen).toMatch(/ata IS NULL/);
     expect(seen).not.toMatch(/COALESCE/);
   });
@@ -102,8 +102,8 @@ describe("zero vs null — counts (late_vs_eta, fleet_docs_expiring, work_orders
   it("fleet_docs_expiring keeps lapsed documents in the count, as the drill's endpoint does", async () => {
     let seen = "";
     await fleet.values(clientAnswering((sql) => { if (isDocs(sql)) seen = sql; return { n: 0 }; }), guards);
-    expect(seen).toMatch(/expires_on <= CURRENT_DATE \+ 30/);
-    expect(seen).not.toMatch(/expires_on >= CURRENT_DATE/);
+    expect(seen).toMatch(/expires_on <= \(SELECT company_today\(\)\) \+ 30/);
+    expect(seen).not.toMatch(/expires_on >= \(SELECT company_today\(\)\)/);
   });
 });
 

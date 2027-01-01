@@ -32,6 +32,7 @@ const rules = require("./employees.papers.rules");
 const repo = require("./employees.papers.repo");
 const papers = require("./employees.papers.service");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -100,7 +101,7 @@ async function mine(client, employeeId, { today } = {}) {
   if (!employeeId) throw unlinked();
   const person = await repo.person(client, employeeId);
   if (!person) throw unlinked();
-  const now = day(today) || new Date().toISOString().slice(0, 10);
+  const now = day(today) || (await companyToday(client, person.entity_id));
   const docs = await repo.ownDocuments(client, employeeId);
   const reqs = await repo.requests(client, employeeId);
   const askedAgain = new Set(reqs.filter((r) => rules.OPEN_REQUEST.has(r.status)).map((r) => r.document_type_id));

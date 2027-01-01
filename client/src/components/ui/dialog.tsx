@@ -49,9 +49,12 @@ import { guardBack } from "@/lib/back-guard";
 import { fromNotice } from "@/lib/overlay";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
-import { XIcon, AlertTriangleIcon } from "@/components/ui/icons";
+import { XIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useOnTop } from "@/components/ui/on-top";
+import { OutcomeRoad, type RoadLean } from "@/components/ui/road-scene";
+import { roadOutcome } from "@/components/ui/road-outcome";
 import { TypedWindowProvider, useTypedWindow } from "@/lib/typed-window";
 
 export function Dialog({
@@ -71,6 +74,8 @@ export function Dialog({
   dirty,
   wrapTitle = false,
   overCall = false,
+  scene,
+  onOpenFocus,
 }: {
   open: boolean;
   /** Closes it. An outside press, Escape and the X come here once nothing typed
@@ -122,6 +127,15 @@ export function Dialog({
    * window and fills a phone: without this the dialog opened underneath it.
    */
   overCall?: boolean;
+  /**
+   * A QUESTION, not a form: the picture of what it leads to (road-scene.tsx)
+   * fills the top, the title and the text follow with no bands between them, and
+   * there is no X, because the way out is one of the two buttons. Use
+   * `<QuestionDialog>` or `<ConfirmDialog>`, which draw it.
+   */
+  scene?: React.ReactNode;
+  /** Where the cursor goes when it opens, when that is not its first control. */
+  onOpenFocus?: (e: Event) => void;
 }) {
   // `wide` (1152px) is for dialogs whose body is a WIDE TABLE rather than a
   // form. At `xl` (768px) a seven-column register scrolls horizontally inside a
@@ -141,7 +155,9 @@ export function Dialog({
         ? "max-w-3xl"
         : size === "lg"
           ? "max-w-2xl"
-          : "max-w-lg";
+          : scene
+            ? "max-w-lg sm:max-w-[28.75rem]"
+            : "max-w-lg";
 
   /* The drawer has its own width grammar — slimmer by default at every size,
    * because it is attached to an edge rather than floating in a field of
@@ -218,6 +234,57 @@ export function Dialog({
     else if (yes) onClose();
   };
 
+  const heading = (
+    <>
+      {/* Radix wires this to aria-labelledby. The old Modal duplicated
+          the text into aria-label instead, so the accessible name and
+          the visible heading were two separate strings that could drift. */}
+      {/* The ⓘ is a SIBLING of the title, never a child of it. Nested,
+          its aria-label joins the title's accessible name and the
+          dialog announces as "New Client About New Client" (and every
+          getByRole("dialog", { name }) in the suite stops matching). */}
+      <div className="flex min-w-0 items-center gap-1.5">
+        <RadixDialog.Title
+          className={cn(
+            scene ? "text-title font-semibold tracking-tight" : "text-h2 tracking-tight",
+            "break-words [text-wrap:balance]",
+            !wrapTitle && !scene && "sm:truncate",
+          )}
+        >
+          {title}
+        </RadixDialog.Title>
+        {description ? (
+          <InfoHint
+            label={typeof title === "string" ? tv("About {{title}}", { title }) : tr("About this window")}
+            side="bottom"
+            iconSize={15}
+            hiddenText={false}
+          >
+            {description}
+          </InfoHint>
+        ) : null}
+      </div>
+      {/*
+        THE SUBTITLE BECAME AN ⓘ (guide §3.17).
+
+        485 dialogs carried one of these, and a form's subtitle is read
+        at most once: by the time somebody opens New Service Type for
+        the second time, "A service you sell" is a line of grey text
+        between them and the first field, on every single open, forever.
+
+        `RadixDialog.Description` still renders, and still backs
+        aria-describedby, so the dialog announces exactly as it did to
+        a screen reader. It is only hidden from the EYE. That is the
+        whole trick: sr-only, not deleted.
+      */}
+      {description && (
+        <RadixDialog.Description className="sr-only">
+          {description}
+        </RadixDialog.Description>
+      )}
+    </>
+  );
+
   return (
     <TypedWindowProvider value={hold}>
     <RadixDialog.Root open={open} onOpenChange={(next) => !next && leave()}>
@@ -235,6 +302,7 @@ export function Dialog({
           onPointerDownOutside={(e) => (!dismissible || fromNotice(e)) && e.preventDefault()}
           onInteractOutside={(e) => (!dismissible || fromNotice(e)) && e.preventDefault()}
           onEscapeKeyDown={(e) => !dismissible && e.preventDefault()}
+          onOpenAutoFocus={onOpenFocus}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             const opener = openerRef.current;
@@ -248,14 +316,16 @@ export function Dialog({
             // `overflow-clip`, not hidden: only the body below scrolls. A hidden
             // box can still be scrolled by script or by focus, which pushed the
             // title out of the window and left its lower half empty.
-            "fixed z-50 flex w-full flex-col overflow-clip border bg-background shadow-[var(--shadow-l)]",
+            "fixed z-50 flex w-full flex-col overflow-clip border outline-none shadow-[var(--shadow-l)]",
+            scene ? "bg-card" : "bg-background",
             placement === "right"
               ? // Under the title bar, never at the top of the window: an installed
                 // window's own buttons sit over that corner (index.css, --titlebar-h).
                 cn("right-0 top-[var(--titlebar-h)] h-[calc(100dvh-var(--titlebar-h))] pt-[var(--below-titlebar-pad)]", drawerWidth)
               : // Centred, and never so tall that its top (and its close button)
                 // reaches up under the title bar and the window's buttons.
-                "left-1/2 -translate-x-1/2 bottom-0 max-h-[calc(100dvh-var(--titlebar-h)-0.5rem)] rounded-t-2xl sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100dvh-2*var(--titlebar-h)-1rem)] sm:-translate-y-1/2 sm:rounded-lg",
+                "left-1/2 -translate-x-1/2 bottom-0 max-h-[calc(100dvh-var(--titlebar-h)-0.5rem)] rounded-t-2xl sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100dvh-2*var(--titlebar-h)-1rem)] sm:-translate-y-1/2",
+            placement === "center" && (scene ? "sm:rounded-2xl" : "sm:rounded-lg"),
             placement === "center" && width,
             overCall && "z-[80]",
           )}
@@ -271,84 +341,59 @@ export function Dialog({
               )}
             />
           )}
-          <header
-            className={cn(
-              "flex shrink-0 items-start justify-between gap-4 border-b px-6 py-4",
-              accent === "bad" && "bg-bad-fill/[0.06]",
-              accent === "warn" && "bg-warn-fill/[0.06]",
-              accent === "ok" && "bg-ok-fill/[0.06]",
-            )}
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              {titleIcon}
-              <div className="min-w-0">
-              {/* Radix wires this to aria-labelledby. The old Modal duplicated
-                  the text into aria-label instead, so the accessible name and
-                  the visible heading were two separate strings that could drift. */}
-              {/* The ⓘ is a SIBLING of the title, never a child of it. Nested,
-                  its aria-label joins the title's accessible name and the
-                  dialog announces as "New Client About New Client" (and every
-                  getByRole("dialog", { name }) in the suite stops matching). */}
-              <div className="flex min-w-0 items-center gap-1.5">
-                <RadixDialog.Title
-                  className={cn(
-                    "text-h2 tracking-tight",
-                    "break-words [text-wrap:balance]",
-                    !wrapTitle && "sm:truncate",
-                  )}
-                >
-                  {title}
-                </RadixDialog.Title>
-                {description ? (
-                  <InfoHint
-                    label={typeof title === "string" ? tv("About {{title}}", { title }) : tr("About this window")}
-                    side="bottom"
-                    iconSize={15}
-                    hiddenText={false}
-                  >
-                    {description}
-                  </InfoHint>
-                ) : null}
+          {scene ? (
+            // The picture and the title scroll with the text: a question with a
+            // list in it keeps its two buttons on a small phone.
+            <div className={cn("min-h-0 flex-1 overflow-y-auto", bodyClassName)}>
+              {scene}
+              <div className="space-y-1.5 px-5 pb-1 pt-5 sm:px-6">
+                {heading}
+                {children}
               </div>
-              {/*
-                THE SUBTITLE BECAME AN ⓘ (guide §3.17).
-
-                485 dialogs carried one of these, and a form's subtitle is read
-                at most once: by the time somebody opens New Service Type for
-                the second time, "A service you sell" is a line of grey text
-                between them and the first field, on every single open, forever.
-
-                `RadixDialog.Description` still renders, and still backs
-                aria-describedby, so the dialog announces exactly as it did to
-                a screen reader. It is only hidden from the EYE. That is the
-                whole trick: sr-only, not deleted.
-              */}
-              {description && (
-                <RadixDialog.Description className="sr-only">
-                  {description}
-                </RadixDialog.Description>
+            </div>
+          ) : (
+            <>
+            <header
+              className={cn(
+                "flex shrink-0 items-start justify-between gap-4 border-b px-6 py-4",
+                accent === "bad" && "bg-bad-fill/[0.06]",
+                accent === "warn" && "bg-warn-fill/[0.06]",
+                accent === "ok" && "bg-ok-fill/[0.06]",
               )}
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                {titleIcon}
+                <div className="min-w-0">{heading}</div>
               </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {headerRight}
-              <RadixDialog.Close
-                aria-label={tr("Close")}
-                className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <XIcon width={18} height={18} />
-              </RadixDialog.Close>
-            </div>
-          </header>
+              <div className="flex shrink-0 items-center gap-2">
+                {headerRight}
+                <RadixDialog.Close
+                  aria-label={tr("Close")}
+                  className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  <XIcon width={18} height={18} />
+                </RadixDialog.Close>
+              </div>
+            </header>
 
-          <div
-            className={cn("flex-1 overflow-y-auto px-6 py-5 [--strip-top:-1.25rem]", bodyClassName)}
-          >
-            {children}
-          </div>
+            <div
+              className={cn("flex-1 overflow-y-auto px-6 py-5 [--strip-top:-1.25rem]", bodyClassName)}
+            >
+              {children}
+            </div>
+            </>
+          )}
 
           {footer && (
-            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-[color-mix(in_srgb,var(--muted)_60%,transparent)] px-6 py-3.5">
+            <footer
+              className={cn(
+                "flex shrink-0 gap-2",
+                scene
+                  ? // On a phone the main button, which is the last one, is on top.
+                    "flex-col-reverse px-5 pb-6 pt-4 sm:flex-row sm:justify-end sm:px-6"
+                  : "flex-wrap items-center justify-end border-t bg-[color-mix(in_srgb,var(--muted)_60%,transparent)] px-6 py-3.5",
+              )}
+            >
               {footer}
             </footer>
           )}
@@ -361,6 +406,7 @@ export function Dialog({
         dismissible={false}
         destructive
         overCall={overCall}
+        from={title}
         title={tr("Close without saving?")}
         body={tr("What you have entered in this window is not saved yet.")}
         confirmLabel={tr("Close Without Saving")}
@@ -370,6 +416,94 @@ export function Dialog({
       />
     )}
     </TypedWindowProvider>
+  );
+}
+
+/**
+ * QuestionDialog: a question and its two answers, under the road that shows where
+ * each one leads. `<ConfirmDialog>` is the one to reach for; this is what it and
+ * the LIVE and TEST question (env-switcher.tsx) are both made of.
+ *
+ * Pointing at an answer, or reaching it with the keyboard, plays it on the road.
+ * The cursor opens on the way OUT, whichever side it stands on: Enter pressed
+ * without reading never deletes anything. With something to fill in it opens on
+ * the window itself, one Tab before it, so a phone does not open its keyboard
+ * over the question.
+ */
+export type Answer = {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** `quiet-bad` is a plain button with the words in red: a loss that is not the main answer. */
+  look?: "main" | "plain" | "bad" | "ok" | "quiet-bad";
+};
+
+const LOOK = {
+  main: "default",
+  plain: "outline",
+  bad: "destructive",
+  ok: "confirm",
+  "quiet-bad": "outline",
+} as const;
+
+export function QuestionDialog({
+  road,
+  stay,
+  go,
+  children,
+  ...dialog
+}: {
+  road: (lean: RoadLean) => React.ReactNode;
+  /** The way out. */
+  stay: Answer;
+  /** Left out when the reader may not go ahead: only the way out is shown. */
+  go?: Answer;
+} & Omit<React.ComponentProps<typeof Dialog>, "footer" | "scene" | "onOpenFocus" | "accent" | "titleIcon" | "wrapTitle">) {
+  const [lean, setLean] = React.useState<RoadLean>("rest");
+  const stayRef = React.useRef<HTMLButtonElement | null>(null);
+  const opening = React.useRef(false);
+  const { open } = dialog;
+  React.useEffect(() => setLean("rest"), [open]);
+
+  const onOpenFocus = (e: Event) => {
+    const panel = e.currentTarget as HTMLElement;
+    e.preventDefault();
+    opening.current = true;
+    (panel.querySelector("input, textarea, [role=combobox]") ? panel : (stayRef.current ?? panel)).focus();
+    opening.current = false;
+  };
+
+  const button = (answer: Answer, to: "stay" | "go") => (
+    <Button
+      key={to}
+      ref={to === "stay" ? stayRef : undefined}
+      variant={LOOK[answer.look ?? "plain"]}
+      icon={null}
+      disabled={answer.disabled}
+      onClick={answer.onPress}
+      onPointerEnter={() => setLean(to)}
+      onPointerDown={() => setLean(to)}
+      onPointerLeave={() => setLean("rest")}
+      // The cursor put there by the window opening is nobody's answer.
+      onFocus={() => !opening.current && setLean(to)}
+      onBlur={() => setLean("rest")}
+      className={cn("h-11 rounded-md px-4 sm:h-10", answer.look === "quiet-bad" && "text-bad")}
+    >
+      {answer.label}
+    </Button>
+  );
+  const answers = go ? [button(stay, "stay"), button(go, "go")] : [button(stay, "stay")];
+
+  return (
+    <Dialog
+      {...dialog}
+      onOpenFocus={onOpenFocus}
+      scene={road(lean)}
+      // The main button is the last one, which a phone puts on top.
+      footer={stay.look === "main" ? answers.reverse() : answers}
+    >
+      {children}
+    </Dialog>
   );
 }
 
@@ -410,6 +544,8 @@ export function ConfirmDialog({
   dismissible,
   size,
   overCall,
+  about,
+  from,
 }: {
   open: boolean;
   onClose: () => void;
@@ -438,60 +574,39 @@ export function ConfirmDialog({
   size?: "md" | "lg";
   /** Asked from a call's screen: see `Dialog.overCall`. */
   overCall?: boolean;
+  /** Read once, behind the ⓘ beside the title: see `Dialog.description`. */
+  about?: string;
+  /** The window or the page that is not saved yet, named at the start of the road. */
+  from?: string;
 }) {
+  const outcome = roadOutcome(confirmLabel, destructive);
+  // Work that is not saved yet: keeping it is the main button (owner, 01/01/2027).
+  const unsaved = outcome.end === "unsaved";
   return (
-    <Dialog
+    <QuestionDialog
       open={open}
       onClose={onClose}
       title={title}
+      description={about}
       dismissible={dismissible}
       size={size}
       overCall={overCall}
-      wrapTitle
-      titleIcon={
-        destructive ? (
-          <span
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bad-fill/12 text-bad"
-            aria-hidden
-          >
-            <AlertTriangleIcon width={18} height={18} />
-          </span>
-        ) : undefined
-      }
-      accent={destructive ? "bad" : undefined}
-      footer={
-        <>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="btn btn-outline h-9 rounded-md px-3 text-sm"
-          >
-            {cancelLabel}
-          </button>
-          {onConfirm && (
-            <button
-              type="button"
-              onClick={onConfirm}
-              disabled={busy || confirmDisabled}
-              className={cn(
-                "h-9 rounded-md px-3 text-sm font-semibold text-white transition-opacity disabled:opacity-50",
-                destructive
-                  ? "bg-[rgb(var(--bad-fill))] shadow-[var(--shadow-s)] hover:bg-[rgb(var(--bad))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--bad))]"
-                  : "bg-primary",
-              )}
-            >
-              {busy ? tr("Working…") : confirmLabel}
-            </button>
-          )}
-        </>
+      road={(lean) => <OutcomeRoad outcome={outcome} from={from} lean={busy ? "go" : lean} />}
+      stay={{ label: cancelLabel, onPress: onClose, disabled: busy, look: unsaved ? "main" : "plain" }}
+      go={
+        onConfirm && {
+          label: busy ? tr("Working…") : confirmLabel,
+          onPress: onConfirm,
+          disabled: busy || confirmDisabled,
+          look: unsaved ? "quiet-bad" : destructive ? "bad" : "main",
+        }
       }
     >
       {typeof body === "string" ? (
-        <p className="text-sm text-muted-foreground">{body}</p>
+        <p className="text-pretty text-sm text-muted-foreground">{body}</p>
       ) : (
-        body
+        body && <div className="pt-1.5 text-sm">{body}</div>
       )}
-    </Dialog>
+    </QuestionDialog>
   );
 }

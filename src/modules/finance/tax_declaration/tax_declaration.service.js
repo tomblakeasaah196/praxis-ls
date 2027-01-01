@@ -21,6 +21,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { dayFirst } = require("../../../shared/date/day-first");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 async function vatReturn(client, filters) {
   const rows = await statementsRepo.trialBalance(client, filters);
@@ -268,7 +269,7 @@ async function submitHeld(client, { id, filedRef = null, actor = {} }) {
   if (["DRAFT", "COMPUTED"].includes(before.status)) throw new AppError("RETURN_NOT_APPROVED", "This return is not approved yet. It is filed once somebody has approved it.", 409);
   if (before.status !== "APPROVED") throw new AppError("BAD_STATE", "This return is already filed.", 409);
   await assertCoveredOnce(client, before);
-  const row = await repo.setStatus(client, id, { status: "FILED", filed_on: new Date().toISOString().slice(0, 10), filed_ref: filedRef });
+  const row = await repo.setStatus(client, id, { status: "FILED", filed_on: await companyToday(client, before.entity_id), filed_ref: filedRef });
   await emitEvent(client, { eventTypeKey: "tax_declaration.filed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + id, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.filed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + id, before, after: row });
   return row;

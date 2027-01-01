@@ -24,14 +24,14 @@
 
 const IDENT = /^[a-z_][a-z0-9_]*$/i;
 /** Only a parameter ("$3") or today: this is built into SQL. */
-const DAY = /^(\$\d+|CURRENT_DATE)$/;
+const DAY = /^(\$\d+|\(SELECT company_today\(\)\))$/;
 
 /**
  * Joins a dictionary item to the VAT code of its own sale rule.
  * Usage: `FROM dictionary_item di ${saleVatJoin("di", { day: "$3" })}`, then
  * select `${SALE_VAT_COLUMNS}`. NULL when the charge names none.
  */
-function saleVatJoin(itemAlias = "di", { day = "CURRENT_DATE", alias = "svat" } = {}) {
+function saleVatJoin(itemAlias = "di", { day = "(SELECT company_today())", alias = "svat" } = {}) {
   if (!IDENT.test(itemAlias) || !IDENT.test(alias)) throw new Error("saleVatJoin: bad alias");
   if (!DAY.test(day)) throw new Error("saleVatJoin: bad day");
   return `LEFT JOIN LATERAL (
@@ -71,7 +71,7 @@ async function companySalesVat(client, { entityId = null, onDate = null } = {}) 
   // A sheet priced before anyone named a company is priced for the main one.
   const company = entityId || (await require("../../modules/master/corporate_entity/corporate_entity.repo").mainEntityId(client));
   const { rows } = await client.query(
-    `WITH day AS (SELECT COALESCE($2::date, CURRENT_DATE) AS d),
+    `WITH day AS (SELECT COALESCE($2::date, (SELECT company_today())) AS d),
           reg AS (
             SELECT etr.jurisdiction_id, etr.country_code, etr.regime, etr.is_primary, etr.created_at,
                    (etr.is_active AND (etr.deregistered_on IS NULL OR etr.deregistered_on >= day.d)) AS in_force

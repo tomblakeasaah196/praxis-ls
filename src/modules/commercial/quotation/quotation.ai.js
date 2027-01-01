@@ -5,6 +5,7 @@ const validator = require("./quotation.validator");
 const sending = require("./quotation.send");
 const proForma = require("./quotation.pro-forma");
 const { margins, WINDOWS, STATUSES } = require("./quotation.margins");
+const { refusals } = require("./quotation.refusals");
 const { asks, idFrom, word, oneOf } = require("../../../services/ai/read-facts");
 module.exports = {
   entity: "quotation", module_key: "MOD-27", screens: [],
@@ -12,6 +13,8 @@ module.exports = {
     { key: "list_quotations", service: (c, p) => service.list(c, p), permission: { module: "MOD-27", action: "view" }, describe: "List quotations (filter status/client/operations file)." },
     { key: "list_quotation_decline_reasons", service: (c) => service.declineReasons(c), permission: { module: "MOD-27", action: "view" }, describe: "The reasons a client may decline a quotation for (reason_code, label_en, label_fr): the same list the public link offers. Use one with decline_quotation." },
     { key: "get_quotation", service: (c, p) => service.get(c, p.id || p), permission: { module: "MOD-27", action: "view" }, describe: "Get a quotation with lines + totals, the quote request it answers and the costing it was priced from. costing.notes is what our own people wrote on that costing: internal, never to be put in anything a client reads. loss_reason is why it was sent for approval at or below cost, when it was. own_costs is what its costing counted and the client is not billed. exchange, on one in another currency, is what one unit is worth in francs on its invoice: fixed once it is sent, today's rate before that." },
+    // Counted without its amounts: who may see money is asked of a screen, not here.
+    { key: "quotation_refusals", service: (c, p) => refusals(c, { months: p.months }), schema: asks({ months: oneOf(WINDOWS.map(String), "How many months back, 12 when left out").optional() }), permission: { module: "MOD-27", action: "view" }, describe: "Why clients refuse our quotations: how many were declined over the period and how many for each reason (label_en, label_fr), most frequent first. A reason_code of null is a refusal with no reason recorded. The amounts are on the Quotations page, under Declined. months: 3, 6, 12 (default) or 24." },
     // One property, `margin`, holding everything (dossier_reconciliation.ai does
     // the same): the runner masks by property name, so a person whose role hides
     // margins gets null for the whole report rather than its parts.

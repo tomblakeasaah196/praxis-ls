@@ -34,6 +34,11 @@ describe("what is read", () => {
     }
   });
 
+  // Whoever approves it read the reason on the invoice's own page alone (BIL-17).
+  it("reads why an invoice differs from the quotation, and nothing when nobody had to say", () => {
+    expect(facts.buildSql("invoice")).toContain(`NULLIF(btrim(t.pricing_override_reason), '') AS "off_quotation"`);
+  });
+
   it("names a costing by its client and its file, or by who asked and the request while there is no file (E2E-112)", () => {
     const sql = facts.buildSql("costing");
     expect(sql).toMatch(/JOIN dossier_visible d ON d\.dossier_id = t\.dossier_id/);

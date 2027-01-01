@@ -106,6 +106,8 @@ export type RecordFacts = {
   request?: string;
   no_request?: string;
   no_request_note?: string;
+  /** Why an invoice differs from the quotation the client accepted, as its author wrote it. */
+  off_quotation?: string;
 };
 
 /** The three papers kept as invoices. An invoice for approval is "Invoice", as its screen says. */
@@ -175,9 +177,11 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 
 /** The document behind a ledger entry: "treasury_transfer:TR-0002" is "Treasury transfer TR-0002". An id names
- *  nothing to a person, so then only the kind is said. A number that came without its kind is shown as it is. */
+ *  nothing to a person, so then only the kind is said. A number that came without its kind is shown as it is, and a
+ *  bank line with no reference of its own is its statement's (reconciliation.service.js writes "STMT-" and an id). */
 export function sourceDocument(ref?: string | null): string {
   const text = String(ref || "");
+  if (/^STMT-/.test(text) && ID.test(text.slice(5))) return trc("Bank statement", "state");
   if (!/^[a-z_]+:./.test(text)) return text;
   const number = text.slice(text.indexOf(":") + 1);
   return ID.test(number) ? recordKind(text) : `${recordKind(text)} ${number}`;

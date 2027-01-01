@@ -580,7 +580,7 @@ async function run(c, plan, meta, { dryRun = false } = {}) {
     if (e) {
       snapshot.employee = scrub(e);
       await c.query(
-        `UPDATE employee SET status = 'TERMINATED', terminated_on = COALESCE(terminated_on, CURRENT_DATE),
+        `UPDATE employee SET status = 'TERMINATED', terminated_on = COALESCE(terminated_on, (SELECT company_today())),
                 termination_reason = COALESCE(termination_reason, $2), updated_at = now()
           WHERE employee_id = $1`,
         [e.employee_id, `Removed by Praxis LS on the CEO's approval (${meta.ref}).`],
@@ -670,7 +670,7 @@ async function runEmployeeOnly(c, plan, meta, { dryRun }) {
   const { rows: [before] } = await c.query("SELECT * FROM employee WHERE employee_id = $1", [id]);
   if (!before) throw new AppError("NOT_FOUND", "Person not found", 404);
   await c.query(
-    `UPDATE employee SET status = 'TERMINATED', terminated_on = COALESCE(terminated_on, CURRENT_DATE),
+    `UPDATE employee SET status = 'TERMINATED', terminated_on = COALESCE(terminated_on, (SELECT company_today())),
             termination_reason = COALESCE(termination_reason, $2), updated_at = now()
       WHERE employee_id = $1`,
     [id, `Removed by Praxis LS on the CEO's approval (${meta.ref}).`],

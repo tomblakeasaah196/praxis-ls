@@ -91,11 +91,13 @@ function grouped(value, lang, separator = NBSP) {
 /** `1.5` → `1,5` in French. */
 const decimal = (n, lang) => (lang === "fr" ? String(n).replace(".", ",") : String(n));
 
+const CFA = { en: ["CFA franc", "CFA francs"], fr: ["franc CFA", "francs CFA"] };
+/** One of it, and several. */
 const CURRENCY_WORDS = {
-  XAF: { en: "CFA francs", fr: "francs CFA" },
-  XOF: { en: "CFA francs", fr: "francs CFA" },
-  EUR: { en: "euros", fr: "euros" },
-  USD: { en: "US dollars", fr: "dollars américains" },
+  XAF: CFA,
+  XOF: CFA,
+  EUR: { en: ["euro", "euros"], fr: ["euro", "euros"] },
+  USD: { en: ["US dollar", "US dollars"], fr: ["dollar américain", "dollars américains"] },
 };
 
 /** `250000, XAF` → `two hundred fifty thousand CFA francs`. */
@@ -105,10 +107,10 @@ function amountInWords(value, currency, lang) {
   // The kit is the one implementation of numbers in words the invoices and
   // POs print, so the contract and the payslip can never spell a figure two
   // ways. Required lazily: nothing else in this module needs the kit.
-  const { words, wordsWithUnit } = require("../../../../services/documents/templates/kit");
+  const { words, wordsWithUnit, unitFor } = require("../../../../services/documents/templates/kit");
   const l = lang === "fr" ? "fr" : "en";
   const body = words(Math.round(n), l, 0).toLowerCase();
-  const unit = (CURRENCY_WORDS[currency] || {})[l] || currency || "";
+  const unit = unitFor(n, (CURRENCY_WORDS[currency] || {})[l] || currency || "", l);
   return wordsWithUnit(body, unit, l).trim();
 }
 

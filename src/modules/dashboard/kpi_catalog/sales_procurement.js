@@ -98,7 +98,7 @@ async function values(client, { num, count }) {
   out.pipeline_won = await num(
     client,
     "SELECT COALESCE(SUM(estimated_value), 0) n FROM quote_request " +
-      "WHERE stage = 'WON' AND settled_at >= date_trunc('month', CURRENT_DATE)",
+      "WHERE stage = 'WON' AND company_today(settled_at) >= date_trunc('month', (SELECT company_today()))",
   );
   out.quote_requests_open = await count(
     client,

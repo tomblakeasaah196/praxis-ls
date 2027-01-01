@@ -39,6 +39,7 @@ const { inFrancs } = require("./dossier_reconciliation.rules");
 const { AppError } = require("../../../utils/errors");
 const k = require("../../../services/documents/templates/kit");
 const { moneyText } = require("../../../shared/text/figures");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const MODULE = events.MODULE;
 const DOC = "RECONCILIATION_STATEMENT";
@@ -154,7 +155,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
 
   return {
     number,
-    date: new Date().toISOString().slice(0, 10),
+    date: await companyToday(client, head.entity_id),
     dossier_ref: head.ref || null,
     dossier_title: head.title || null,
     entity_id: head.entity_id || null,

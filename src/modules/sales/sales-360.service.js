@@ -39,6 +39,7 @@
 
 const { AppError } = require("../../utils/errors");
 const mailVisibility = require("../mail/triage/visibility");
+const { companyToday } = require("../../services/documents/numbering.service");
 const costingRequests = () => require("../costing/costing_request/costing_request.service");
 const { quotePorts } = require("@praxis/shared");
 
@@ -196,7 +197,7 @@ async function leadQuotations(c, lead, canSee) {
       LIMIT $3`,
     [lead.lead_id, lead.client_id || null, LIMIT],
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await companyToday(c);
   return rows.map((r) => {
     const until = r.valid_until ? String(r.valid_until instanceof Date ? r.valid_until.toISOString() : r.valid_until).slice(0, 10) : null;
     return {

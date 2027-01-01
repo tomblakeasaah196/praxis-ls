@@ -100,6 +100,16 @@ const DEPOSIT_STATE = `(SELECT CASE WHEN COUNT(*) = 0 THEN 'TO_ASK' WHEN bool_or
          FROM (SELECT di.amount, COALESCE((SELECT SUM(adv.amount) FROM advance adv WHERE adv.deposit_invoice_id = di.deposit_invoice_id AND ${standsSql("adv")}), 0) AS received
                  FROM deposit_invoice di WHERE di.quotation_id = q.quotation_id AND di.cancelled_at IS NULL) dep)`;
 
+/** Refused on or after that day, in the company's own time. One from before the day was kept counts at the day it was sent. */
+const refusedSince = (day, zone) => `COALESCE(q.answered_at, q.sent_at, q.created_at) >= (${day}::date)::timestamp AT TIME ZONE ${zone}`;
+
+/**
+ * What an offer was refused for. Before a quotation had reasons of its own
+ * (16740), "Another reason" was the one of any paper: the same answer, so the
+ * two are one line, not two that read alike.
+ */
+const REFUSED_FOR = "CASE q.decline_reason_code WHEN 'DECLINE_OTHER' THEN 'QUOTATION_OTHER' ELSE q.decline_reason_code END";
+
 /** The list's filters, shared by its rows and its totals so the two cannot differ. */
 function listFilters(q, params) {
   const wh = [];
@@ -107,6 +117,13 @@ function listFilters(q, params) {
   // The accepted ones, each of which prints as a pro forma (Billing, Pro Formas).
   if (q.pro_forma) wh.push("q.status IN ('ACCEPTED', 'CONVERTED')");
   if (q.deposit_state) { params.push(q.deposit_state); wh.push(`${DEPOSIT_STATE} = $${params.length}`); }
+  // One reason of the refusals summary: what it counts is what is listed.
+  if (q.reason && q.refused) {
+    params.push(q.refused.since, q.refused.timeZone);
+    wh.push("q.status = 'REJECTED'", refusedSince(`$${params.length - 1}`, `$${params.length}`));
+    if (q.reason === "NONE") wh.push("q.decline_reason_code IS NULL");
+    else { params.push(String(q.reason)); wh.push(`${REFUSED_FOR} = $${params.length}`); }
+  }
   if (q.client_id) { params.push(q.client_id); wh.push("q.client_id = $" + params.length); }
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("q.dossier_id = $" + params.length); }
   if (q.costing_id) { params.push(q.costing_id); wh.push("q.costing_id = $" + params.length); }
@@ -200,6 +217,24 @@ async function marginRows(client, { since, timeZone }) {
        LEFT JOIN service_type st ON st.service_type_id = COALESCE(d.service_type_id, qr.service_type_id)${FIGURES_JOIN}
       WHERE COALESCE(q.sent_at, q.created_at) >= ($1::date)::timestamp AT TIME ZONE $2
         AND ${COUNTS_ONCE} AND f.line_count > 0`,
+    [since, timeZone],
+  );
+  return rows;
+}
+
+/**
+ * The refusals since a day, one row per reason and currency, with the words of
+ * the reason. One with no reason recorded has no code. A version refused and
+ * then revised counts: the client did say no to it, and why.
+ */
+async function refusalRows(client, { since, timeZone }) {
+  const { rows } = await client.query(
+    `SELECT ${REFUSED_FOR} AS reason_code, r.label_en, r.label_fr, q.currency,
+            COUNT(*)::int AS quotations, COALESCE(SUM(q.total_ttc), 0) AS total
+       FROM quotation q
+       LEFT JOIN signature_reason r ON r.reason_code = ${REFUSED_FOR}
+      WHERE q.status = 'REJECTED' AND ${refusedSince("$1", "$2")}
+      GROUP BY 1, r.label_en, r.label_fr, q.currency`,
     [since, timeZone],
   );
   return rows;
@@ -502,6 +537,13 @@ async function openRevisionOf(client, quotationId) {
   return rows[0] ? rows[0].quotation_id : null;
 }
 
+/** The quotation a new version replaces, by the number its client knows it by. */
+async function replacedBy(client, supersedesId) {
+  if (!supersedesId) return null;
+  const { rows } = await client.query("SELECT quotation_id, doc_number, version FROM quotation WHERE quotation_id = $1", [supersedesId]);
+  return rows[0] || null;
+}
+
 /** The highest version number in this quotation's chain, walking back through supersedes_id. */
 async function chainVersion(client, quotationId) {
   const { rows } = await client.query(
@@ -520,7 +562,7 @@ async function chainVersion(client, quotationId) {
 /** Sent offers past their date (the nightly expiry). */
 async function sentPastValidity(client, limit = 500) {
   const { rows } = await client.query(
-    "SELECT quotation_id FROM quotation WHERE status = 'SENT' AND valid_until IS NOT NULL AND valid_until < CURRENT_DATE ORDER BY valid_until LIMIT $1",
+    "SELECT quotation_id FROM quotation WHERE status = 'SENT' AND valid_until IS NOT NULL AND valid_until < (SELECT company_today()) ORDER BY valid_until LIMIT $1",
     [limit],
   );
   return rows.map((r) => r.quotation_id);
@@ -637,9 +679,9 @@ async function templateFor(client, serviceTypeId) {
 const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 
 module.exports = {
-  insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, linesOfAll, fileRefsOf, depositInvoicesOf, update, list, proFormaCounts, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
+  insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, linesOfAll, fileRefsOf, depositInvoicesOf, update, list, proFormaCounts, figureTotals, marginRows, refusalRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
   quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
-  openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted, proofDocument, proofsToFile,
+  openRevisionOf, replacedBy, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted, proofDocument, proofsToFile,
   listTemplates, getTemplate, insertTemplate, updateTemplate, clearDefaultTemplate, templateFor,
 };

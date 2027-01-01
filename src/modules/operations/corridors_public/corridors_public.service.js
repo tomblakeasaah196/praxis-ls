@@ -87,7 +87,7 @@ async function corridors(client) {
         -- A leg with no arrival date cannot be placed inside the trailing
         -- window, so it cannot support a claim about what we run today.
         AND l.planned_arrival IS NOT NULL
-        AND l.planned_arrival >= (CURRENT_DATE - make_interval(months => $1::int))
+        AND l.planned_arrival >= ((SELECT company_today()) - make_interval(months => $1::int))
         AND op.geo_place_id <> dp.geo_place_id
       GROUP BY op.name, op.country, dp.name, dp.country, l.mode
      HAVING COUNT(DISTINCT l.dossier_id) >= $2

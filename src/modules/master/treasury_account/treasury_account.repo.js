@@ -96,7 +96,7 @@ async function list(client, q = {}) {
     "       (SELECT COUNT(*)::int FROM treasury_account_document d " +
     "         WHERE d.treasury_account_id = t.treasury_account_id " +
     "           AND d.expiry_date IS NOT NULL " +
-    "           AND d.expiry_date <= CURRENT_DATE + 60) AS docs_expiring, " +
+    "           AND d.expiry_date <= (SELECT company_today()) + 60) AS docs_expiring, " +
     ORDER.changed +
     "  FROM treasury_account t " +
     "  LEFT JOIN treasury_category c ON c.treasury_category_id = t.category_id " +

@@ -472,7 +472,7 @@ const signature = paperSignature({ docType: "QUOTATION", prefix: "quotation", re
  */
 async function settle(client, before, { entityId = null } = {}) {
   const fields = {
-    valid_until: rules.lapsesOn(before.valid_until),
+    valid_until: rules.lapsesOn(before.valid_until, new Date(await numbering.companyToday(client, entityId || before.entity_id))),
     ...(await quotationDoc.asSent(client, before)), ...(await inFrancs.fixRate(client, before)),
   };
   if (!before.doc_number) {
@@ -495,7 +495,7 @@ async function assertReadyToSend(client, before) {
     throw new AppError("QUOTATION_NOT_SIGNED_BY_US", "We have not signed this quotation yet. Sign it first, then send it to the client.", 422);
   }
   // Never extended behind the signature: the client would read another date than the one approved.
-  if (rules.isoDay(before.valid_until) < rules.isoDay(new Date())) {
+  if (rules.isoDay(before.valid_until) < (await numbering.companyToday(client, before.entity_id))) {
     throw new AppError("QUOTATION_LAPSED", "This quotation passed its last valid day before it was sent. Change Valid Until, then send it for approval again.", 422);
   }
 }
@@ -1120,6 +1120,9 @@ async function get(client, id) {
   q.lead_name = lead ? lead.company_name || null : null;
   q.views = views;
   q.open_revision_id = revision;
+  q.replaces = await repo.replacedBy(client, q.supersedes_id);
+  // Why the client said no, in both languages, and what they wrote beside it.
+  q.decline = q.decline_reason ? (await require("../../../services/signatures/presets").givenReasons(client))(q.decline_reason_code, q.decline_reason) : null;
   // Who signed it for us, and for the client when they did it online (QUO-7).
   const signed = await signature.read(client, id);
   q.our_signature = signed.ours;
@@ -1151,7 +1154,11 @@ async function listPage(client, q = {}, { canSeeFinancials = false, canSeeMargin
   // the costing read this list too and need neither; given only to someone who
   // may see margins, and null, never zero, to anyone else.
   const figures = canSeeMargins && String(q.figures || "") === "1";
+  // One reason of the refusals, over the same months they are counted in.
+  if (q.reason) q = { ...q, refused: await require("./quotation.refusals").periodOf(client, q.months) };
   const { rows, total } = await repo.list(client, q, { figures });
+  // Why each was refused, in both languages, and what the client wrote beside it.
+  const reasonOf = rows.some((r) => r.decline_reason) ? await require("../../../services/signatures/presets").givenReasons(client) : null;
   const totals = figures ? await repo.figureTotals(client, q) : null;
   const decimals = figures ? await decimalsTable(client) : null;
   const money = (v) => (canSeeFinancials ? v : null);
@@ -1160,6 +1167,7 @@ async function listPage(client, q = {}, { canSeeFinancials = false, canSeeMargin
       const { figure_lines: charges, figure_price: price, figure_cost: cost, figure_uncosted: uncosted, ...row } = strip(r);
       return {
         ...row, total_ht: money(row.total_ht), total_ttc: money(row.total_ttc),
+        decline: row.status === "REJECTED" && reasonOf ? reasonOf(row.decline_reason_code, row.decline_reason) : null,
         // A quotation with no charge yet earns nothing and loses nothing.
         figures: figures && charges ? { ...shared.marginOf(price, cost, decimals(row.currency)), uncosted } : null,
       };
@@ -1293,14 +1301,14 @@ onApproved.registerReject("quotation", (client, { id, actor }) => rejectedByChai
 /** Decline recorded by staff (§3.4 "Decline with a reason"): the reason from the same list the link offers. */
 async function declineByStaff(client, { id, reasonCode, note = null, actor = {} }) {
   const { chosenReason } = require("../../portal/portal_signing");
-  const chosen = await chosenReason(client, reasonCode);
+  const chosen = await chosenReason(client, reasonCode, "QUOTATION");
   const reason = `${chosen.label_en}${note ? `: ${String(note).slice(0, 400)}` : ""}`;
   return decline(client, { id, reasonCode, reason, by: null, via: "STAFF", actor });
 }
 
 /** The DECLINE reasons, in both languages, for the staff dialog. */
 async function declineReasons(client) {
-  const rows = await require("../../../services/signatures/presets").reasons(client, { kind: "DECLINE" });
+  const rows = await require("../../../services/signatures/presets").reasons(client, { kind: "DECLINE", docType: "QUOTATION" });
   return rows.map((r) => ({ reason_code: r.reason_code, label_en: r.label_en, label_fr: r.label_fr }));
 }
 

@@ -35,33 +35,30 @@
  *
  * ── COLOUR ────────────────────────────────────────────────────────────────
  *
- * `--ok` over `--ok-fill` for LIVE and `--warn` over `--warn-fill` for TEST,
- * the exact pairings the toggle has always used and the only two this file
- * names. Raw `emerald-*` / `amber-*` would look close in light mode and wrong
- * in dark, where both tokens are redefined; two of the palette bypasses audit
- * F14 counted were in this very control. The primary button stays the brand
- * button: white type on the amber fill measures under AA in dark mode, and a
- * confirm you cannot read is not a confirm.
+ * GREEN IS LIVE AND RED IS TEST (owner, 01/01/2027). TEST was amber, and people
+ * entered real work in it, which never reaches LIVE. So everything that says
+ * TEST is the danger pair: `--bad` over `--bad-fill`, as `--ok` over `--ok-fill`
+ * is for LIVE. The button to TEST is red and the button to LIVE is green, and
+ * the notice under the title bar is red for as long as somebody is in TEST.
+ * Raw `emerald-*` / `red-*` would look close in light mode and wrong in dark,
+ * where both tokens are redefined.
  *
  * ── MOTION ────────────────────────────────────────────────────────────────
  *
- * Every animation here is declared in tailwind.config.ts and lands inside the
- * 250 ms budget `scripts/check-motion.mjs` holds; the only loop is the
- * overlay's spinner, which is the framework spinner the gate already exempts
- * because it lasts exactly as long as the wait. The staggered delays on the
- * dialog's rows are inline and short (≤ 200 ms) so the whole entrance is over
- * before a hand has moved to the button. The global reduced-motion kill in
- * index.css reaches all of it.
+ * The road is `EnvRoad` (components/ui/road-scene.tsx), and its motion is said
+ * there. The same road stays on the screen shown while Praxis reloads, where the
+ * truck drives through the gate: on a phone, which has nothing to point with, it
+ * is the only place that shows it. The one loop is the framework spinner.
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { Dialog } from "@/components/ui/dialog";
+import { QuestionDialog } from "@/components/ui/dialog";
+import { EnvRoad, type RoadLean } from "@/components/ui/road-scene";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { onCallHere } from "@/lib/live-call";
-import { ArrowRightIcon, RefreshIcon } from "@/components/ui/icons";
 // `Env`, `asEnv`, `otherEnv` and `ENV_LABEL` live in ./env.ts — see the note
 // there. Only components (and one primitive constant) are exported from here,
 // which is what keeps Fast Refresh working on this file.
@@ -70,69 +67,34 @@ import type { Env } from "@/app/layout/env";
 
 /**
  * The two tints, and the ONLY place this module names a colour (see header).
- * `badge` is the solid chip, `surface` the card wash behind a destination.
+ * `badge` is the solid chip, `ring` and `dot` the spinner and the bar of the reload.
  */
 const TINT: Record<
   Env,
-  { badge: string; surface: string; ring: string; dot: string }
+  { badge: string; ring: string; dot: string }
 > = {
   live: {
     badge: "bg-[rgb(var(--ok-fill)_/_0.14)] text-[rgb(var(--ok))]",
-    surface:
-      "border-[rgb(var(--ok-fill)_/_0.45)] bg-[rgb(var(--ok-fill)_/_0.08)]",
     ring: "border-t-[rgb(var(--ok))]",
     dot: "bg-[rgb(var(--ok))]",
   },
   sandbox: {
-    badge: "bg-[rgb(var(--warn-fill)_/_0.16)] text-[rgb(var(--warn))]",
-    surface:
-      "border-[rgb(var(--warn-fill)_/_0.5)] bg-[rgb(var(--warn-fill)_/_0.1)]",
-    ring: "border-t-[rgb(var(--warn))]",
-    dot: "bg-[rgb(var(--warn))]",
+    badge: "bg-[rgb(var(--bad-fill)_/_0.13)] text-[rgb(var(--bad))]",
+    ring: "border-t-[rgb(var(--bad))]",
+    dot: "bg-[rgb(var(--bad))]",
   },
 };
 
-/** The solid LIVE / TEST chip, sized for a card (`md`) or a strip (`sm`). */
-function EnvBadge({
-  env,
-  size = "md",
-  className,
-}: {
-  env: Env;
-  size?: "sm" | "md" | "lg";
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex w-fit items-center gap-1.5 rounded-md font-bold tracking-wide",
-        size === "lg" && "px-3 py-1.5 text-base",
-        size === "md" && "px-2 py-0.5 text-xs",
-        size === "sm" && "px-1.5 py-0.5 text-[11px]",
-        TINT[env].badge,
-        className,
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn("h-1.5 w-1.5 rounded-full", TINT[env].dot)}
-      />
-      {ENV_LABEL[env]}
-    </span>
-  );
-}
-
 /**
- * The confirmation, in either direction — one line and two buttons.
+ * The confirmation, in either direction: the road between the two, one sentence
+ * and two buttons.
  *
  * It used to carry two environment cards, a warning box and a checklist: a
  * paragraph to read on every switch, which the first tenant named as exactly
- * the kind of friction that makes the product slow to use (28 Sep 2026). What
- * it has to say fits in the title and the buttons. Unsaved form work is not
- * lost on the reload — `useFormDraft` keeps it and offers it back.
- *
- * NEITHER DIRECTION IS `bad`: going to TEST is the safe direction and going to
- * LIVE is normal working state. The header carries the DESTINATION's tint.
+ * the kind of friction that makes the product slow to use (28 Sep 2026). One
+ * sentence came back on 01/01/2027, because of what it cost not to read it: real
+ * work entered in TEST. Unsaved form work is not lost on the reload:
+ * `useFormDraft` keeps it and offers it back.
  */
 export function EnvSwitchDialog({
   from,
@@ -147,68 +109,27 @@ export function EnvSwitchDialog({
 }) {
   const { t } = useTranslation();
   const dest = to ?? otherEnv(from);
-  const destLabel = ENV_LABEL[dest];
-  const fromLabel = ENV_LABEL[from];
+  const toTest = dest === "sandbox";
   return (
-    <Dialog
+    <QuestionDialog
       open={!!to}
       onClose={onCancel}
-      title={t(
-        dest === "sandbox"
-          ? "shell.envSwitchToTestTitle"
-          : "shell.envSwitchToLiveTitle",
-      )}
-      accent={dest === "sandbox" ? "warn" : "ok"}
-      titleIcon={
-        <span
-          aria-hidden
-          className={cn(
-            "grid h-9 w-9 shrink-0 place-items-center rounded-full",
-            dest === "sandbox"
-              ? "bg-warn-fill/12 text-warn"
-              : "bg-ok-fill/12 text-ok",
-          )}
-        >
-          <RefreshIcon width={18} height={18} />
-        </span>
-      }
-      footer={
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            icon={null}
-            onClick={onCancel}
-          >
-            {t("shell.envStayIn", { env: fromLabel })}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            icon={<ArrowRightIcon width={16} height={16} aria-hidden />}
-            onClick={() => to && onConfirm(to)}
-          >
-            {t("shell.envSwitchTo", { env: destLabel })}
-          </Button>
-        </>
-      }
+      title={t(toTest ? "shell.envSwitchToTestTitle" : "shell.envSwitchToLiveTitle")}
+      road={(lean) => <EnvRoad toTest={toTest} lean={lean} />}
+      stay={{ label: t("shell.envStayIn", { env: ENV_LABEL[from] }), onPress: onCancel }}
+      go={{
+        label: t("shell.envSwitchTo", { env: ENV_LABEL[dest] }),
+        onPress: () => to && onConfirm(to),
+        look: toTest ? "bad" : "ok",
+      }}
     >
-      <div className="flex items-center justify-center gap-2 py-1" aria-hidden>
-        <EnvBadge env={from} size="md" />
-        <ArrowRightIcon
-          width={16}
-          height={16}
-          className="text-muted-foreground"
-        />
-        <EnvBadge env={dest} size="md" />
-      </div>
+      <p className="text-pretty text-sm text-muted-foreground">{t(toTest ? "shell.envIntoTest" : "shell.envIntoLive")}</p>
       {!!to && onCallHere() && (
         <Callout tone="info" className="mt-3">
           {tr("You are on a call. It goes on after the switch. If you are sharing your screen, the sharing stops.")}
         </Callout>
       )}
-    </Dialog>
+    </QuestionDialog>
   );
 }
 
@@ -382,6 +303,12 @@ export function EnvSwitchOverlay({
 }) {
   const { t } = useTranslation();
   const [stuck, setStuck] = React.useState(false);
+  const [lean, setLean] = React.useState<RoadLean>("rest");
+  // One frame at the gate first, or there is nothing to drive away from.
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => setLean("go"));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   React.useEffect(() => {
     const timer = window.setTimeout(() => setStuck(true), ENV_RELOAD_STUCK_MS);
     return () => window.clearTimeout(timer);
@@ -393,48 +320,45 @@ export function EnvSwitchOverlay({
       aria-label={t("shell.envSwitchRegion")}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 p-6 backdrop-blur-sm animate-fade-in"
     >
-      <div className="flex w-full max-w-xs flex-col items-center gap-4 rounded-2xl border bg-card px-6 py-6 text-center shadow-[var(--shadow-l)] animate-pop-in">
-        <span className="relative grid h-16 w-16 place-items-center">
+      <div className="w-full max-w-[28.75rem] overflow-clip rounded-2xl border bg-card shadow-[var(--shadow-l)] animate-pop-in">
+        <EnvRoad toTest={to === "sandbox"} lean={lean} still />
+        <div className="flex flex-col items-center gap-4 px-6 py-5 text-center">
+          <div>
+            <div className="flex items-center justify-center gap-2 text-sm font-semibold text-foreground">
+              <span
+                aria-hidden
+                className={cn("h-4 w-4 rounded-full border-2 border-border/60 animate-spin", TINT[to].ring)}
+              />
+              {t("shell.envSwitching", { env: ENV_LABEL[to] })}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {t("shell.envLoadingFresh")}
+            </div>
+          </div>
           <span
             aria-hidden
-            className={cn(
-              "absolute inset-0 rounded-full border-2 border-border/60 animate-spin",
-              TINT[to].ring,
-            )}
-          />
-          <EnvBadge env={to} size="sm" />
-        </span>
-        <div>
-          <div className="text-sm font-semibold text-foreground">
-            {t("shell.envSwitching", { env: ENV_LABEL[to] })}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {t("shell.envLoadingFresh")}
-          </div>
-        </div>
-        <span
-          aria-hidden
-          className="h-1 w-full overflow-hidden rounded-full bg-muted"
-        >
-          <span
-            className={cn(
-              "block h-full w-full origin-left animate-grow-x",
-              TINT[to].dot,
-            )}
-          />
-        </span>
-        {stuck && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            icon={null}
-            onClick={onReload}
-            className="animate-rise-in"
+            className="h-1 w-full overflow-hidden rounded-full bg-muted"
           >
-            {t("shell.envReloadNow")}
-          </Button>
-        )}
+            <span
+              className={cn(
+                "block h-full w-full origin-left animate-grow-x",
+                TINT[to].dot,
+              )}
+            />
+          </span>
+          {stuck && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={null}
+              onClick={onReload}
+              className="animate-rise-in"
+            >
+              {t("shell.envReloadNow")}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

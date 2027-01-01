@@ -21,6 +21,7 @@ const { keptSql } = require("../../shared/finance/deposits.sql");
 const { AppError } = require("../../utils/errors");
 const { owedSql, netBilledSql, invoiceDateSql, supplierOwedSql, billFrancsSql } = require("../../shared/finance/invoice-owed.sql");
 const { receiptStatusSql } = require("../../shared/finance/receipts.sql");
+const { companyToday } = require("../../services/documents/numbering.service");
 
 const INVOICE_LOCKED = ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"];
 const SUPPLIER_POSTED = ["POSTED_LOCKED", "PAID"];
@@ -117,7 +118,7 @@ async function agingDetail(c, { kind, partyId, bucket, asOf }) {
   if (!AGING_BUCKET_KEYS.includes(bucket)) {
     throw new AppError("VALIDATION_ERROR", `bucket must be one of ${AGING_BUCKET_KEYS.join(", ")}`, 422, { bucket: ["invalid"] });
   }
-  const at = asOf || new Date().toISOString().slice(0, 10);
+  const at = asOf || (await companyToday(c));
   const rows = kind === "client" ? await clientOpenInvoices(c, partyId) : await supplierOpenInvoices(c, partyId);
   const invoices = annotateAging(rows, at)
     .filter((i) => i.bucket === bucket)
@@ -181,12 +182,12 @@ async function clientKpis(c, partyId, party) {
          FROM invoice f WHERE f.client_id = $1 AND f.type = 'FINAL' AND f.status = ANY($2)
      )
      SELECT
-       COALESCE(SUM(due) FILTER (WHERE payment_due_on IS NULL OR payment_due_on >= CURRENT_DATE), 0) AS current,
-       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  CURRENT_DATE AND payment_due_on >= CURRENT_DATE - 30), 0) AS d1_30,
-       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  CURRENT_DATE - 30 AND payment_due_on >= CURRENT_DATE - 60), 0) AS d31_60,
-       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  CURRENT_DATE - 60 AND payment_due_on >= CURRENT_DATE - 90), 0) AS d61_90,
-       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  CURRENT_DATE - 90), 0) AS d90_plus,
-       MIN(payment_due_on) FILTER (WHERE due > 0 AND payment_due_on < CURRENT_DATE) AS oldest_due
+       COALESCE(SUM(due) FILTER (WHERE payment_due_on IS NULL OR payment_due_on >= (SELECT company_today())), 0) AS current,
+       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  (SELECT company_today()) AND payment_due_on >= (SELECT company_today()) - 30), 0) AS d1_30,
+       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  (SELECT company_today()) - 30 AND payment_due_on >= (SELECT company_today()) - 60), 0) AS d31_60,
+       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  (SELECT company_today()) - 60 AND payment_due_on >= (SELECT company_today()) - 90), 0) AS d61_90,
+       COALESCE(SUM(due) FILTER (WHERE payment_due_on <  (SELECT company_today()) - 90), 0) AS d90_plus,
+       MIN(payment_due_on) FILTER (WHERE due > 0 AND payment_due_on < (SELECT company_today())) AS oldest_due
      FROM rem`,
     [partyId, INVOICE_LOCKED],
   );
@@ -195,7 +196,7 @@ async function clientKpis(c, partyId, party) {
   const ytd = await one(
     c,
     `SELECT ${netBilledSql("i", "total_ttc")} AS v FROM invoice i
-      WHERE i.client_id = $1 AND date_part('year', ${invoiceDateSql("i")}) = date_part('year', CURRENT_DATE)`,
+      WHERE i.client_id = $1 AND date_part('year', ${invoiceDateSql("i")}) = date_part('year', (SELECT company_today()))`,
     [partyId],
   );
   const wip = await one(c, "SELECT COUNT(*) AS n FROM dossier_visible WHERE client_id = $1 AND status NOT IN ('COMPLETED', 'CANCELLED')", [partyId]);
@@ -219,8 +220,8 @@ async function supplierKpis(c, partyId) {
     c,
     `SELECT
        COALESCE(SUM(${billFrancsSql(supplierOwedSql("si"))}) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
-       COALESCE(SUM(${billFrancsSql(supplierOwedSql("si"))}) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
-       MIN(due_on) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE) AS oldest_due
+       COALESCE(SUM(${billFrancsSql(supplierOwedSql("si"))}) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < (SELECT company_today())), 0) AS overdue,
+       MIN(due_on) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < (SELECT company_today())) AS oldest_due
      FROM supplier_invoice si WHERE supplier_id = $1`,
     [partyId],
   );
@@ -228,11 +229,11 @@ async function supplierKpis(c, partyId) {
     c,
     `SELECT COALESCE(SUM(${billFrancsSql("si.amount_ttc")}), 0) AS v FROM supplier_invoice si
       WHERE supplier_id = $1 AND status = ANY($2)
-        AND date_part('year', created_at) = date_part('year', CURRENT_DATE)`,
+        AND date_part('year', company_today(created_at)) = date_part('year', (SELECT company_today()))`,
     [partyId, SUPPLIER_POSTED],
   );
   const pos = await one(c, "SELECT COUNT(*) AS n FROM purchase_order WHERE supplier_id = $1 AND status NOT IN ('CLOSED', 'CANCELLED')", [partyId]);
-  const aging = await agingSums(c, "supplier", partyId, new Date().toISOString().slice(0, 10));
+  const aging = await agingSums(c, "supplier", partyId, await companyToday(c));
   return {
     payables: Number(payable.payables) || 0,
     overdue_payables: Number(payable.overdue) || 0,

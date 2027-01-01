@@ -84,7 +84,7 @@ async function outstandingFor(client, clientId) {
        -- payment_due_on IS NULL yields NULL, not true, so an undated invoice is
        -- never counted as overdue. That is correct: nothing is late until a due
        -- date says so.
-       COALESCE(SUM(CASE WHEN payment_due_on < CURRENT_DATE THEN due ELSE 0 END), 0)::numeric AS overdue
+       COALESCE(SUM(CASE WHEN payment_due_on < (SELECT company_today()) THEN due ELSE 0 END), 0)::numeric AS overdue
      FROM remaining`,
     [clientId, POSTED_STATUSES],
   );

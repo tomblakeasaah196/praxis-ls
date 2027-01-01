@@ -1926,6 +1926,7 @@
         "revise_quotation",
         "decline_quotation",
         "list_quotation_decline_reasons",
+        "quotation_refusals",
         "get_quotation_settings",
         "set_quotation_terms"
       ],
@@ -1937,7 +1938,12 @@
         "standard terms",
         "conditions générales",
         "quotation settings",
-        "paramètres des devis"
+        "paramètres des devis",
+        "why clients decline",
+        "reasons for refusal",
+        "declined quotations",
+        "motifs de refus",
+        "devis refusés"
       ]
     },
     {

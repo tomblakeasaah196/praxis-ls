@@ -1,7 +1,6 @@
 /** What the invoice's windows read of its supporting bills (BIL-05). */
 import * as React from "react";
 import { ApiError } from "@/lib/api-client";
-import { fileReadyToInvoice } from "@/lib/finance-api";
 import { getInvoicePackage, type InvoicePackage, type PackageBlocker } from "@/lib/invoice-package-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { blockerText } from "./supporting-bills-words";
@@ -25,10 +24,4 @@ export function billsRefused(e: unknown): PackageBlocker[] | null {
 export function packageRefusal(e: unknown): string {
   const blockers = billsRefused(e);
   return blockers ? blockers.map(blockerText).join(" ") : errMsg(e);
-}
-
-/** Whether the chosen file can be invoiced, asked before anybody types a line. Null while nothing stands in the way. */
-export function useFileNotReady(dossierId: string): string | null {
-  const { data } = useResource(() => (dossierId ? fileReadyToInvoice(dossierId) : Promise.resolve(null)), [dossierId], { fresh: true });
-  return (dossierId && data?.why_not) || null;
 }

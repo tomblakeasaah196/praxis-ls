@@ -101,7 +101,7 @@ async function get(client, moduleKey) {
     can_renumber: renumber.isRenumberable(key),
     preview: out[0]
       ? out[0].next_number
-      : numbering.formatNumber({ ...scheme, prefix: numbering.fallbackPrefix(key) }, { year: new Date().getUTCFullYear(), seq: 1 }),
+      : numbering.formatNumber({ ...scheme, prefix: numbering.fallbackPrefix(key) }, { year: Number((await numbering.companyToday(client)).slice(0, 4)), seq: 1 }),
     entities: out,
   };
 }

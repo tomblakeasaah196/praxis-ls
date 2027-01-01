@@ -78,9 +78,9 @@ const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "transit_order:" + id;
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** A file has one transit order: refused, with the one it has, when another is put on it. */
 async function assertOnlyOrder(client, { dossierId, fileRef = null, except = null }) {
@@ -193,7 +193,8 @@ async function correct(client, { id, reason, patch = {}, lines = null, actor = {
  */
 async function fxToXaf(client, code) {
   const c = String(code || "XAF").toUpperCase();
-  if (c === "XAF") return { rate: 1, source: "identity", as_of_date: today() };
+  const today = await companyToday(client);
+  if (c === "XAF") return { rate: 1, source: "identity", as_of_date: today };
   // Only "no quote on file" moves on to the next direction or to null. Any
   // other failure (a dropped connection, a bug in the lookup) propagates and is
   // recorded as a fault, rather than pricing the order at 1 (audit 08/12).
@@ -201,13 +202,13 @@ async function fxToXaf(client, code) {
     if (!err || err.code !== "NO_FX_RATE") throw err;
   };
   try {
-    const direct = await currency.rateFor(client, { base: c, quote: "XAF", date: today() });
+    const direct = await currency.rateFor(client, { base: c, quote: "XAF", date: today });
     return { rate: Number(direct.rate), source: direct.source, as_of_date: direct.as_of_date };
   } catch (err) {
     noRate(err);
   }
   try {
-    const inverse = await currency.rateFor(client, { base: "XAF", quote: c, date: today() });
+    const inverse = await currency.rateFor(client, { base: "XAF", quote: c, date: today });
     return {
       rate: Math.round((1 / Number(inverse.rate)) * 1e8) / 1e8,
       source: inverse.source,
@@ -727,8 +728,9 @@ async function cancel(client, { id, reason = null, actor = {} }) {
     if (!reason) {
       throw new AppError("VALIDATION_ERROR", "A cancellation reason is required.", 422, { reason: ["required"] });
     }
-    // Nobody is left deciding on an order that is gone.
+    // Nobody is left deciding on an order that is gone, nor signing it.
     await approval.close(client, before);
+    await signature.endRequests(client, { id, actor });
     const after = await repo.update(client, id, {
       status: "CANCELLED", cancelled_at: new Date().toISOString(), cancel_reason: reason,
     });

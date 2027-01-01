@@ -20,15 +20,15 @@ const { accountFor } = require("../../../shared/config/finance-accounts");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { outflow: shared } = require("@praxis/shared");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
-const todayIso = () => new Date().toISOString().slice(0, 10);
 const yearStart = (iso) => iso.slice(0, 4) + "-01-01";
 const monthStart = (iso) => iso.slice(0, 7) + "-01";
 
 /** The period asked for; this year to date when none is. */
-function periodOf(q = {}) {
-  const to = q.to || todayIso();
+async function periodOf(client, q = {}) {
+  const to = q.to || (await companyToday(client, q.entity_id || null));
   return { from: q.from || yearStart(to), to, entityId: q.entity_id || null };
 }
 
@@ -79,7 +79,7 @@ function filtered(rows, q = {}) {
 
 /** GET /outflows: the list, newest first, paged, with the slice's total. */
 async function list(client, q = {}) {
-  const p = periodOf(q);
+  const p = await periodOf(client, q);
   const rows = filtered(await rowsFor(client, p), q).reverse();
   const limit = Number(q.limit || 100);
   const offset = Number(q.offset || 0);
@@ -100,8 +100,8 @@ async function list(client, q = {}) {
  * overdue.
  */
 async function summary(client, q = {}) {
-  const p = periodOf(q);
-  const today = todayIso();
+  const p = await periodOf(client, q);
+  const today = await companyToday(client, p.entityId);
   const inPeriod = filtered(await rowsFor(client, p), q);
   const ytd = await rowsFor(client, { from: yearStart(today), to: today, entityId: p.entityId });
   const sum = (rows) => round2(rows.reduce((a, r) => a + r.amount, 0));
@@ -128,7 +128,7 @@ async function summary(client, q = {}) {
  * family, never Finance's label, and on every row whatever the screen filters.
  */
 async function reconciliation(client, q = {}) {
-  const p = periodOf(q);
+  const p = await periodOf(client, q);
   const rows = await rowsFor(client, p);
   const statement = await statements.cashFlowOutflows(client, p);
   const unmatched = [...(await repo.unmatchedOutflows(client, p)), ...rules.loansPlacedElsewhere(rows, await repo.loanPaymentsPlaced(client, p))];

@@ -254,13 +254,13 @@ async function values(client, { num, count, ratio }) {
     client,
     // One reversed since never came (INV-53).
     `SELECT COALESCE(SUM(r.amount), 0) n FROM payment_receipt r WHERE ${receivedMoneySql("r")} ` +
-      "AND r.received_on >= date_trunc('month', CURRENT_DATE)::date",
+      "AND r.received_on >= date_trunc('month', (SELECT company_today()))::date",
   );
   out.payables_overdue = await num(
     client,
     `SELECT COALESCE(SUM(${billFrancsSql(supplierOwedSql("si"))}), 0) n FROM supplier_invoice si ` +
       "WHERE status IN ('MATCHED','POSTED_LOCKED') " +
-      "AND due_on IS NOT NULL AND due_on < CURRENT_DATE",
+      "AND due_on IS NOT NULL AND due_on < (SELECT company_today())",
   );
   try {
     // Financing owns what a loan still has to pay; a second reading of it here
@@ -304,7 +304,7 @@ async function values(client, { num, count, ratio }) {
     "SELECT round(SUM(o.outstanding * o.age) / NULLIF(SUM(o.outstanding), 0)) AS n FROM (" +
       `SELECT ${owedSql("i")} AS outstanding, ` +
       // An invoice dated ahead of today has no age yet, never a negative one.
-      "GREATEST(0, CURRENT_DATE - COALESCE(i.issued_on, i.created_at::date)) AS age " +
+      "GREATEST(0, (SELECT company_today()) - COALESCE(i.issued_on, company_today(i.created_at))) AS age " +
       `FROM invoice i WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL}` +
       ") o WHERE o.outstanding > 0",
   );

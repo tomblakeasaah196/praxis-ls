@@ -171,6 +171,7 @@ function RecordBlock({ task }: { task: ReviewedApproval }) {
     [tr("Until"), facts.until && facts.until !== facts.on && dateFmt(facts.until), true],
     [tr("Due"), facts.due && dateFmt(facts.due), true],
     [tr("Purchase Request"), facts.request || noRequest],
+    [tr("Why It Differs from the Quotation"), facts.off_quotation],
   ];
   const said = rows.filter(([, value]) => value);
   if (!said.length) return null;

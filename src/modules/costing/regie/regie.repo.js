@@ -1,6 +1,7 @@
 "use strict";
 const { insertOne, getById, updateOne, page, TOTAL_COL, listed, focusFirst, likeText } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 /**
  * Columns a caller may write on an advance. Everything else — the two cached
@@ -90,7 +91,7 @@ async function list(client, q = {}) {
   }
   const ask = (sql, v) => { params.push(v); wh.push(sql.replaceAll("?", "$" + params.length)); };
   if (STAGE_SQL[q.stage]) {
-    if (STAGE_SQL[q.stage].includes("?")) ask(STAGE_SQL[q.stage], q.today || new Date().toISOString().slice(0, 10));
+    if (STAGE_SQL[q.stage].includes("?")) ask(STAGE_SQL[q.stage], q.today || (await companyToday(client)));
     else wh.push(STAGE_SQL[q.stage]);
   }
   if (q.q && String(q.q).trim()) {

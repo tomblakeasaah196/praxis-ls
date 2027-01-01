@@ -336,7 +336,7 @@ function buildResource(cfg) {
               [parentId],
             );
             const entityId = parent.rows[0] && parent.rows[0].entity_id;
-            const issuedOrToday = insertData.issued_on || new Date().toISOString().slice(0, 10);
+            const issuedOrToday = insertData.issued_on || (await numbering.companyToday(c, entityId));
             const allocated = entityId
               ? await numbering.allocate(c, { moduleKey: numberingKey, entityId, date: issuedOrToday })
               : await numbering.allocatePartyDocument(c, { moduleKey: numberingKey, partyKind: kind, date: issuedOrToday });

@@ -171,6 +171,10 @@ d("an invoice and its supporting bills (real Postgres)", () => {
       await c.query("UPDATE dossier_reconciliation SET status = 'OPEN' WHERE dossier_id = $1", [file.dossierId]);
       await expect(submitInvoice(id)).rejects.toMatchObject({ code: "RECONCILIATION_UNSETTLED" });
       await expect(draft(file, [[port, 1000]])).rejects.toMatchObject({ code: "RECONCILIATION_UNSETTLED" });
+      // Its costing is what is missing now, so that is what is said, and where the link goes (INV-52).
+      const { rows: [{ costing_id: costing }] } = await c.query("UPDATE costing SET status = 'DRAFT' WHERE dossier_id = $1 RETURNING costing_id", [file.dossierId]);
+      await expect(bills.fileReady(c, { dossierId: file.dossierId })).resolves.toMatchObject({ cause: "COSTING_NOT_APPROVED", costing_id: costing, why_not: expect.stringContaining("costing is not approved yet") });
+      await expect(submitInvoice(id)).rejects.toMatchObject({ code: "RECONCILIATION_UNSETTLED", details: { cause: "COSTING_NOT_APPROVED", costing_id: costing } });
     }));
   });
 

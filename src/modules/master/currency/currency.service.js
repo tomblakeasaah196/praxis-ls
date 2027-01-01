@@ -19,8 +19,8 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { dayFirst } = require("../../../shared/date/day-first");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
-const today = () => new Date().toISOString().slice(0, 10);
 const up = (c) => String(c || "").toUpperCase().trim();
 /** The currencies a rate is about: the pair, but the franc, which every other one is priced in. */
 const ratedIn = (...pair) => pair.map(up).filter((code) => code !== "XAF").map((code) => "currency:" + code);
@@ -34,7 +34,7 @@ const ratedIn = (...pair) => pair.map(up).filter((code) => code !== "XAF").map((
  * override can move it. Everything else resolves through pickRate.
  */
 async function rateFor(client, { base, quote, date }) {
-  const d = date || today();
+  const d = date || (await companyToday(client));
   const b = up(base);
   const q = up(quote);
   if (b === q) return { base: b, quote: q, rate: 1, source: "identity", as_of_date: d, is_override: false };
@@ -109,7 +109,7 @@ async function convertAmount(client, { amount, base, quote, date }) {
 const ISO_CODE = /^[A-Z0-9]{3}$/;
 
 async function rateMap(client, { date, extra = [] } = {}) {
-  const d = date || today();
+  const d = date || (await companyToday(client));
   const base = (await repo.getBaseCode(client)) || "XAF";
   const wanted = (Array.isArray(extra) ? extra : [])
     .map((c) => String(c || "").toUpperCase().trim())
@@ -137,7 +137,7 @@ async function setRate(client, { base, quote, rate, asOfDate, source = "manual",
   // Persist the actor on the rate row (audit #9 — "who set it") AND in the
   // immutable ledger. The denormalised column lets the 360 override log render
   // the name without a cross-table join; the audit is the tamper-evident record.
-  const row = await repo.upsertRate(client, { base, quote, rate, asOfDate: asOfDate || today(), source, isOverride, setByUserId: actor.user_id || null });
+  const row = await repo.upsertRate(client, { base, quote, rate, asOfDate: asOfDate || (await companyToday(client)), source, isOverride, setByUserId: actor.user_id || null });
   await emitEvent(client, { eventTypeKey: events.RATE_SET, moduleKey: events.MODULE, entityRef: "fx:" + base + "-" + quote, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.RATE_SET, moduleKey: events.MODULE, entityRef: "fx:" + base + "-" + quote, partOf: ratedIn(base, quote), after: row });
   return row;
@@ -332,7 +332,7 @@ async function setBase(client, code, actor = {}) {
   if (oldBase && (await repo.hasPostedEntries(client))) {
     throw new AppError("BASE_CURRENCY_LOCKED", "The base currency cannot change once journal entries are posted.", 409);
   }
-  const asOf = today();
+  const asOf = await companyToday(client);
 
   return atomically(client, async () => {
     const rebased = [];

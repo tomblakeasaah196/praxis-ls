@@ -622,8 +622,13 @@ const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$
 /** A word or two with no full stop is somebody's name, or what they typed: "Kribi Foods", and never « Aucun » for a company called "None". */
 const isSomebodys = (text: string): boolean => !/[.!?]$|^From \S/.test(text) && text.split(/\s+/).length < 3;
 
-/** The reasons to decline a quotation that Praxis ships (migrations/tenant/10784). One the company added is said as it wrote it. */
+/** The reasons to decline a quotation that Praxis ships (migrations/tenant/16740), after those of any paper, which one declined before January 2027 still carries (10784). One the company added is said as it wrote it. */
 const DECLINED = new Set([
+  "The price is too high",
+  "We chose another provider",
+  "The dates do not suit us",
+  "The shipment is postponed or cancelled",
+  "Something is missing or wrong",
   "The figures are not what we agreed",
   "I am not authorised to sign this",
   "This is not the document I expected",

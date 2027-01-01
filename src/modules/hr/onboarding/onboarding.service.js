@@ -35,6 +35,7 @@ const rules = require("./onboarding.rules");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const MODULE = "MOD-16";
 const ref = (id) => "onboarding_checklist:" + id;
@@ -49,11 +50,12 @@ async function get(client, id) {
   const checklist = await repo.getChecklist(client, id);
   if (!checklist) return null;
   const items = await repo.listItems(client, id);
-  const withState = items.map((i) => ({ ...i, ...rules.itemState(i) }));
+  const today = await companyToday(client);
+  const withState = items.map((i) => ({ ...i, ...rules.itemState(i, { today }) }));
   return {
     ...checklist,
     items: withState,
-    progress: rules.progress(items),
+    progress: rules.progress(items, { today }),
     // What the Complete button will refuse on, stated BEFORE it is pressed.
     // A gate the user discovers by being rejected is a gate they work around.
     blockers: rules.completionBlockers(items).map((i) => ({

@@ -33,6 +33,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 const { SYSTEM, viewerOf } = require("../../../shared/db/viewer");
 
+/** The UTC day, like the month below and the platform's plan meter: one clock for all that is counted against a cap. */
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**

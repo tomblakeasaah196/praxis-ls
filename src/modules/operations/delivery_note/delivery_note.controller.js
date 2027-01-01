@@ -5,6 +5,7 @@ const deliverySummary = require("./delivery_summary.document");
 const { sendContext } = require("../_shared/paper-request");
 const { paperHistory } = require("../_shared/paper-history");
 const { withApproval } = require("../../workflow/pending-approval");
+const { withTurnToSign } = require("../../vault/signature_request/signature_request.turn");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 
@@ -73,7 +74,8 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
     // Whose turn it is while it waits, and whether that is the reader (DEL-01).
     const waiting = row.status === "DRAFT" && row.approval_state === "PENDING";
-    res.json({ data: await withApproval(req, row, `delivery_note:${req.params.id}`, waiting) });
+    const ref = `delivery_note:${req.params.id}`;
+    res.json({ data: await withTurnToSign(req, await withApproval(req, row, ref, waiting), ref) });
   }),
 
   /** Who did what to it, and when. */

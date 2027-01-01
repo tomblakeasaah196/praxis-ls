@@ -100,7 +100,7 @@ describe("the gate the dialog reads", () => {
     expect(q).toContain("assigned_role_id");
     // And it carries today's count, so the dialog paints its status line in one
     // round trip rather than three.
-    expect(q).toContain("sent_on = current_date");
+    expect(q).toContain("sent_on = (SELECT company_today())");
   });
 
   test("a role names its ACTIVE holders, through the join table", async () => {

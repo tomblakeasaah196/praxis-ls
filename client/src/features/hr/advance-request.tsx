@@ -80,10 +80,10 @@ const requestTone = (s: hrApi.AdvanceRequestStatus): Tone =>
 const OPEN: hrApi.AdvanceRequestStatus[] = ["AWAITING_SIGNATURE", "REQUESTED"];
 
 /** "3 × 33 334 XAF", or just the amount when it comes back in one go. */
-function repayment(r: Pick<hrApi.AdvanceRequest, "instalments" | "instalment_amount" | "amount">) {
+function repayment(r: Pick<hrApi.AdvanceRequest, "instalments" | "instalment_amount" | "amount" | "currency">) {
   return Number(r.instalments) > 1
-    ? `${r.instalments} × ${money(r.instalment_amount)}`
-    : money(r.amount);
+    ? `${r.instalments} × ${money(r.instalment_amount, r.currency)}`
+    : money(r.amount, r.currency);
 }
 
 /* ── the employee's dialog ───────────────────────────────────────────────── */
@@ -265,7 +265,7 @@ export function RequestAdvanceModal({
         <form onSubmit={sign} className="space-y-4">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border p-3 text-sm">
             <dt className="micro">{tr("Advance")}</dt>
-            <dd className="num text-right font-semibold">{money(req.amount)}</dd>
+            <dd className="num text-right font-semibold">{money(req.amount, req.currency)}</dd>
             <dt className="micro">{tr("Repayment")}</dt>
             <dd className="num text-right">{repayment(req)}</dd>
             <dt className="micro">{tr("First Deduction")}</dt>
@@ -398,7 +398,7 @@ export function MyAdvanceRequests({
         <div key={r.salary_advance_request_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="num text-sm font-semibold text-foreground">{money(r.amount)}</span>
+              <span className="num text-sm font-semibold text-foreground">{money(r.amount, r.currency)}</span>
               <Pill tone={requestTone(r.status)}>{trc(MY_REQUEST_STATUS_LABEL[r.status], "request")}</Pill>
             </div>
             <p className="num mt-0.5 text-xs text-muted-foreground">
@@ -466,7 +466,7 @@ export function AdvanceRequestQueue({
     const ok = await confirm({
       title: tv("Approve {{name}}'s advance?", { name: r.employee_name }),
       body: tv("{{amount}}, taken back as {{repay}} from {{month}}. The deduction is created with the signed agreement attached.", {
-        amount: money(r.amount),
+        amount: money(r.amount, r.currency),
         repay: repayment(r),
         month: periodLabel(r.first_period_code),
       }),
@@ -520,7 +520,7 @@ export function AdvanceRequestQueue({
             </div>
             <p className="num mt-0.5 text-xs text-muted-foreground">
               {tv("{{amount}}: {{repay}} from {{month}}, asked {{date}}", {
-                amount: money(r.amount),
+                amount: money(r.amount, r.currency),
                 repay: repayment(r),
                 month: periodLabel(r.first_period_code),
                 date: dateFmt(r.requested_on),

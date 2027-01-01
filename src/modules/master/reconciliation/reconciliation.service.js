@@ -42,6 +42,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const fx = require("../../../shared/finance/foreign-currency");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const stRef = (id) => "bank_statement:" + id;
 const reconRef = (id) => "reconciliation:" + id;
@@ -1019,7 +1020,7 @@ async function proposeEntryForLine(client, { statementLineId, offsetAccountCode,
     throw new AppError("USE_PAYMENT_REQUEST", "Money out is recorded as a payment, not a draft entry. Use Record as Payment on this line", 422);
   }
 
-  const entryDate = new Date(line.booking_date || Date.now()).toISOString().slice(0, 10);
+  const entryDate = line.booking_date ? new Date(line.booking_date).toISOString().slice(0, 10) : await companyToday(client, account.entity_id);
   // Money nobody has explained yet: sundry income, as a cash box counted over is, until the accountant says.
   const offsetCode = offsetAccountCode || (await accountFor(client, "cash_surplus"));
   return atomically(client, async () => {
@@ -1090,7 +1091,7 @@ async function recordCashCount(client, { treasuryAccountId, countedOn, denominat
     );
   }
 
-  const asAt = countedOn || new Date().toISOString().slice(0, 10);
+  const asAt = countedOn || (await companyToday(client, account.entity_id));
   // What the books say the box holds: its opening balance (kept on the
   // account, never posted) plus every validated line, as the Accounts board
   // and the 360 read it. Without the opening balance a box that opened with
@@ -1237,7 +1238,7 @@ async function approveCashCount(client, { cashCountId, proposeAdjustment = true,
   if (!account) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
 
   const diff = Math.round(Number(row.difference) * 100) / 100;
-  const countedOn = row.counted_on ? new Date(row.counted_on).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const countedOn = row.counted_on ? new Date(row.counted_on).toISOString().slice(0, 10) : await companyToday(client, account.entity_id);
   const reason = row.variance_reason || (diff > 0 ? "Cash surplus" : "Cash shortfall");
   let adjustmentEntryId = row.adjustment_entry_id;
   let shortfallRequestId = row.shortfall_request_id;

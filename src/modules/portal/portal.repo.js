@@ -507,7 +507,7 @@ async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   const { invoiceDateSql } = require("../../shared/finance/invoice-owed.sql");
   const { rows: [invoice] } = await client.query(
     `SELECT invoice_id, doc_number, ${invoiceDateSql("invoice")} AS issued_on, payment_due_on, status, currency, service_ht, disbursement_total, vat_total, total_ttc, ` +
-      "COALESCE((SELECT je.entry_date FROM journal_entry je WHERE je.entry_id = invoice.entry_id), CURRENT_DATE)::text AS taxed_on " +
+      "COALESCE((SELECT je.entry_date FROM journal_entry je WHERE je.entry_id = invoice.entry_id), (SELECT company_today()))::text AS taxed_on " +
       `FROM invoice WHERE invoice_id = $1 AND client_id = $2 AND type = 'FINAL' AND ${CLIENT_VISIBLE_INVOICE}`,
     [invoiceId, clientId],
   );

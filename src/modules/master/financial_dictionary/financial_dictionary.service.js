@@ -18,6 +18,7 @@ const postingEngine = require("../../../services/ai/dictionary-posting/engine.se
 const { AppError } = require("../../../utils/errors");
 const currencyService = require("../currency/currency.service");
 const identityCache = require("../../../shared/cache/identity-cache");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 // The only columns a caller may write on dictionary_item. `code`, ids and the
 // timestamps are server-owned; picking an explicit set (never spreading the
@@ -390,9 +391,10 @@ async function listUsage(c, id, kind, q = {}, { invoiceTypes = [] } = {}) {
   const out = await repo.usageRows(c, id, kind, q, { invoiceTypes });
   if (kind !== "rates") return out;
   // In force / superseded by the SAME rule the Cost & evolution tab uses.
+  const today = await companyToday(c);
   return {
     ...out,
-    rows: out.rows.map((r) => ({ ...r, rate: Number(r.rate), ...rules.rateState(r) })),
+    rows: out.rows.map((r) => ({ ...r, rate: Number(r.rate), ...rules.rateState(r, today) })),
   };
 }
 
@@ -709,7 +711,7 @@ async function updateOnce(c, { id, before, itemData, posting_rules, service_tier
 async function spend(c, id, q = {}, access = SPEND_ACCESS_ALL) {
   const item = await repo.getItem(c, id);
   if (!item) return null;
-  const period = rules.normalisePeriod({ from: q.from, to: q.to });
+  const period = rules.normalisePeriod({ from: q.from, to: q.to, today: await companyToday(c) });
   const months = rules.monthKeys(period.from, period.to);
   // Sequential, NOT Promise.all. `req.tenantDb` hands every call in a request
   // the SAME pinned pooled client (middleware/tenant-context.js), and pg
@@ -866,7 +868,7 @@ function fxCache(c, base) {
 async function spendDocumentsPage(c, id, q = {}, access = SPEND_ACCESS_ALL) {
   const item = await repo.getItemRow(c, id);
   if (!item) return null;
-  const period = rules.normalisePeriod({ from: q.from, to: q.to });
+  const period = rules.normalisePeriod({ from: q.from, to: q.to, today: await companyToday(c) });
   const { limit, offset } = page(q);
   const docTypes = spendDocTypes({ ...SPEND_ACCESS_ALL, ...access });
   if (!docTypes.length) return { rows: [], total: 0 };
@@ -894,7 +896,8 @@ async function spendDocumentsPage(c, id, q = {}, access = SPEND_ACCESS_ALL) {
 async function rateEvolution(c, id, q = {}) {
   const item = await repo.getItem(c, id);
   if (!item) return null;
-  const timeline = rules.rateTimeline(await repo.rateHistory(c, id), q.as_of || null);
+  const asOf = q.as_of || (await companyToday(c));
+  const timeline = rules.rateTimeline(await repo.rateHistory(c, id), asOf);
   // A rate is in the company's base currency unless it names another
   // (services audit X-06): never a hard-coded XAF.
   const base = (await expenseRateService.baseCurrency(c)) || null;
@@ -922,7 +925,7 @@ async function rateEvolution(c, id, q = {}) {
     current: rules.currentPoint(g.points),
     // The next rate set to start, so a screen can say "From 01/01/2027: X"
     // rather than keep showing today's figure as if nothing were set (ER-05).
-    upcoming: rules.upcomingPoint(g.points, q.as_of || null),
+    upcoming: rules.upcomingPoint(g.points, asOf),
     trend: rules.rateTrend(g.points),
   }));
   return {

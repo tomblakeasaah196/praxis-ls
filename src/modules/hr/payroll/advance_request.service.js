@@ -47,6 +47,7 @@ const { moneyText } = require("../../../shared/text/figures");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const MODULE = "MOD-17";
 const EVENTS = {
@@ -59,9 +60,8 @@ const SIGN_REASON = "REPAYMENT_AGREED";
 const OPEN = ["AWAITING_SIGNATURE", "REQUESTED"];
 const ref = (id) => `salary_advance_request:${id}`;
 
-/** This month, as YYYY-MM. Payroll periods are calendar months. */
-const thisMonth = (now = new Date()) => now.toISOString().slice(0, 7);
-const today = (now = new Date()) => now.toISOString().slice(0, 10);
+/** This month where the company works, as YYYY-MM. Payroll periods are calendar months. */
+const thisMonth = async (client, entityId = null) => (await companyToday(client, entityId)).slice(0, 7);
 
 /** What a screen reads: the row, the agreement's verify code, and its schedule. */
 function present(r) {
@@ -165,7 +165,7 @@ async function requestMine(client, { data, actor = {} }) {
 
   // The field message is what My HR prints, on its own (errMsg shows a 422's
   // field messages, not its headline), so each one carries its own reason.
-  if (String(data.first_period_code) < thisMonth()) {
+  if (String(data.first_period_code) < (await thisMonth(client))) {
     throw new AppError("VALIDATION_ERROR", "The first deduction cannot be in a month that has passed", 422, {
       first_period_code: ["The first deduction cannot be in a month that has passed. Choose this month or a later one."],
     });
@@ -197,7 +197,7 @@ async function requestMine(client, { data, actor = {} }) {
     let number = null;
     if (who.entity_id) {
       const numbering = require("../../../services/documents/numbering.service");
-      ({ number } = await numbering.allocate(client, { moduleKey: "MOD-17-ADV", entityId: who.entity_id, date: today() }));
+      ({ number } = await numbering.allocate(client, { moduleKey: "MOD-17-ADV", entityId: who.entity_id, date: await companyToday(client, who.entity_id) }));
     }
     const createdBy = await resolveActorId(client, actor.user_id);
     const newId = await repo.insert(client, {
@@ -347,7 +347,7 @@ async function approve(client, { id, actor = {} }) {
   }
   // The agreement names the months. Approving after the first one has passed
   // would recover on a schedule the employee never signed.
-  if (String(r.first_period_code) < thisMonth()) {
+  if (String(r.first_period_code) < (await thisMonth(client, r.entity_id))) {
     throw new AppError(
       "ADVANCE_REQUEST_STALE",
       "The first deduction month on this agreement has passed. Decline it and ask the employee to request again.",
@@ -377,7 +377,7 @@ async function approve(client, { id, actor = {} }) {
         first_period_code: r.first_period_code,
         legal_basis: "ASSIGNMENT",
         legal_ref: r.verify_code ? `${number} · ${formatCode(r.verify_code)}` : number,
-        legal_verified_on: today(),
+        legal_verified_on: await companyToday(client, r.entity_id),
         evidence_document_id: agreement ? agreement.doc_id : null,
       },
       actor,

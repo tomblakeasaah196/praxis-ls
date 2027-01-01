@@ -19,6 +19,7 @@ const repo = require("./currency.repo");
 const { pickRate } = require("./currency.rules");
 const { currencies } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 async function dossier(client, code) {
   const currency = await repo.getCurrency(client, code);
@@ -40,7 +41,7 @@ async function dossier(client, code) {
   // each other, so run them concurrently on the one tenant client instead of the
   // old sequential await-chain. `usageForCode` is the expensive cross-table scan;
   // overlapping it with the cheap rate reads hides most of its cost.
-  const asOf = new Date().toISOString().slice(0, 10);
+  const asOf = await companyToday(client);
   const fixed_parity = pair ? currencies.fixedParity(pair.base, pair.quote) : null;
   const [history, last_sync, overrides, usage, pairRows, posted] = await Promise.all([
     pair ? repo.rateHistory(client, { ...pair, limit: HISTORY_PAGE, offset: 0 }) : Promise.resolve({ rows: [], total: 0, limit: HISTORY_PAGE, offset: 0 }),
