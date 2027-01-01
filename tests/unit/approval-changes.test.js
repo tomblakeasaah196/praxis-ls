@@ -2,8 +2,8 @@
 /** What is new about a record that comes back for approval (APP-52). */
 const mockCosting = { get: jest.fn(), listLines: jest.fn(), latestSnapshot: jest.fn() };
 jest.mock("../../src/modules/costing/costing/costing.repo", () => mockCosting);
-const mockVersion = { waiting: jest.fn() };
-jest.mock("../../src/modules/costing/costing/costing.version.repo", () => mockVersion);
+const mockVersion = { describe: jest.fn() };
+jest.mock("../../src/modules/costing/costing/costing.version", () => mockVersion);
 const mockQuotation = { get: jest.fn(), listLines: jest.fn() };
 jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => mockQuotation);
 const mockPapers = { earlier: jest.fn() };
@@ -22,23 +22,17 @@ beforeEach(() => {
 });
 
 describe("a costing", () => {
-  test("whose next version waits: why, by whom, and the approved sheet is the one still printed", async () => {
-    mockCosting.get.mockResolvedValue({ status: "APPROVED_LOCKED", currency: "XAF" });
-    mockCosting.listLines.mockResolvedValue([cost("Port dues", 1, 100000), cost("Transport", 1, 50000), cost("Storage", 2, 1000)]);
-    mockVersion.waiting.mockResolvedValue({
-      reason: "The carrier raised its rate", requested_by_name: "An Officer", requested_at: "2026-12-30",
-      lines: [cost("Port dues", 1, 120000), cost("Storage", 2, 1000), cost("Escort", 1, 30000)],
-    });
+  test("whose next version waits: why, by whom, what its own page says of it, and the approved sheet is the one still printed", async () => {
+    const sheet = { status: "APPROVED_LOCKED", currency: "XAF" };
+    const inUse = [cost("Port dues", 1, 100000)];
+    mockCosting.get.mockResolvedValue(sheet);
+    mockCosting.listLines.mockResolvedValue(inUse);
+    const moves = { currency: "XAF", total: { from: 119250, to: 143100 }, added: [], changed: [{ label: "Port dues" }], removed: [], unchanged_count: 0 };
+    mockVersion.describe.mockResolvedValue({ reason: "The carrier raised its rate", requested_by: "An Officer", requested_at: "2026-12-30", lines: [], totals: {}, ...moves });
     expect(await changesOf(client, "costing:c1", "COSTING")).toEqual({
-      reason: "The carrier raised its rate", by: "An Officer", at: "2026-12-30", shown: "IN_FORCE",
-      amount: { from: 152000, to: 152000, currency: "XAF" },
-      lines: [
-        { what: "CHANGED", label: "Port dues", from: 100000, to: 120000 },
-        { what: "ADDED", label: "Escort", from: null, to: 30000 },
-        { what: "REMOVED", label: "Transport", from: 50000, to: null },
-      ],
-      more: 0, unchanged: 1,
+      reason: "The carrier raised its rate", by: "An Officer", at: "2026-12-30", shown: "IN_FORCE", costing: moves,
     });
+    expect(mockVersion.describe).toHaveBeenCalledWith(client, sheet, inUse, 0);
   });
   test("opened again and changed in place is compared with the sheet last approved", async () => {
     mockCosting.get.mockResolvedValue({ status: "SUBMITTED_FOR_APPROVAL", currency: "EUR" });
@@ -47,7 +41,6 @@ describe("a costing", () => {
     const r = await changesOf(client, "costing:c1", "COSTING");
     expect(r).toMatchObject({ amount: { from: 9.25, to: 10.5, currency: "EUR" }, lines: [{ what: "CHANGED", from: 9.25, to: 10.5 }] });
     expect(r.shown).toBeUndefined();
-    expect(mockVersion.waiting).not.toHaveBeenCalled();
   });
   test("seen for the first time has nothing to compare", async () => {
     mockCosting.get.mockResolvedValue({ status: "SUBMITTED_FOR_APPROVAL", currency: "XAF" });

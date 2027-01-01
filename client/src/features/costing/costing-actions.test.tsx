@@ -43,7 +43,7 @@ const SHEET = {
 const WAITS = { status: "SUBMITTED_FOR_APPROVAL", correctable: false };
 const APPROVED = { status: "APPROVED_LOCKED", correctable: false };
 const UNLOCK = { status: "UNLOCK_REQUESTED", correctable: false, unlock_reason: "The carrier bill came late" };
-const VERSION = { ...APPROVED, next_version: { costing_version_id: "v-1", reason: "The gate-out moved", requested_at: "2026-12-26T10:00:00Z", requested_by: "Marie", total_ttc: 1, added: [], removed: [], changed: [], unchanged_count: 1, lines: [], dropped: [], totals: {} } };
+const VERSION = { ...APPROVED, next_version: { costing_version_id: "v-1", reason: "The gate-out moved", requested_at: "2026-12-26T10:00:00Z", requested_by: "Marie", total_ttc: 1, currency: "XAF", total: { from: 1, to: 1 }, added: [], removed: [], changed: [], unchanged_count: 1, lines: [], dropped: [], totals: {} } };
 /** A step of the approval chain, and an approval with no chain: the right alone decides that one. */
 const STEP = { approval_task_id: "t-9", decision: "approve", waits_for: "CEO", may_decide: true, can_override: false };
 const DIRECT = { ...STEP, on_record: true, waits_for: null, may_decide: false };

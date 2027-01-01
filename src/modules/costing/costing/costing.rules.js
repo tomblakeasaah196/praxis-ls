@@ -249,15 +249,19 @@ function markLines(now = [], next = [], decimals, read = figuresOf) {
   return { lines, dropped };
 }
 
-/** What `markLines` found, as the short lists a reader is shown: the lines that did not move are counted. */
-function listChanges({ lines, dropped }, decimals) {
+/**
+ * What `markLines` found, as the short lists a reader is shown: the lines that did
+ * not move are counted. A changed line says in `was` and `is` every figure it had
+ * and has (`read`), so one whose amount stands still says what moved.
+ */
+function listChanges({ lines, dropped }, decimals, read = figuresOf) {
   const kind = (k) => lines.filter((l) => l.change && l.change.kind === k);
   const brief = (l) => snapshotLines([l], decimals)[0];
   return {
     added: kind("ADDED").map((l) => ({ ...brief(l), delta: brief(l).amount })),
     changed: kind("CHANGED").map((l) => ({
       ...brief(l), was_qty: l.change.was.qty, was_unit_cost: l.change.was.unit_cost, was_amount: l.change.was.amount,
-      delta: round(brief(l).amount - l.change.was.amount, decimals),
+      delta: round(brief(l).amount - l.change.was.amount, decimals), was: l.change.was, is: read(l, decimals),
     })),
     removed: dropped.map((l) => ({ ...brief(l), delta: -brief(l).amount })),
     unchanged_count: lines.filter((l) => !l.change).length,
@@ -276,8 +280,7 @@ function listChanges({ lines, dropped }, decimals) {
  *
  * @returns {{total, currency, was_currency, rate, remarks, added, changed, removed, unchanged_count, has_changes}}
  *   `was_currency` is null when it is still the same, and `rate` is `{from, to}`
- *   only when it moved. Each line of `changed` says in `was` and `is` every figure
- *   it had and has.
+ *   only when it moved
  */
 function sinceRefused(before, now, decimals) {
   const words = (v) => String(v || "").trim();
@@ -287,16 +290,13 @@ function sinceRefused(before, now, decimals) {
   // The refused lines are kept without the id they had: their place says which is which.
   const kept = (before.lines || []).map((l, i) => ({ ...l, costing_line_id: `refused-${i}` }));
   const marked = wasCurrency ? { lines: [], dropped: [] } : markLines(kept, now.lines || [], decimals, read);
-  const list = listChanges(marked, decimals);
-  const changed = marked.lines.filter((l) => l.change && l.change.kind === "CHANGED");
   const facts = {
     total: { from: num(before.total_ttc), to: num(now.total_ttc) },
     currency: now.currency,
     was_currency: wasCurrency,
     rate: wasCurrency || rate.from === rate.to ? null : rate,
     remarks: words(before.remarks) !== words(now.remarks),
-    ...list,
-    changed: list.changed.map((l, i) => ({ ...l, was: changed[i].change.was, is: read(changed[i], decimals) })),
+    ...listChanges(marked, decimals, read),
   };
   return {
     ...facts,
