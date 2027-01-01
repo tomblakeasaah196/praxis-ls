@@ -99,7 +99,7 @@ Feedback** (« Assistance et suggestions »).
 | Colonne | Ce qu'elle montre |
 |---|---|
 | **Ticket** | Son résumé, avec les premiers mots de ses détails en dessous |
-| **Type** | Le type de ticket, sous un nom court, par exemple **Bug** (« Anomalie ») ou **Feature** (« Amélioration »). **Comms** (« Communications ») est Communication & Notifications, et **Request** (« Demande ») est Something Else |
+| **Type** | Le type de ticket, sous un nom court, par exemple **Bug** (« Anomalie ») ou **Feature** (« Amélioration »). **Comms** (« Communication ») est Communication & Notifications, et **Request** (« Autre ») est Something Else |
 | **Status** (« Statut ») | Où il en est ([Statuts](#sf-statuses)) |
 | **Raised By** (« Soumis par ») | Qui l'a envoyé |
 | **Raised** (« Soumis le ») | Le jour de l'envoi |

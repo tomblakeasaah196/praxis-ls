@@ -232,7 +232,7 @@ qui l'a écrite et celle à qui elle est attribuée, quel que soit leur choix.
 | **To Do** (« À faire ») | Pas commencé |
 | **In Progress** (« En cours ») | En cours de travail |
 | **In Review** (« En revue ») | Fait par la personne à qui la tâche est attribuée, en attente de vérification |
-| **Done** (« Terminé ») | Terminé dans les 14 derniers jours. Appuyez sur son ⓘ pour le lire. Les tâches terminées plus anciennes sont dans la vue List |
+| **Done** (« Terminé ») | Terminé dans les 14 derniers jours. Les tâches terminées plus anciennes sont dans la vue List |
 
 Le nombre en haut d'une colonne est le nombre de tâches qu'elle contient. Dans une colonne, le travail urgent
 vient en premier, puis l'échéance la plus proche. Une tâche annulée n'est pas sur le tableau ; retrouvez-la
@@ -252,11 +252,12 @@ Une carte affiche, de gauche à droite :
 | ⛔ et une phrase | La note du blocage |
 | Un nom | La personne à qui elle est attribuée |
 | Une référence, par exemple *SBX-2026-0001* | Le dossier d'opérations sur lequel porte le travail, et le jalon quand il y en a un |
+| Une petite étiquette, par exemple *Lead* (« Prospect ») | La fiche sur laquelle porte la tâche, quand ce n'est pas un dossier d'opérations |
 
 La carte de la tâche ouverte est colorée, et son titre aussi.
 
-Le tableau contient jusqu'à 200 tâches. Quand il y en a plus, une note en dessous indique combien y tiennent,
-par exemple 200 of 230 tasks fit on the board (« 200 tâches sur 230 tiennent sur le tableau »), avec un lien **Open the List view** (« Ouvrez la vue Liste »).
+Le tableau contient jusqu'à 200 tâches, celles qui ne sont pas terminées d'abord. Pour être sûr de toutes les voir,
+appuyez sur **List** (« Liste »).
 
 [Vidéo : le tableau](video:ws1-your-day@01:55)
 
@@ -272,7 +273,8 @@ par exemple 200 of 230 tasks fit on the board (« 200 tâches sur 230 tiennent s
 
 La carte se déplace aussitôt. Les observateurs de la tâche, son auteur et la personne à qui elle est
 attribuée sont prévenus du déplacement. Une tâche qui attend quelque chose ne peut pas être déplacée dans
-**Done** (« Terminé ») : les messages à la fin de cette section expliquent pourquoi.
+**Done** (« Terminé ») : les messages à la fin de cette section expliquent pourquoi. Déplacer une tâche que personne n'a
+encore prise la met aussi à votre nom.
 
 > **Tip:** Une tâche qui est la prochaine étape d'un prospect se termine sur le prospect. La déplacer dans
 > **Done** ouvre le prospect, qui demande ce qui s'est passé et ce qui vient ensuite.
@@ -325,7 +327,8 @@ côté de **Assigned** (« Responsable »).
 
 1. Ouvrez la tâche depuis le message reçu dans [Chat](#sc-chat-task), ou depuis
    [My Workspace · Tasks](/workspace/tasks).
-2. Appuyez sur **Take It** (« Je m'en occupe »). La tâche est à vous, et les autres y voient votre nom.
+2. Appuyez sur **Take It** (« Je m'en occupe »). **This task is yours** (« Cette tâche est à vous ») s'affiche, et les autres y voient
+   votre nom.
 
 Si un collègue a été plus rapide, Praxis indique qui s'en occupe déjà. Quand la tâche porte sur un prospect,
 la prendre fait de vous le responsable de ce prospect.
@@ -463,9 +466,10 @@ affichés.
    apparaît dans sa colonne.
 
 La personne à qui vous l'attribuez la reçoit aussitôt : un message direct de votre part dans
-[Chat](#sc-chat-task), avec la tâche et son échéance, et une notification. La tâche apparaît sous son
+[Chat](#sc-chat-task), avec la tâche et son échéance, et une notification. Dans TEST, elle ne reçoit que la notification. La tâche apparaît sous son
 **My work** (« Mon travail »).
-Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
+Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today). Si la tâche dépasse son échéance sans
+être terminée, cette personne est prévenue une fois.
 
 [Vidéo : ajouter une tâche](video:ws1-your-day@02:50)
 
@@ -483,13 +487,17 @@ Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
 5. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Task updated** (« Tâche modifiée »)
    s'affiche.
 
+Quand vous confiez la tâche à quelqu'un d'autre, la nouvelle personne et l'ancienne sont prévenues. Quand vous changez
+son échéance ou sa priorité, la personne qui la fait est prévenue.
+
 ### Changer le statut d'une tâche {#ws-task-status needs="MOD-00A edit"}
 
 1. Ouvrez la tâche.
 2. Appuyez sur **Status** (« Statut ») et choisissez **To Do** (« À faire »), **In Progress** (« En cours »),
    **In Review** (« En revue »), **Done** (« Terminé ») ou **Cancelled** (« Annulé »).
-3. Quand vous marquez **Done** une tâche que quelqu'un d'autre vous a confiée, **What Was Done** (« Ce qui a
-   été fait ») s'ouvre. Écrivez une ligne, ou laissez le champ vide, et appuyez sur **Mark as Done**
+3. Quand vous marquez **Done** une tâche que quelqu'un d'autre vous a confiée, ou que Praxis a ajoutée, **Mark This Task
+   as Done?** (« Marquer cette tâche comme terminée ? ») s'ouvre. Écrivez une ligne dans **What Was Done** (« Ce qui a été fait »), ou laissez le champ
+   vide, et appuyez sur **Mark as Done**
    (« Marquer comme terminée »). La personne qui vous a confié la tâche la lit dans le message qui lui
    annonce qu'elle est terminée.
 
@@ -599,8 +607,8 @@ suivantes »). Une tâche enfant ne peut pas se répéter.
 
 ### Ajouter un observateur {#ws-task-watchers needs="MOD-00A edit"}
 
-Un observateur est prévenu quand la tâche change de colonne ou qu'un blocage sur elle est levé, et il peut
-recevoir une relance.
+Un observateur est prévenu quand la tâche change de colonne, quand une note est ajoutée et quand un blocage est signalé
+ou levé, et il peut recevoir une relance.
 
 1. Ouvrez la tâche.
 2. Sous **Watching** (« Observateurs »), tapez un nom dans **Add a Watcher** (« Ajouter un observateur ») et
@@ -643,10 +651,10 @@ retard, et le lever repousse l'échéance du temps pendant lequel vous avez ét�
 3. Dites dans le champ ce qui bloque le travail, par exemple `Held at customs, network down since Tuesday`.
 4. Si vous savez quand il devrait se lever, réglez **Expected to clear by (optional)** (« Levée prévue le
    (facultatif) »).
-5. Pour prévenir des personnes, tapez un nom dans **Add Person** (« Ajouter une personne ») et choisissez la
-   personne, une fois par personne. Elles reçoivent une notification qu'elles ne peuvent pas désactiver, et un
-   message dans Smart Comms (« Communications »). Appuyez sur la croix d'un nom pour le retirer.
-6. Pour le publier aussi dans un canal de Smart Comms, tapez son nom dans **Add Channel** (« Ajouter un
+5. La personne qui a écrit la tâche, celle qui la fait et ses observateurs sont prévenus de toute façon. Pour prévenir
+   quelqu'un d'autre, tapez un nom dans **Add Person** (« Ajouter une personne ») et choisissez la personne, une fois par
+   personne. Elle reçoit une notification qu'elle ne peut pas désactiver, et un message dans [Chat](/comms). Appuyez sur la croix d'un nom pour le retirer.
+6. Pour le publier aussi dans un groupe de votre chat, tapez son nom dans **Add Channel** (« Ajouter un
    canal »), sous Post to a SmartComm channel (« Publier dans un canal de Communications »), et choisissez-le.
    Seuls les canaux dont vous faites partie sont proposés. Appuyez sur la croix d'un canal pour le retirer.
 7. Appuyez sur **Register Blockage** (« Enregistrer le blocage »). La tâche affiche **Blocked** (« Bloquée »),
@@ -730,8 +738,8 @@ propres enfants : ajoutez plutôt une étape.
 
 ### Supprimer une tâche {#ws-task-delete}
 
-Vous pouvez supprimer une tâche que vous avez écrite. La tâche de quelqu'un d'autre demande la permission de
-suppression. **Delete Task** (« Supprimer la tâche ») ne s'affiche que pour les personnes qui peuvent
+Vous pouvez supprimer une tâche que vous avez écrite, si vous pouvez modifier les tâches. La tâche de quelqu'un
+d'autre, ou une tâche ajoutée par Praxis, demande la permission de suppression. **Delete Task** (« Supprimer la tâche ») ne s'affiche que pour les personnes qui peuvent
 l'utiliser.
 
 1. Ouvrez la tâche.
@@ -762,7 +770,8 @@ l'utiliser.
 | No task matches that. (« Aucune tâche ne correspond. ») | Aucune tâche que vous pouvez voir ne contient ces mots. | Essayez un autre mot. |
 | There is nobody to ping. Assign the task or add a watcher first. (« Il n'y a personne à relancer. Attribuez la tâche ou ajoutez d'abord un observateur. ») | Personne d'autre que vous n'est sur la tâche. | Attribuez-la, ou ajoutez un observateur. |
 | Say what is blocking the work. A blockage with no note is a badge with nothing behind it. (« Dites ce qui bloque le travail. Un blocage sans note n'explique rien à personne. ») | Le champ du blocage est vide. | Dites ce qui bloque le travail. |
-| Blockage registered. The task now carries the hold. (« Blocage enregistré. La tâche est maintenant retenue. ») | Le blocage est enregistré. Quand vous avez ajouté des personnes, il indique aussi combien ont été prévenues. | Rien. |
+| Blockage registered. The task now carries the hold. (« Blocage enregistré. La tâche est maintenant retenue. ») | Le blocage est enregistré. Quand d'autres personnes ont été prévenues, il indique aussi combien. | Rien. |
+| Blockage registered. In TEST, people are told by notification and nothing is posted to chat. (« Blocage enregistré. En TEST, les personnes sont prévenues par notification et rien n'est publié dans les discussions. ») | Vous êtes dans TEST. | Rien. |
 | A finished task cannot be blocked. Reopen it first if the hold is real. (« Une tâche terminée ne peut pas être bloquée. Rouvrez-la d'abord si le blocage est réel. ») | La tâche est **Done** ou annulée. | Changez d'abord son statut. |
 | This task already has an active blockage. Resolve it before raising another. (« Cette tâche a déjà un blocage en cours. Levez-le avant d'en signaler un autre. ») | Une tâche ne porte qu'un blocage à la fois. | Levez le premier. |
 | Blockage resolved. The task is unblocked. (« Blocage levé. La tâche est débloquée. ») | Le blocage est clos. Quand l'échéance a été repoussée, il indique à quand. | Rien. |
@@ -880,8 +889,8 @@ où dans un jour pour l'ouvrir.
    | **Title** (« Titre ») | Ce que c'est, par exemple *Visit to the Kribi terminal*. Jusqu'à 200 caractères | Oui |
    | **Type** | **Meeting** (« Réunion »), **Call** (« Appel »), **Delivery** (« Livraison ») et les autres. **Meeting** sauf si vous en choisissez un autre | Oui |
    | **Where** (« Lieu ») | La salle ou le lieu. Deux événements prévus au même endroit à la même heure se chevauchent ([Prévoir malgré un chevauchement](#ws-calendar-clash)) | Non |
-   | **Starts** (« Début ») | Le jour et l'heure, par exemple `01/12/2026 09:00`. Aujourd'hui à 09:00 sauf si vous le changez | Oui |
-   | **Ends** (« Fin ») | Le jour et l'heure de fin. Une heure après le début sauf si vous le changez | Oui |
+   | **Starts** (« Début ») | Le jour et l'heure, par exemple `01/12/2026 09:00`. Depuis le calendrier, il commence à 09:00, aujourd'hui ou le jour sur lequel vous avez appuyé. Depuis la page Today (« Aujourd'hui »), il est vide | Oui |
+   | **Ends** (« Fin ») | Le jour et l'heure de fin. Depuis le calendrier, il est déjà à 10:00, et il ne bouge pas quand vous changez **Starts** : changez-le aussi. Quand il est vide, il se remplit de lui-même, une heure après le début | Oui |
    | **All day** (« Journée entière ») | Cochez-le pour ce qui prend toute la journée : les heures deviennent 00:00 à 23:59. Décochez-le et l'événement revient à 09:00 à 10:00 | Non |
    | **Reminders** (« Rappels ») | Jusqu'à trois ([Vous faire un rappel](#ws-calendar-reminders)) | Non |
    | **Repeats** (« Répétition ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle il revient ([Répéter un événement](#ws-calendar-repeat)) | Non |
@@ -902,7 +911,8 @@ Pour inviter des personnes, ouvrez l'événement une fois qu'il est prévu : voi
 ### Prévoir malgré un chevauchement {#ws-calendar-clash needs="MOD-00A create"}
 
 Quand un événement est prévu à un endroit déjà pris à cette heure-là, Praxis montre ce qui s'y trouve avant
-d'enregistrer.
+d'enregistrer. Il compare seulement le lieu, écrit de la même façon : il ne vérifie pas si les personnes invitées sont
+libres.
 
 1. Prévoyez l'événement, ou changez son lieu ou son heure, et appuyez sur **Add Event** (« Ajouter
    l'événement ») ou **Save Changes** (« Enregistrer les modifications »).
@@ -918,7 +928,7 @@ d'enregistrer.
 ### Vous faire un rappel {#ws-calendar-reminders needs="MOD-00A create"}
 
 Un événement peut porter jusqu'à trois rappels. Chacun arrive sous forme de notification, et aussi par e-mail
-si vous le demandez.
+si vous le demandez. Il arrive chez vous et chez chaque collègue invité, sauf ceux qui ont refusé.
 
 1. Dans le formulaire de l'événement, sous **Reminders** (« Rappels »), appuyez sur **Add a reminder**
    (« Ajouter un rappel »). Une ligne apparaît, réglée sur **1 Day Before** (« 1 jour avant »).
@@ -948,7 +958,8 @@ enregistrez n'arrive pas.
    le jour du mois dans **On Day** (« Le jour »). Un mois sans ce jour est sauté.
 4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu'au »). Laissez-le vide pour continuer à
    répéter.
-5. Enregistrez l'événement. L'occurrence suivante apparaît dans le calendrier au fur et à mesure.
+5. Enregistrez l'événement. Seule la première occurrence s'affiche dans le calendrier pour l'instant : la suivante est
+   ajoutée une fois que celle-ci a commencé. Ne prévoyez pas les autres vous-même.
 
 Quand vous modifiez une occurrence d'une série, **Apply Changes To** (« Appliquer les modifications à »)
 demande laquelle : **Just this one** (« Cette fois seulement »), ou **This and future occurrences** (« Cette
@@ -966,7 +977,7 @@ réponse si vous êtes invité.
    ses rappels. ![La vue de l'organisateur d'une réunion](shot:ws-calendar-edit)
 3. Changez ce qu'il faut.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Event updated** (« Événement modifié »)
-   s'affiche.
+   s'affiche. Vos invités ne sont pas prévenus du changement : prévenez-les vous-même.
 
 > **Tip:** Un événement dont quelqu'un vous envoie le lien, ou dont vous recevez une notification ou un
 > rappel, s'ouvre directement, où que soit le calendrier.
@@ -984,7 +995,7 @@ réponse si vous êtes invité.
    **Add** (« Ajouter »). Elle figure sur la liste avec *(outside the company)* (« (hors de l'entreprise) »).
    Elle n'est pas prévenue : prévenez-la vous-même.
 4. Pour retirer quelqu'un, appuyez sur **Remove** (« Retirer ») sur sa ligne. **Removed from the list** (« La
-   personne a été retirée de la liste ») s'affiche.
+   personne a été retirée de la liste ») s'affiche. Cette personne n'est pas prévenue.
 
 La ligne de chaque invité affiche sa réponse : **Invited** (« Invité ») tant qu'il n'a pas répondu, puis
 **Accepted** (« Accepté »), **Declined** (« Refusé ») ou **Maybe** (« Peut-être »). L'organisateur est marqué
@@ -1019,7 +1030,7 @@ pour les personnes qui peuvent l'utiliser.
 3. **Delete this event?** (« Supprimer cet événement ? ») vous demande de confirmer. Appuyez sur **Delete
    Event** (« Supprimer l'événement »), ou sur **Keep it** (« Conserver ») pour revenir en arrière.
 4. **Event deleted** (« Événement supprimé ») s'affiche, et l'événement disparaît du calendrier de tout le
-   monde.
+   monde. Vos invités ne sont pas prévenus : prévenez-les vous-même.
 
 > **Important:** Un événement supprimé ne peut pas être récupéré d'ici. Pour un événement qui se répète, les
 > occurrences déjà dans le calendrier restent.
@@ -1137,7 +1148,7 @@ heure, son lieu et ses participants, et vous écrivez en dessous.
 
 Avec un dossier d'opérations, un client, une facture, un bon de commande ou une facture fournisseur à l'écran, une
 note vierge propose **Link to** (« Lier à ») et son nom. Appuyez dessus, et la note porte sur cet élément. Pour une
-note déjà commencée, les deux se trouvent dans **Note Actions**.
+note déjà commencée, les deux se trouvent dans **Note Actions**, sous **Link to** suivi du nom.
 
 Sur un téléphone, l'élément ouvert recouvre le bouton flottant. Fermez-le, puis ouvrez My Notes : le lien vers cet
 élément est encore proposé pendant cinq minutes.
@@ -1156,7 +1167,8 @@ Un lien ne partage pas la note. Les liens ne sont proposés qu'en LIVE, car les 
 
 ### Transformer une ligne en tâche {#ws-notes-task needs="MOD-00A create"}
 
-1. Placez le curseur sur la ligne, puis appuyez sur **Make a Task** (« Créer une tâche »).
+1. Dans LIVE, placez le curseur sur la ligne, puis appuyez sur **Make a Task** (« Créer une tâche »). Le bouton ne
+   s'affiche pas dans TEST.
 2. Le formulaire de tâche s'ouvre avec la ligne comme **Title** (« Titre »), et avec le dossier d'opérations quand la
    note est liée à un dossier. Remplissez le reste comme dans [Ajouter une tâche](#ws-task-new), puis appuyez sur
    **Add Task** (« Ajouter la tâche »).
@@ -1183,10 +1195,11 @@ envoyé à ce sujet dit seulement que vous avez un rappel. Pour le supprimer, ro
 ### Envoyer une note ou la télécharger {#ws-notes-send}
 
 1. Appuyez sur **Note Actions**, puis sur **Send Note…** (« Envoyer la note… »).
-2. Choisissez **Whole Note** (« Toute la note ») ou **Only Starred Lines** (« Lignes étoilées seulement »). Lisez le
+2. Si vous avez étoilé des lignes, choisissez **Whole Note** (« Toute la note ») ou **Only Starred Lines** (« Lignes étoilées seulement »). Lisez le
    texte qui sera envoyé et modifiez-le à votre guise : votre note ne change pas.
 3. Appuyez sur **Send in Chat** (« Envoyer dans Discussions »), puis sur **Send** (« Envoyer ») à côté de la
    conversation. **Load More** (« Afficher plus ») montre les plus anciennes. Ou appuyez sur **Write an Email**, qui ouvre un nouveau message avec votre texte.
+   Vous ne voyez que les moyens que votre rôle peut utiliser. Sans aucun des deux, **Send Note…** n'est pas dans le menu.
 
 Le destinataire reçoit une copie du texte. Il ne peut pas ouvrir la note, et ce que vous y changez ensuite ne lui
 parvient pas.
@@ -1332,8 +1345,8 @@ Personne ne les lit entre-temps.
 
 Analytics compte le travail sur vos tâches : ce qui est ouvert, ce qui est en retard, combien de temps prennent
 les choses et ce qui attend autre chose. Chaque chiffre compte les mêmes tâches que celles listées dans
-[Tasks](/workspace/tasks), et chacun ouvre cette liste filtrée de la façon dont il a été compté. Il
-rend compte du travail qui avance. Ce n'est pas une note des personnes qui le font.
+[Tasks](/workspace/tasks), et les chiffres du haut ouvrent cette liste, filtrée de la façon dont ils ont été
+comptés. Il rend compte du travail qui avance. Ce n'est pas une note des personnes qui le font.
 
 ![Les chiffres des 30 derniers jours](shot:ws-analytics)
 
@@ -1382,7 +1395,8 @@ dans Tasks.
 
 Sur un téléphone, les onglets des sections sont en haut de la page, et les panneaux arrivent un par un.
 Chart 1 of 7 (« Graphique 1 sur 7 ») nomme celui qui est à l'écran. Appuyez sur **Next** (« Suivant ») ou **Previous**
-(« Précédent »), ou sur un point, pour changer de panneau.
+(« Précédent »), ou sur un point, pour changer de panneau. Quand un dossier est choisi, **Work by Milestone**
+(« Travail par jalon ») est en dessous.
 
 ![Un panneau à la fois sur un téléphone](shot:ws-analytics-phone)
 

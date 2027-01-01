@@ -28,7 +28,8 @@ choisissez votre propre mot de passe.
    qu'elle est respectée : au moins 8 caractères, une majuscule et une minuscule, un chiffre, un symbole, et
    les deux champs identiques.
 4. Appuyez sur **Update password** (« Modifier le mot de passe »). **Password updated** (« Mot de passe modifié ») s'affiche une fois le mot de passe enregistré.
-5. Appuyez sur **Go to sign in** (« Aller à la connexion »), puis [connectez-vous](#gs-sign-in) avec votre adresse e-mail et le mot de passe
+5. Appuyez sur **Go to sign in** (« Aller à la connexion »). Sur la page qui s'ouvre, appuyez sur **Enter workspace**
+   (« Entrer dans l'espace de travail »), puis [connectez-vous](#gs-sign-in) avec votre adresse e-mail et le mot de passe
    choisi.
 
 #### Messages que vous pouvez voir
@@ -75,7 +76,7 @@ n'est pas le vôtre, appuyez sur **Not you?** (« Ce n'est pas vous ? »).
 
 ### Mot de passe oublié {#gs-forgotten-password}
 
-1. Dans la fenêtre de connexion, appuyez sur **Forgot password?** (« Mot de passe oublié ? »).
+1. Appuyez sur **Enter workspace** pour ouvrir la fenêtre de connexion, puis sur **Forgot password?** (« Mot de passe oublié ? »).
 2. Saisissez votre **Email** (« E-mail ») et appuyez sur **Send reset link** (« Envoyer le lien de réinitialisation »). ![Demander un lien de réinitialisation](shot:gs-forgotten-password)
 3. La fenêtre affiche **Check your inbox.** (« Consultez votre boîte de réception. ») Si l'adresse correspond à un compte, un lien est en route. Il
    expire au bout de 30 minutes. Regardez aussi dans vos courriers indésirables.
@@ -106,7 +107,7 @@ de passe.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | That email or password doesn't match. Try again. (« L'e-mail ou le mot de passe ne correspond pas. Réessayez. ») | L'adresse e-mail ou le mot de passe est incorrect. | Vérifiez les deux. Si vous avez oublié le mot de passe, appuyez sur **Forgot password?**. |
-| That code isn't right. Check your authenticator and retry. (« Ce code n'est pas le bon. Vérifiez votre application d'authentification et réessayez. ») | Le code est incorrect ou vient de changer. | Saisissez le code que l'application affiche maintenant. |
+| That code isn't right. Check your authenticator and retry. (« Ce code n'est pas le bon. Vérifiez votre application d'authentification et réessayez. ») | Le code est incorrect ou vient de changer. | Appuyez sur la première des six cases, puis saisissez le code que l'application affiche maintenant. |
 | Enter your full email address, like you@company.com. (« Saisissez votre adresse e-mail complète, par exemple vous@entreprise.com. ») | L'adresse e-mail n'est pas complète. | Saisissez-la en entier, avec le @ et ce qui suit. |
 | Too many failed attempts. Try again in … seconds. (« Trop d'essais incorrects. Réessayez dans … secondes. ») | Vous avez saisi plusieurs fois un mot de passe incorrect. L'attente s'allonge à chaque fois. | Attendez, puis saisissez-le lentement avec **Show password**, ou appuyez sur **Forgot password?**. |
 | That PIN isn't right. … attempts left before your Quick PIN is switched off. (« Ce code PIN est incorrect. Il reste … essais avant que votre code PIN rapide soit désactivé. ») | Le code PIN est incorrect. | Réessayez, ou appuyez sur **Use Password** (« Utiliser le mot de passe »). |
@@ -144,11 +145,11 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 |---|---|
 | Le ruban | Praxis regroupé par type de travail : **Monitor** (« Pilotage »), **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation ») et **Transact** (« Finances »). Vous ne voyez que ceux où vous pouvez ouvrir quelque chose. L'épingle à son extrémité droite replie la ligne en dessous, jusqu'à ce que vous appuyiez sur un flux de travail : appuyez à nouveau sur l'épingle pour garder cette ligne affichée |
 | La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation »). Celui où vous êtes est mis en évidence. Quand il n'y a pas assez de place, les trois points au bout de la ligne les listent tous |
-| Le rail | À gauche : **Back** (« Page précédente ») et **Forward** (« Page suivante », [Revenir en arrière et repartir en avant](#gs-back-forward)), **Control Tower**, **Search** (« Rechercher »), les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Praxis AI** (« IA Praxis ») si votre entreprise l'a activée, **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
+| Le rail | La bande d'icônes à gauche : **Back** (« Page précédente ») et **Forward** (« Page suivante », [Revenir en arrière et repartir en avant](#gs-back-forward)), **Control Tower**, **Search** (« Rechercher »), les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Praxis AI** (« IA Praxis ») si votre entreprise l'a activée, **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis »), le + tout en bas, pour choisir ce qu'il contient ([Choisir les icônes de gauche](#gs-rail-shortcuts)) |
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec Ctrl+K](#gs-search)) |
 | **Clock In** (« Pointer ») | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
-| **EN** ou **FR**, avec son drapeau | La langue où vous êtes en ce moment. Appuyez dessus pour passer à l'autre, ou placez le pointeur dessus pour choisir entre **English** et **Français**. Le changement vous suit sur chaque appareil où vous vous connectez, et vos e-mails sont écrits dans cette langue |
+| **EN** ou **FR**, avec son drapeau | La langue où vous êtes en ce moment. Appuyez dessus pour passer à l'autre ([Changer la langue](#gs-language)), ou placez le pointeur dessus pour choisir entre **English** et **Français**. Le changement vous suit sur chaque appareil où vous vous connectez, et vos e-mails sont écrits dans cette langue |
 | **Notifications** | Ce qui s'est passé et vous concerne ([Notifications](#gs-notifications)) |
 | Le soleil ou la lune | Un écran clair ou sombre |
 | Votre nom | Votre compte : votre dossier RH, votre signature, My security (« Ma sécurité »), l'apparence de Praxis pour vous, **Report a Problem**, verrouiller l'écran et vous déconnecter |
@@ -172,6 +173,24 @@ affiche l'adresse. Appuyez sur **Go Back** (« Retour ») pour revenir là où v
 |---|---|---|
 | … is not part of your access (« … ne fait pas partie de vos accès ») | Vous avez suivi un lien vers une page que votre rôle ne comprend pas. | Appuyez sur **Request Access** (« Demander l'accès ») pour la demander, ou sur **Go Back** pour revenir. |
 | Your access permissions have been updated. Reload to apply changes. (« Vos droits d'accès ont changé. Rechargez la page pour les appliquer. ») | Quelqu'un a changé ce que vous pouvez ouvrir. | Enregistrez ce que vous êtes en train de saisir, puis appuyez sur **Reload** (« Recharger »). |
+
+### Changer la langue {#gs-language}
+
+1. En haut à droite, appuyez sur le bouton qui montre un drapeau et **EN** ou **FR**. Tout Praxis passe aussitôt dans
+   l'autre langue.
+2. Pour revenir à la première, appuyez à nouveau dessus.
+
+Sur un téléphone, le choix se trouve dans votre compte : voir [Sur un téléphone](#gs-find-your-way-phone).
+
+### Choisir les icônes de gauche {#gs-rail-shortcuts}
+
+1. En bas du rail, appuyez sur le **+** dans un carré en pointillés. Son nom, **Edit shortcuts** (« Modifier les
+   raccourcis »), s'affiche quand vous placez le pointeur dessus.
+2. Votre page [My Appearance](/workspace/my-appearance) (« Mon apparence ») s'ouvre. Sous **Rail shortcuts** (« Raccourcis de la barre
+   de gauche »), cochez les domaines que vous voulez à gauche, et décochez les autres. Chaque case est enregistrée aussitôt. Vous
+   pouvez en garder 10 au plus : ensuite, décochez-en un avant d'en ajouter un autre.
+
+Pour retrouver le premier choix, appuyez sur **Reset to defaults** (« Rétablir »).
 
 ### Revenir en arrière et repartir en avant {#gs-back-forward}
 
@@ -287,7 +306,10 @@ exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous
    groupés : **Pages**, **Tabs** (« Onglets »), fiches, **Help** (« Aide ») et **Actions**.
 3. Appuyez sur un résultat, ou déplacez-vous avec les touches fléchées et appuyez sur `Enter`. `Esc` ferme la
    recherche.
-4. Un résultat sous **Tabs** est une partie d'une fiche, par exemple les documents d'un client. La recherche demande donc
+4. Si aucune page ne porte votre mot dans son nom, regardez les résultats sous **Help**. Tapez par exemple *congé* : la
+   page est **My HR · Overview** (« Mon dossier RH · Vue d'ensemble »), et **Help** montre l'article qui dit comment en
+   demander un.
+5. Un résultat sous **Tabs** est une partie d'une fiche, par exemple les documents d'un client. La recherche demande donc
    laquelle : tapez son nom ou son numéro, puis appuyez dessus. La fiche s'ouvre sur cet onglet.
 
 > **Tip:** Tapez `how to` ou `help` avant vos mots pour chercher dans ce guide. **Help** liste aussi les
@@ -346,8 +368,8 @@ a avancé, une connexion depuis un nouvel appareil.
 1. Appuyez sur **Notifications** (la cloche) en haut. Vos dernières notifications s'ouvrent.
    Les nouvelles ressortent, et celles que vous avez lues restent en gris. **You're all caught up.** (« Vous êtes à
    jour. ») s'affiche quand vous n'en avez aucune.
-2. Appuyez sur une notification pour ouvrir ce qu'elle concerne. **Mark all read** (« Tout marquer comme lu ») remet à zéro le
-   compteur de la cloche.
+2. Appuyez sur une notification pour ouvrir ce qu'elle concerne : le compteur de la cloche baisse de un. **Mark all
+   read** (« Tout marquer comme lu ») le remet à zéro.
 3. Appuyez sur **View all notifications** (« Voir toutes les notifications ») pour les voir toutes dans
    [My Workspace · Notifications](/workspace/notifications).
 
@@ -375,7 +397,9 @@ journée, ou sur un ordinateur partagé.
    ![L'écran verrouillé](shot:gs-lock-screen)
 3. Pour revenir, saisissez votre **Password** (« Mot de passe ») et appuyez sur **Unlock** (« Déverrouiller »). Si vous avez
    une clé d'accès ou un code PIN rapide, l'écran le propose d'abord : utilisez-le, ou appuyez sur **Use Password**
-   (« Utiliser le mot de passe »). Vous retrouvez votre travail là où vous l'aviez laissé.
+   (« Utiliser le mot de passe »). Vous retrouvez votre travail là où vous l'aviez laissé. Quand **That email or password
+   doesn't match. Try again.** (« L'e-mail ou le mot de passe ne correspond pas. Réessayez. ») s'affiche, le mot de passe
+   est incorrect : saisissez-le à nouveau.
 
 L'écran se verrouille aussi de lui-même quand personne n'a utilisé Praxis depuis environ une heure. Rien n'est perdu :
 revenez de la même façon.
@@ -417,7 +441,8 @@ vous lisez une étape et vous la faites en même temps.
    pendant que vous tapez dans un champ). Sur un téléphone, appuyez sur **Quick actions** (« Actions rapides »), puis sur **Help**.
 2. **For This Screen** (« Pour cet écran ») montre le guide de l'écran où vous êtes et, sous **Video
    Moments** (« Moments des vidéos »), les moments des vidéos de formation filmés sur cet écran. Appuyez sur
-   un moment pour lire la vidéo à partir de cette seconde.
+   un moment pour lire la vidéo à partir de cette seconde. Quand le guide n'a aucune partie sur cet écran,
+   **Getting Started** (« Premiers pas ») s'affiche à la place.
 3. Pour chercher autre chose, tapez dans **Search Help** (« Rechercher dans l'aide »). Les sections du guide
    viennent d'abord, puis les **Video Moments**. La recherche comprend le sens d'une question posée avec vos
    propres mots, pas seulement les mots exacts.
@@ -481,6 +506,9 @@ Une vidéo que vous avez ouverte porte **Watched** (« Vue ») sur sa carte, et 
 porte **Finished** (« Terminée »). Votre entreprise peut voir qui a regardé ses vidéos de formation, et pendant
 combien de temps : le ⓘ à côté du titre d'une vidéo le dit.
 
+Quand **No videos for you yet** (« Aucune vidéo pour vous pour l'instant ») s'affiche, aucune vidéo de formation ne porte
+sur les modules que vous pouvez ouvrir. Tout va bien : servez-vous des **Articles**.
+
 [Vidéo : les dossiers, un article et ses étapes](video:hc1-getting-help@02:49)
 
 [Vidéo : trouver une vidéo, et la lire à la bonne seconde](video:hc1-getting-help@03:35)
@@ -489,7 +517,7 @@ combien de temps : le ⓘ à côté du titre d'une vidéo le dit.
 
 ### Voir qui a regardé une vidéo {#gs-video-viewers needs="MOD-81 view"}
 
-1. Ouvrez une vidéo de formation, puis appuyez sur **Viewers** (« Spectateurs »), à côté de **Copy Link at
+1. Dans le [Help Center](/help), appuyez sur **Videos** et ouvrez une vidéo de formation, puis appuyez sur **Viewers** (« Spectateurs »), à côté de **Copy Link at
    This Moment** (« Copier le lien à ce moment »).
 2. **Watched** liste chaque personne qui l'a ouverte, la plus récente d'abord : combien de fois elle l'a
    ouverte, quand elle l'a regardée pour la dernière fois, le temps de lecture réel et jusqu'où elle est allée

@@ -210,7 +210,7 @@ assigned to, whichever choice they make.
 | **To Do** | Not started |
 | **In Progress** | Being worked on |
 | **In Review** | Done by the assignee, waiting to be checked |
-| **Done** | Finished in the last 14 days. Press its ⓘ to read this. Older finished tasks are in the List view |
+| **Done** | Finished in the last 14 days. Older finished tasks are in the List view |
 
 The number at the top of a column is how many tasks it holds. In a column, urgent work comes first, then
 the soonest due. A cancelled task is not on the board; find it in the List view with **Status** set to
@@ -230,11 +230,11 @@ A card shows, from left to right:
 | ⛔ and a sentence | The blockage's note |
 | A name | Who it is assigned to |
 | A reference, such as *SBX-2026-0001* | The operations file the work is on, and the stage when there is one |
+| A small label, such as *Lead* | The record the task is about, when it is not an operations file |
 
 The open task's card is coloured, and so is its title.
 
-The board holds up to 200 tasks. When there are more, a note under it says how many fit, such as 200 of 230
-tasks fit on the board, with a link to **Open the List view**.
+The board holds up to 200 tasks, the unfinished ones first. To be sure you see them all, press **List**.
 
 [Watch: the board](video:ws1-your-day@01:55)
 
@@ -247,7 +247,8 @@ tasks fit on the board, with a link to **Open the List view**.
    column with the arrow keys and press `Space` again.
 
 The card moves at once. The task's watchers, its author and its assignee are told it moved. A task that
-waits on something cannot be moved to **Done**: the messages at the end of this section say why.
+waits on something cannot be moved to **Done**: the messages at the end of this section say why. Moving a task that
+nobody has taken yet also makes it yours.
 
 > **Tip:** A task that is a lead's next step is finished on the lead. Moving it to **Done** opens the lead,
 > which asks what happened and what comes next.
@@ -294,7 +295,7 @@ work. It belongs to the first person who takes it. Until then it is under **My w
 **Nobody yet** beside **Assigned**.
 
 1. Open the task from the message in [Chat](#sc-chat-task), or from [My Workspace · Tasks](/workspace/tasks).
-2. Press **Take It**. The task is yours, and the others see your name on it.
+2. Press **Take It**. **This task is yours** shows, and the others see your name on it.
 
 If a colleague was faster, Praxis says who already took it. When the task is about a lead, taking it makes you
 the owner of the lead.
@@ -424,8 +425,8 @@ Without the edit permission you can read all of it, but the buttons that change 
 4. Press **Add Task**. **Task added** shows, and the card appears in its column.
 
 The person you assign it to gets it at once: a direct message from you in [Chat](#sc-chat-task), with the
-task and its due date, and a notification. It appears under their **My work**. A task due today also appears
-on their [Today](#ws-today).
+task and its due date, and a notification. In TEST they get the notification only. It appears under their **My work**. A task due today also appears
+on their [Today](#ws-today). If it passes its due date unfinished, they are told once.
 
 [Watch: adding a task](video:ws1-your-day@02:50)
 
@@ -440,12 +441,15 @@ on their [Today](#ws-today).
    occurrences**.
 5. Press **Save Changes**. **Task updated** shows.
 
+When you hand the task over, the new person and the former one are told. When you change its due date or its
+priority, the person doing it is told.
+
 ### Change a Task's Status {#ws-task-status needs="MOD-00A edit"}
 
 1. Open the task.
 2. Press **Status** and pick **To Do**, **In Progress**, **In Review**, **Done** or **Cancelled**.
-3. When you mark **Done** a task somebody else gave you, **What Was Done** opens. Type a line about it, or
-   leave it empty, and press **Mark as Done**. The person who gave you the task reads it in the message
+3. When you mark **Done** a task somebody else gave you, or one Praxis added, **Mark This Task as Done?** opens. Type
+   a line in **What Was Done**, or leave it empty, and press **Mark as Done**. The person who gave you the task reads it in the message
    that tells them it is done.
 
 The task moves to its column on the board at once. A cancelled task leaves the board; it stays in the List
@@ -534,7 +538,8 @@ appears with the same steps, whether or not this one was finished. To stop a ser
 
 ### Add a Watcher {#ws-task-watchers needs="MOD-00A edit"}
 
-A watcher is told when the task moves or a blockage on it is resolved, and can be pinged.
+A watcher is told when the task moves, when a note is added and when a blockage is registered or resolved, and can be
+pinged.
 
 1. Open the task.
 2. Under **Watching**, type a name in **Add a Watcher** and pick the person. They are added to the list.
@@ -570,9 +575,10 @@ moves the due date forward by the time you were blocked. The ⓘ beside **Blocka
 2. Under **Blockages**, press **Add Blockage**.
 3. Say what blocks the work in the box, such as `Held at customs, network down since Tuesday`.
 4. If you know when it should clear, set **Expected to clear by (optional)**.
-5. To tell people, type a name in **Add Person** and pick them, once per person. They get a notification
-   they cannot turn off, and a SmartComm message. Press the cross on a name to take it off.
-6. To post it to a SmartComm channel as well, type its name in **Add Channel**, under Post to a SmartComm
+5. Whoever wrote the task, whoever is doing it and its watchers are told anyway. To tell someone else, type a name in
+   **Add Person** and pick them, once per person. They get a notification they cannot turn off, and a message in
+   [Chat](/comms). Press the cross on a name to take it off.
+6. To post it to a group of your chat as well, type its name in **Add Channel**, under Post to a SmartComm
    channel, and pick it. Only the channels you are in are offered. Press the cross on a channel to take it off.
 7. Press **Register Blockage**. The task shows **Blocked**, and the board card shows the note.
 
@@ -642,7 +648,8 @@ Press a child's title to open it. A child task cannot have children of its own: 
 
 ### Delete a Task {#ws-task-delete}
 
-You can delete a task you wrote. Anyone else's task needs the delete permission. **Delete Task** shows only
+You can delete a task you wrote, if you may edit tasks. Anyone else's task, or one Praxis added, needs the delete
+permission. **Delete Task** shows only
 to those who may use it.
 
 1. Open the task.
@@ -670,7 +677,8 @@ to those who may use it.
 | No task matches that. | No task you can see has those words. | Try another word. |
 | There is nobody to ping. Assign the task or add a watcher first. | Nobody but you is on the task. | Assign it, or add a watcher. |
 | Say what is blocking the work. A blockage with no note is a badge with nothing behind it. | The blockage box is empty. | Say what blocks the work. |
-| Blockage registered. The task now carries the hold. | The blockage is saved. When you added people, it also says how many were told. | Nothing. |
+| Blockage registered. The task now carries the hold. | The blockage is saved. When other people were told, it also says how many. | Nothing. |
+| Blockage registered. In TEST, people are told by notification and nothing is posted to chat. | You are in TEST. | Nothing. |
 | A finished task cannot be blocked. Reopen it first if the hold is real. | The task is **Done** or cancelled. | Change its status first. |
 | This task already has an active blockage. Resolve it before raising another. | A task carries one blockage at a time. | Resolve the first one. |
 | Blockage resolved. The task is unblocked. | The blockage is closed. When the due date moved, it says to when. | Nothing. |
@@ -780,8 +788,8 @@ that day.
    | **Title** | What it is, such as *Visit to the Kribi terminal*. Up to 200 characters | Yes |
    | **Type** | **Meeting**, **Call**, **Delivery** and the others. **Meeting** unless you choose another | Yes |
    | **Where** | The room or the place. Two events booked at the same place at the same time clash ([Book Over a Clash](#ws-calendar-clash)) | No |
-   | **Starts** | The day and time, such as `01/12/2026 09:00`. Today at 09:00 unless you change it | Yes |
-   | **Ends** | The day and time it ends. One hour after the start unless you change it | Yes |
+   | **Starts** | The day and time, such as `01/12/2026 09:00`. From the Calendar it starts at 09:00, today or on the day you pressed. From Today it starts empty | Yes |
+   | **Ends** | The day and time it ends. From the Calendar it is already 10:00, and it does not move when you change **Starts**: change it too. When it is empty, it fills in by itself, one hour after the start | Yes |
    | **All day** | Tick it for something that takes the whole day: the times become 00:00 to 23:59. Untick it and the event goes back to 09:00 to 10:00 | No |
    | **Reminders** | Up to three ([Remind Yourself](#ws-calendar-reminders)) | No |
    | **Repeats** | **Does Not Repeat**, or how often it comes back ([Repeat an Event](#ws-calendar-repeat)) | No |
@@ -800,7 +808,7 @@ To invite people, open the event once it is booked: see [Invite People](#ws-cale
 ### Book Over a Clash {#ws-calendar-clash needs="MOD-00A create"}
 
 When an event is booked at a place that is already taken at that time, Praxis shows what is there before
-it saves.
+it saves. It compares the place only, written the same way: it does not check whether the people you invite are free.
 
 1. Book the event, or change its place or time, and press **Add Event** or **Save Changes**.
 2. **Something is already booked** shows at the top of the form, with each event already there: its day
@@ -813,7 +821,7 @@ it saves.
 ### Remind Yourself {#ws-calendar-reminders needs="MOD-00A create"}
 
 An event can carry up to three reminders. Each one arrives as a notification, and by email too if you
-ask for it.
+ask for it. It goes to you and to every colleague you invited, except those who declined.
 
 1. In the event's form, under **Reminders**, press **Add a reminder**. A row appears, set to
    **1 Day Before**.
@@ -835,7 +843,8 @@ reminders move with it and arrive again. For an event that lasts all day, a remi
 3. For a weekly event, pick the day in **On**. For a monthly one, type the day of the month in **On Day**.
    A month without that day is skipped.
 4. To stop the series on a date, fill in **Until**. Leave it empty to keep repeating.
-5. Save the event. The next occurrence appears on the calendar as each one comes round.
+5. Save the event. Only the first one shows on the calendar for now: the next one is added once this one has started.
+   Do not book the others yourself.
 
 When you change one occurrence of a series, **Apply Changes To** asks which: **Just this one**, or
 **This and future occurrences**. Each occurrence keeps its own day and time.
@@ -850,7 +859,7 @@ with your own answer if you are invited.
 2. Press the event. **Edit Event** opens with its details, its guests under Who's Coming and its
    reminders. ![The organiser's view of a meeting](shot:ws-calendar-edit)
 3. Change what you need.
-4. Press **Save Changes**. **Event updated** shows.
+4. Press **Save Changes**. **Event updated** shows. Your guests are not told of the change: tell them yourself.
 
 > **Tip:** An event someone sends you a link to, or a notification or reminder about, opens straight
 > away, wherever the calendar is.
@@ -866,6 +875,7 @@ with your own answer if you are invited.
 3. For someone outside your company, type their name in the box under **Invite** and press **Add**. They
    are on the list with *(outside the company)*. They are not told: tell them yourself.
 4. To take someone off, press **Remove** on their row. **Removed from the list** shows.
+   They are not told.
 
 Each guest's row shows their answer: **Invited** until they answer, then **Accepted**, **Declined** or
 **Maybe**. The organiser is marked **Organiser**. When a guest answers, the organiser gets a
@@ -893,7 +903,7 @@ access to everyone's events. **Delete** shows only to those who may use it.
 1. Open the event.
 2. Press **Delete**.
 3. **Delete this event?** asks you to confirm. Press **Delete Event**, or **Keep it** to go back.
-4. **Event deleted** shows, and the event leaves everyone's calendar.
+4. **Event deleted** shows, and the event leaves everyone's calendar. Your guests are not told: tell them yourself.
 
 > **Important:** A deleted event cannot be brought back from here. For an event that repeats, the
 > occurrences already on the calendar stay.
@@ -1005,7 +1015,7 @@ it, and you write under that.
 
 With an operations file, a client, an invoice, a purchase order or a supplier invoice on screen, a blank note
 offers **Link to** and its name. Press it, and the note is about that record. For a note you have already
-begun, both are in **Note Actions**.
+begun, both are in **Note Actions**, as **Link to** and the name.
 
 On a phone, the record covers the floating button. Close the record, then open My Notes: the link to it is still
 offered for five minutes.
@@ -1024,7 +1034,7 @@ A link does not share the note. Links are offered in LIVE only, because the file
 
 ### Make a Line into a Task {#ws-notes-task needs="MOD-00A create"}
 
-1. Put the cursor on the line, then press **Make a Task**.
+1. In LIVE, put the cursor on the line, then press **Make a Task**. The button does not show in TEST.
 2. The task form opens with the line as its **Title**, and with the operations file when the note is linked to
    one. Fill in the rest as in [Add a Task](#ws-task-new), then press **Add Task**.
 
@@ -1048,10 +1058,10 @@ that you have a reminder. To take it off, open **Remind Me…** again and press 
 ### Send a Note or Download It {#ws-notes-send}
 
 1. Press **Note Actions**, then **Send Note…**.
-2. Choose **Whole Note** or **Only Starred Lines**. Read what they will read, and change it as you like: your
+2. If you starred lines, choose **Whole Note** or **Only Starred Lines**. Read what they will read, and change it as you like: your
    note stays as it is.
 3. Press **Send in Chat**, then **Send** beside the conversation. **Load More** shows older ones. Or press **Write an Email**, which opens a new
-   message with the words in it.
+   message with the words in it. You see only the ways your role may use. With neither, **Send Note…** is not in the menu.
 
 They receive a copy of the words. They cannot open the note, and what you change in it later does not reach them.
 
@@ -1188,7 +1198,7 @@ reads them in between.
 
 Analytics counts the work on your tasks: what is open, what is late, how long things take and what is
 waiting on something else. Every figure is the same tasks [Tasks](/workspace/tasks) lists, counted, and
-each one opens that list filtered the way it was counted. It reports on work moving. It is not a rating
+the figures at the top open that list filtered the way they were counted. It reports on work moving. It is not a rating
 of the people doing it.
 
 ![The figures for the last 30 days](shot:ws-analytics)
@@ -1236,7 +1246,8 @@ Showing 25 of 31 shows under it, with **Open the List** to see them all in Tasks
 ### On a Phone {#ws-analytics-phone}
 
 On a phone the section tabs sit at the top of the page, and the panels come one at a time. Chart 1 of
-7 names the one on screen. Press **Next** or **Previous**, or a dot, to change panel.
+7 names the one on screen. Press **Next** or **Previous**, or a dot, to change panel. When a file is picked,
+**Work by Milestone** is under them.
 
 ![One panel at a time on a phone](shot:ws-analytics-phone)
 

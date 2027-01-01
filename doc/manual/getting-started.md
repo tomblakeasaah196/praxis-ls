@@ -25,7 +25,8 @@ You do not sign up for Praxis. Someone at your company invites you, and you choo
    at least 8 characters, an uppercase and a lowercase letter, a number, a symbol, and the two boxes
    matching.
 4. Press **Update password**. **Password updated** shows when it is saved.
-5. Press **Go to sign in**, and [sign in](#gs-sign-in) with your email and the password you chose.
+5. Press **Go to sign in**. On the page that opens, press **Enter workspace**, then [sign in](#gs-sign-in) with your
+   email and the password you chose.
 
 #### Messages You May See
 
@@ -70,7 +71,7 @@ the way in it offers, or press **Use Password**. If the name is not yours, press
 
 ### Forgotten Password {#gs-forgotten-password}
 
-1. In the sign-in window, press **Forgot password?**.
+1. Press **Enter workspace** to open the sign-in window, then press **Forgot password?**.
 2. Type your **Email** and press **Send reset link**. ![Asking for a reset link](shot:gs-forgotten-password)
 3. The window says **Check your inbox.** If the email belongs to an account, a link is on its way. It
    expires in 30 minutes. Check your spam folder too.
@@ -96,7 +97,7 @@ If two-step verification is on for your account, Praxis asks for a code after yo
 | Message | What it means | What to do |
 |---|---|---|
 | That email or password doesn't match. Try again. | The email or the password is wrong. | Check both. If you have forgotten the password, press **Forgot password?**. |
-| That code isn't right. Check your authenticator and retry. | The code is wrong or has just changed. | Type the code the app shows now. |
+| That code isn't right. Check your authenticator and retry. | The code is wrong or has just changed. | Press the first of the six boxes, then type the code the app shows now. |
 | Enter your full email address, like you@company.com. | The email is not complete. | Type it all, with the @ and what follows it. |
 | Too many failed attempts. Try again in … seconds. | You typed a wrong password several times. The wait grows each time. | Wait, then type it slowly with **Show password**, or press **Forgot password?**. |
 | That PIN isn't right. … attempts left before your Quick PIN is switched off. | The PIN is wrong. | Try again, or press **Use Password**. |
@@ -132,11 +133,11 @@ company gave you access to: an area you cannot open is not shown.
 |---|---|
 | The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact**. You see only those that hold something you can open. The pin at its right end folds the row below it away, until you press a workflow: press the pin again to keep that row in view |
 | The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing**. The one you are on is marked. When there is no room for them all, the three dots at the end list every one |
-| The rail | On the left: **Back** and **Forward** ([Go Back and Forward](#gs-back-forward)), **Control Tower**, **Search**, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Praxis AI** when your company has it on, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
+| The rail | The strip of icons on the left: **Back** and **Forward** ([Go Back and Forward](#gs-back-forward)), **Control Tower**, **Search**, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Praxis AI** when your company has it on, **Messages** and **Help**. Press **Edit shortcuts**, the + at the bottom, to choose what it holds ([Choose the Icons on the Left](#gs-rail-shortcuts)) |
 | **Search** | Finds any page, record or action ([Search With Ctrl+K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
-| **EN** or **FR**, with its flag | The language you are in now. Press it to change to the other one, or point at it to choose between **English** and **Français**. The change follows you on every device you sign in on, and your emails are written in that language |
+| **EN** or **FR**, with its flag | The language you are in now. Press it to change to the other one ([Change the Language](#gs-language)), or point at it to choose between **English** and **Français**. The change follows you on every device you sign in on, and your emails are written in that language |
 | **Notifications** | What happened that concerns you ([Notifications](#gs-notifications)) |
 | The sun or the moon | A light or a dark screen |
 | Your name | Your account: your HR page, your signature, My security, how Praxis looks to you, **Report a Problem**, locking the screen and signing out |
@@ -159,6 +160,23 @@ return to where you were, or **Home**.
 |---|---|---|
 | … is not part of your access | You followed a link to a page your role does not include. | Press **Request Access** to ask for it, or **Go Back** to return. |
 | Your access permissions have been updated. Reload to apply changes. | Somebody changed what you can open. | Save what you are typing, then press **Reload**. |
+
+### Change the Language {#gs-language}
+
+1. At the top right, press the button that shows a flag and **EN** or **FR**. The whole of Praxis changes to the other
+   language at once.
+2. To change back, press it again.
+
+On a phone, the choice is in your account: see [On a Phone](#gs-find-your-way-phone).
+
+### Choose the Icons on the Left {#gs-rail-shortcuts}
+
+1. At the bottom of the rail, press the **+** in a dotted square. Its name, **Edit shortcuts**, shows when you point at it.
+2. Your [My Appearance](/workspace/my-appearance) page opens. Under **Rail shortcuts**, tick the areas you want on the left, and
+   untick the others. Each tick is saved at once. You can keep up to 10: to add another one after that, untick one
+   first.
+
+To return to the first choice, press **Reset to defaults**.
 
 ### Go Back and Forward {#gs-back-forward}
 
@@ -262,7 +280,9 @@ invoice**. It shows only what you can open.
 2. Type a few words: a page's name, a client's name, a file number. Results are grouped: **Pages**,
    **Tabs**, records, **Help** and **Actions**.
 3. Press a result, or move with the arrow keys and press `Enter`. `Esc` closes search.
-4. A result under **Tabs** is a part of a record, such as a client's documents, so search asks which one: type its name
+4. If no page has your word in its name, look at the results under **Help**. Type *leave*, for example: the page is
+   **My HR · Overview**, and **Help** shows the article that says how to ask for it.
+5. A result under **Tabs** is a part of a record, such as a client's documents, so search asks which one: type its name
    or its number, then press it. The record opens on that tab.
 
 > **Tip:** Type `how to` or `help` before your words to search this guide. **Help** also lists the
@@ -314,7 +334,7 @@ sign-in on a new device.
 
 1. Press **Notifications** (the bell) at the top. Your latest notifications open. New ones stand out, and
    those you have read stay in grey. **You're all caught up.** shows when you have none.
-2. Press a notification to open what it is about. **Mark all read** clears the count on the bell.
+2. Press a notification to open what it is about: the count on the bell goes down by one. **Mark all read** clears it.
 3. Press **View all notifications** to see them all on
    [My Workspace · Notifications](/workspace/notifications).
 
@@ -340,7 +360,8 @@ on a computer you share.
 2. Press **Lock screen**. **Session locked** shows, over the screen. Nothing behind it can be seen or used.
    ![The locked screen](shot:gs-lock-screen)
 3. To come back, type your **Password** and press **Unlock**. If you have a passkey or a Quick PIN, the screen offers it
-   first: use it, or press **Use Password**. You are back where you left off.
+   first: use it, or press **Use Password**. You are back where you left off. When **That email or password doesn't match.
+   Try again.** shows, the password is wrong: type it again.
 
 The screen also locks by itself when nobody has used Praxis for about an hour. Nothing is lost: come back the same way.
 
@@ -379,7 +400,8 @@ a step and do it at the same time.
 1. Press **Help** in the rail on the left, or press `?` on any screen (not while typing in a box). On a
    phone, press **Quick actions**, then **Help**.
 2. **For This Screen** shows the guide for the screen you are on and, under **Video Moments**, the moments
-   of the training videos filmed on it. Press a moment to play the video from that second.
+   of the training videos filmed on it. Press a moment to play the video from that second. When the guide has no part
+   about that screen, **Getting Started** shows instead.
 3. To look for something else, type in **Search Help**. The guide's sections come first, then
    **Video Moments**. A question in your own words finds what it means, not only the same words.
 4. Press a screen's name in a step to open that screen. A button at the bottom of the screen takes you
@@ -431,6 +453,9 @@ steps you read are numbered for you.
 A video you opened shows **Watched** on its card, and one you played to the end shows **Finished**. Your
 company can see who watched its training videos, and for how long: the ⓘ beside a video's title says so.
 
+When **No videos for you yet** shows, no training video covers the modules you can open. Nothing is wrong: use the
+**Articles**.
+
 [Watch: the folders, an article and its steps](video:hc1-getting-help@02:49)
 
 [Watch: finding a video, and playing it from the right second](video:hc1-getting-help@03:35)
@@ -439,7 +464,7 @@ company can see who watched its training videos, and for how long: the ⓘ besid
 
 ### See Who Watched a Video {#gs-video-viewers needs="MOD-81 view"}
 
-1. Open a training video, then press **Viewers**, beside **Copy Link at This Moment**.
+1. In the [Help Center](/help), press **Videos** and open a training video, then press **Viewers**, beside **Copy Link at This Moment**.
 2. **Watched** lists each person who opened it, the most recent first: how many times they opened it,
    when they last watched, the time they actually played it, and how far into the video they got.
    **Finished** marks the people who played it to the end.
