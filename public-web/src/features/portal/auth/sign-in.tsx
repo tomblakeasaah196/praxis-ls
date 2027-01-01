@@ -53,6 +53,7 @@ import { portalSession, type KnownPerson } from "@/lib/portal-session";
 import { deviceCanUsePasskey, signWithPasskey, isCancel, biometricKind } from "../lib/passkey";
 import { firstNameOf } from "../lib/portal-context";
 import { resolvePortalTheme, setPortalTheme } from "../lib/theme";
+import { useLinkLanguage } from "../lib/link-language";
 import { BrandMark, SignInScene, useSignInPhoto } from "../ui/brand";
 import { Avatar, InfoButton, PasswordField, Switch, errorText, useWide, Busy } from "../ui/kit";
 import { CodeInput } from "../ui/code-input";
@@ -356,9 +357,10 @@ export function SignInPage() {
   const next = useNext();
   const [known, setKnown] = React.useState<KnownPerson | null>(() => portalSession.known());
   // A sign-in link a colleague shared by WhatsApp or copied (tenant review 29
-  // Sep 2026, D4) carries the person's email — and nothing else: no token.
+  // Sep 2026, D4) carries the person's email and language, and nothing else: no token.
   const [params] = useSearchParams();
   const sharedEmail = (params.get("email") || "").trim();
+  useLinkLanguage(params.get("lang"));
   const [email, setEmail] = React.useState(() => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sharedEmail) ? sharedEmail : known?.email || ""));
   const [step, setStep] = React.useState<Step>("email");
   const [code, setCode] = React.useState("");

@@ -251,11 +251,8 @@ export type CostingAmendment = {
   changed: CostingAmendmentLine[];
   removed: CostingAmendmentLine[];
   unchanged_count: number;
-  before_ht: number;
-  after_ht: number;
-  delta_ht: number;
-  delta_percent: number | null;
-  has_changes: boolean;
+  /** Its planned cost as it was approved, and now. */
+  total: { from: number; to: number };
   since_revision: number;
   approved_at: string;
 };

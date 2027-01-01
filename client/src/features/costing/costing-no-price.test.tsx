@@ -110,7 +110,7 @@ describe("a charge nobody has priced", () => {
       amendment: {
         added: [{ key: "b", label: "Weighing", qty: 1, unit_cost: 0, amount: 0, delta: 0, is_disbursement: false, price_missing: true }], removed: [],
         changed: [{ key: "a", label: "Toll", qty: 1, unit_cost: 0, amount: 0, delta: -5000, was_amount: 5000, is_disbursement: false, price_missing: true }],
-        unchanged_count: 1, before_ht: 305_000, after_ht: 300_000, delta_ht: -5000, delta_percent: -1.6, has_changes: true, since_revision: 1, approved_at: "2026-12-22T09:00:00Z",
+        unchanged_count: 1, total: { from: 305_000, to: 300_000 }, since_revision: 1, approved_at: "2026-12-22T09:00:00Z",
       },
     });
     expect(await screen.findByText(/^5,000 XAF → No price yet$/)).toBeInTheDocument();

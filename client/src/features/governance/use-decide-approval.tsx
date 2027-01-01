@@ -17,6 +17,9 @@
  *    is the last, so it answers SIGNING_PROOF_REQUIRED with the paper to sign,
  *    the approver confirms it is them, and the decision is sent again.
  *
+ *  - Somebody with no signature image is told that the paper carries their name
+ *    alone, and where to add it (SIG-26). Review says it before they answer.
+ *
  * It says what was done and whose turn it is now. The same person may hold the
  * next step too: without a word, the page offered them Approve again as if
  * nothing had happened (click tests, 01/01/2027).
@@ -28,9 +31,10 @@ import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { tr, tv } from "@/lib/i18n";
 import { ApiError, tenant } from "@/lib/api-client";
-import { invalidateMatching } from "@/lib/open-in-app";
+import { getApplyOptions } from "@/lib/my-signature-api";
+import { invalidateMatching, useOpenInApp } from "@/lib/open-in-app";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
-import { paperToSign, type SigningProof } from "@/lib/signing-proof";
+import { paperToSign, type SigningProof, type SigningTarget } from "@/lib/signing-proof";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
@@ -95,6 +99,7 @@ export function useDecideApproval(): [
   const [confirmSign, signDialog] = useSigningProof();
   const toast = useToast();
   const queries = useQueryClient();
+  const openInApp = useOpenInApp();
 
   const askOverride = React.useCallback(
     (action: DecideAction) =>
@@ -105,6 +110,22 @@ export function useDecideApproval(): [
         cancelLabel: tr("Leave It"),
       }),
     [confirm],
+  );
+
+  /** A help, never a condition: the paper is signed already, so not knowing says nothing. */
+  const sayNameAlone = React.useCallback(
+    async (paper: SigningTarget) => {
+      const mine = await getApplyOptions(paper.docType).catch((e: unknown) => {
+        console.warn("[approval] whether they have a signature image could not be read", e);
+        return null;
+      });
+      if (!mine || mine.has_signature !== false) return;
+      toast.info(tr("You have no signature image: only your name is printed on this paper."), {
+        duration: 12000,
+        open: { label: tr("Add My Signature"), onOpen: () => openInApp("/workspace/my-signature") },
+      });
+    },
+    [toast, openInApp],
   );
 
   const decide = React.useCallback(
@@ -131,6 +152,7 @@ export function useDecideApproval(): [
       }
       let proof: SigningProof | null = null;
       let done: Decided;
+      let signs: SigningTarget | null = null;
       // Each question is asked once, and only when the server needs its answer.
       for (;;) {
         try {
@@ -145,6 +167,7 @@ export function useDecideApproval(): [
             if (!(await askOverride(action))) return false;
             override = true;
           } else if (paper && (!proof || "window" in proof)) {
+            signs = paper;
             // The five minutes ran out between the two: ask afresh.
             proof = await confirmSign(paper, { fresh: Boolean(proof) });
             if (!proof) return false;
@@ -159,10 +182,11 @@ export function useDecideApproval(): [
       if (now) toast.success(now);
       const signed = done?.dispatch?.result?.signed;
       if (proof && signed) toast.success(tr("Approved and signed."));
+      if (signs && signed) void sayNameAlone(signs);
       if (proof && signed === false) toast.error(tr("Approved, but your signature could not be put on it. Open it to sign it."));
       return true;
     },
-    [prompt, askOverride, confirmSign, toast, queries],
+    [prompt, askOverride, confirmSign, sayNameAlone, toast, queries],
   );
 
   return [

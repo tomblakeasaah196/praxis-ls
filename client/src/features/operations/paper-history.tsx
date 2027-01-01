@@ -55,6 +55,10 @@ const WORDS: Record<What, string> = {
   COMMITTED_DATE: "Committed delivery date changed",
 };
 
+/** What only the client does, signed in or not. With nobody named, every other act is the app's own. */
+const CLIENTS_OWN: What[] = ["CLIENT_ANSWERED", "ORIGIN_UNKNOWN", "CLIENT_REFUSED", "CLIENT_SIGNED"];
+const whoDid = (h: PaperEvent | FileEvent) => h.by || (CLIENTS_OWN.includes(h.what) ? null : tr("System"));
+
 /** In TEST a paper is sent without an email, and its history says so. */
 const wordsOf = (what: What) => (what === "SENT" && testSendsNoEmail() ? "Test mode: no email was sent" : WORDS[what]);
 
@@ -86,7 +90,7 @@ export function PaperHistoryDialog({
                   {"stage" in h && h.stage ? <span className="text-foreground">{` · ${localName(h.stage.en, h.stage.fr)}`}</span> : null}
                   {h.note ? <span className="block text-muted-foreground">{h.note}</span> : null}
                 </span>
-                <span className="micro">{[h.by, dateTimeFmt(h.at)].filter(Boolean).join(", ")}</span>
+                <span className="micro">{[whoDid(h), dateTimeFmt(h.at)].filter(Boolean).join(", ")}</span>
               </li>
             ))}
           </ol>

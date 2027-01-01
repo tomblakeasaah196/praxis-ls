@@ -236,6 +236,15 @@ describe("signing in", () => {
     expect(email.value).toBe("elisha@goum.cm");
   });
 
+  it("keeps the language of the link, so the portal is still in it without the link (POR-19)", async () => {
+    stubApi(false);
+    await mount("/portal/login?email=elisha%40goum.cm&lang=fr");
+    await waitFor(() => expect(localStorage.getItem("praxis.lang")).toBe("fr"));
+    expect(i18n.language).toBe("fr");
+    await i18n.changeLanguage("en");
+    localStorage.removeItem("praxis.lang");
+  });
+
   it("opened inside WhatsApp's browser, says so and offers Chrome before the form", async () => {
     stubApi(false);
     const ua = vi

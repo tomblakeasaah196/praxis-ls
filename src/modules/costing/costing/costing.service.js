@@ -17,7 +17,7 @@ const { rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./costing.repo");
 const events = require("./costing.events");
 const {
-  computeCosting, lineAmounts, toXaf, snapshotLines, diffLines, planLineWrites, summariseBudget,
+  computeCosting, lineAmounts, toXaf, snapshotLines, diffLines, totalSince, planLineWrites, summariseBudget,
   statusWords, approvalBoxes, returnsOf, versionsRejected, sentBack, approvedBy, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 } = require("./costing.rules");
 const suggest = require("./costing.suggest");
@@ -1194,7 +1194,7 @@ async function get(client, id, { lang = "en" } = {}) {
   if (snapshot) {
     const diff = diffLines(snapshot.lines || [], lines, decimals);
     costing.amendment = diff.has_changes
-      ? { ...diff, since_revision: snapshot.revision, approved_at: snapshot.approved_at }
+      ? { ...diff, total: totalSince(snapshot, costing), since_revision: snapshot.revision, approved_at: snapshot.approved_at }
       : null;
   } else {
     costing.amendment = null;

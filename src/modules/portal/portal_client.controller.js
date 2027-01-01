@@ -732,11 +732,10 @@ module.exports = {
     // set-password token: that stays between the invitation email and its
     // owner, and never passes through staff hands.
     const origin = await authController.portalLinkOrigin(req);
-    const members = (await peopleWithLogins(req, grants)).map((m) => ({
-      ...m,
-      sign_in_url: `${origin}/portal/login?email=${encodeURIComponent(m.email)}`,
-      language: languageOf(m.email),
-    }));
+    const members = (await peopleWithLogins(req, grants)).map((m) => {
+      const language = languageOf(m.email);
+      return { ...m, sign_in_url: `${origin}/portal/login?email=${encodeURIComponent(m.email)}&lang=${language}`, language };
+    });
     res.json({ data: { members, defaults, tenant_name: await authController.tenantName(req) } });
   }),
   /** What the email window of an invitation opens on (MAI-40). */
