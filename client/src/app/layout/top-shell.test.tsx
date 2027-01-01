@@ -587,11 +587,15 @@ describe("search and the environment control", () => {
     const { container } = renderShell();
     await userEvent.click(chipIn(container));
 
-    // One title and two buttons (tenant, 28 Sep 2026: no paragraph to read on
-    // every switch). Unsaved form work survives the reload as a draft.
+    // One title, one sentence and two buttons (tenant, 28 Sep 2026: no paragraph
+    // to read on every switch; owner, 01/01/2027: say that TEST is not for real
+    // work). Unsaved form work survives the reload as a draft.
     const dialog = await screen.findByRole("dialog", { name: "Switch to TEST?" });
     expect(within(dialog).queryByRole("note")).toBeNull();
     expect(within(dialog).queryByText("You are in")).toBeNull();
+    expect(within(dialog).getByText("Do not enter real work in TEST. It stays there and never reaches LIVE.")).toBeInTheDocument();
+    // TEST is red, never the colour of LIVE.
+    expect(within(dialog).getByRole("button", { name: "Switch to TEST" })).toHaveClass("bg-destructive");
     // Outcomes, not Yes/No.
     expect(within(dialog).getByRole("button", { name: "Stay in LIVE" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Switch to TEST" })).toBeInTheDocument();

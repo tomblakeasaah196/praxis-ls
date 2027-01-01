@@ -17,6 +17,8 @@ import { Input } from "./input";
 import { Textarea } from "./textarea";
 import { Field, Modal } from "./modal";
 import { Dialog, ConfirmDialog } from "./dialog";
+import { EnvRoad, OutcomeRoad } from "./road-scene";
+import { roadOutcome } from "./road-outcome";
 import { RecordSheet } from "./record-sheet";
 import { Select } from "./select";
 import { Checkbox, RadioGroup } from "./checkbox";
@@ -462,6 +464,25 @@ export const Overlays = () => {
         confirmLabel="Delete rate card"
         destructive
       />
+
+      <Row label="The road of a question: what goes, what needs care, what is done, and no word when the button's verb says none.">
+        {(
+          [
+            ["Delete Rule", true],
+            ["Leave Group", true],
+            ["Approve", false],
+            ["Copy Access", false],
+            ["Close Without Saving", true],
+          ] as const
+        ).map(([label, red]) => (
+          <div key={label} className="w-64 overflow-clip rounded-lg border">
+            <OutcomeRoad outcome={roadOutcome(label, red)} from="New Client" lean="rest" />
+          </div>
+        ))}
+        <div className="w-64 overflow-clip rounded-lg border">
+          <EnvRoad toTest lean="rest" />
+        </div>
+      </Row>
 
       <Row label="RecordSheet — a list's open record on a phone: full screen, ✕ top right, Back closes it. <SplitPane onClose> renders it below lg.">
         <Button variant="outline" onClick={() => setSheet(true)}>
