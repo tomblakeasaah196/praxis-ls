@@ -10,7 +10,8 @@ intérieur ») dit ce que coûte une journée de retard ou d'absence, si elle co
 
 Ce que chacun voit de sa propre situation est dans [My HR](#ws-my-hr) : son pointage, ses congés et les
 demandes d'explication qui lui sont adressées. La façon dont un retard ou un congé sans solde arrive sur le
-bulletin de paie se décide dans [Payroll](/hr/payroll).
+bulletin de paie est dans [Ce qui entre dans la paie](#pay-what-counts). Un mot que vous ne connaissez pas, comme
+pointage retenu, dispenser ou demande d'explication, est dans [Les mots du temps et de la conduite](#time-words).
 
 ## Qui peut faire quoi {#time-access}
 
@@ -20,8 +21,9 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 | Rôle | Ouvre | Peut modifier |
 |---|---|---|
 | CEO | Tout sur ces pages | Tout |
-| Human Resources | Tout sur ces pages | Tout : corriger un service ou une journée, annuler une retenue, écrire le règlement intérieur, définir les types de congé, envoyer une demande d'explication, enregistrer et approuver une sanction |
-| Super Admin, Management (« Comité de direction »), Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
+| Human Resources | Tout sur ces pages | Tout, sauf approuver les congés, ce qu'une entreprise qui démarre laisse au responsable de la personne, puis au CEO : corriger un service ou une journée, annuler une retenue, écrire le règlement intérieur, définir les types de congé, enregistrer et annuler un congé, envoyer une demande d'explication, enregistrer et approuver une sanction |
+| Super Admin, Management (« Comité de direction ») | Tout sur ces pages | Rien ici : ces rôles consultent |
+| Finance | Les présences, les congés et le règlement intérieur. Pas Discipline | Rien ici : ce rôle consulte |
 | Le responsable d'une personne | Les demandes de congé de sa propre équipe, dans **Approvals** (« Approbations ») | Sa réponse à chacune |
 | Tous les autres rôles | Leurs propres présences, congés et demandes d'explication, dans **My HR** (« Mon dossier RH ») | Leurs propres demandes et réponses |
 
@@ -31,6 +33,27 @@ demande de congé ou un dossier : qui l'a créé, qui l'a modifié en dernier, e
 Personne ne décide pour soi-même. Votre propre service, votre propre congé, une demande d'explication qui
 vous est adressée : quelqu'un d'autre doit s'en charger. Le CEO est la seule exception, et c'est inscrit au
 [Journal d'audit](#ctl-audit).
+
+## Les mots du temps et de la conduite {#time-words screen=/hr/attendance}
+
+| Mot | Ce que c'est |
+|---|---|
+| Pointer son arrivée, pointer son départ | Dire à Praxis que l'on commence à travailler, et que l'on s'arrête |
+| Service | Un pointage d'arrivée et le départ qui va avec |
+| Retenu, en attente | Un pointage qui ne compte pas tant que quelqu'un ne l'a pas approuvé |
+| Site de travail, rayon | Un point sur la carte, et la distance autour, en mètres, où l'on compte comme étant sur place |
+| Journée arrêtée | Une journée terminée, avec son statut et son coût. Praxis arrête chaque nuit celle de la veille |
+| Retenir | Prendre de l'argent sur la paie pour une journée de retard ou d'absence |
+| Dispenser, annuler la retenue | Ne rien prendre pour une journée, et garder le retard ou l'absence au dossier |
+| Maintenir | Retenir finalement une journée dispensée |
+| Palier | Une marche d'une règle sur les retards, par exemple *après 60 minutes, 10 % de la journée*. Seule la plus haute marche atteinte compte |
+| Solde | Les jours de congé qui restent à quelqu'un |
+| Report | Les jours non pris gardés après le 31 décembre |
+| Droit personnel | Le nombre de jours de congé propre à une personne, à la place de celui de tout le monde |
+| Mission | Un déplacement pour le travail. Elle ne prend aucun congé |
+| Demande d'explication | Une question posée par écrit à un employé, à laquelle il doit répondre avant une date |
+| Sanction | Une décision enregistrée contre un employé : un avertissement, un blâme, une rétrogradation, une suspension ou un licenciement |
+| Lever | Mettre fin aujourd'hui à une sanction. Elle reste au dossier de la personne |
 
 ## Présences {#time-attendance screen=/hr/attendance}
 
@@ -42,7 +65,7 @@ La page s'ouvre sur **Today** (« Aujourd'hui ») : qui a pointé, qui n'a pas p
 |---|---|
 | **Charge for Lateness and Absence** (« Retenir les retards et les absences ») | Si une journée de retard ou d'absence coûte quelque chose ([Retenir les retards et les absences](#time-charge)) |
 | **Attendance Bonus** (« Prime d'assiduité ») | Ce que l'on reçoit pour être venu et arrivé à l'heure, si votre entreprise donne une prime pour cela ([Donner une prime d'assiduité](#time-bonus)) |
-| **Today**, **History** (« Historique »), **Map** (« Carte ») | Les trois vues : une journée, une période, et les endroits où l'on a pointé. **Bonus** (« Prime ») s'y ajoute quand la prime d'assiduité est activée |
+| **Today**, **History** (« Historique »), **Map** (« Carte ») | Les trois vues : une journée, une période, et [les endroits où l'on a pointé](#time-map). **Bonus** (« Prime ») s'y ajoute quand la prime d'assiduité est activée, pour les personnes qui peuvent approuver les présences |
 | **Day** (« Jour ») | La journée affichée. Choisissez-en une autre pour revenir en arrière |
 | **Held for Approval** (« En attente d'approbation ») | Les pointages qui attendent un oui ou un non. Le tableau n'est là que s'il y en a un |
 | **Clock-ins** (« Pointages ») | Une ligne par service : les heures, le lieu et l'appareil |
@@ -62,7 +85,9 @@ Ces mots apparaissent à côté d'un pointage :
 | **Still In** (« Toujours présent ») | Elle n'a pas pointé son départ |
 | **Held** (« Retenu ») | Le pointage attend une approbation |
 | **On-site** (« Sur site »), **Off-site** (« Hors site ») | À l'intérieur ou à l'extérieur du cercle d'un site |
-| **Unapproved** (« Non approuvé ») | Vous n'avez pas approuvé cet appareil |
+| **Recorded** (« Enregistré »), **Known** (« Connu ») | L'appareil est noté, ou c'est un de ceux que vous avez approuvés |
+| **Unapproved** (« Non approuvé ») | Vous n'avez pas approuvé cet appareil. Ce mot apparaît quand votre entreprise signale ou retient les nouveaux appareils |
+| **Location Not Verified** (« Position non vérifiée ») | Le pointage n'avait pas de position : la localisation du téléphone était éteinte, lente ou refusée |
 | **Offline** (« Hors ligne ») | Le téléphone n'avait pas internet. L'heure est celle où la personne a appuyé, pas celle de l'arrivée du pointage |
 | **Auto Closed** (« Clôturé automatiquement ») | Elle a oublié de pointer son départ, et Praxis a terminé le service |
 
@@ -73,11 +98,14 @@ Ces mots apparaissent à côté d'un pointage :
 
 ### Comment un pointage est compté {#time-clock}
 
-Chacun pointe avec l'horloge en haut de chaque page ([My HR](#ws-my-hr-attendance)). Trois règles répondent
-à presque toutes les questions qu'on vous posera :
+Chacun pointe avec l'horloge en haut de chaque page ([My HR](#ws-my-hr-attendance)). Sur un téléphone, cette horloge
+n'est pas en haut : on appuie sur le bouton rond en bas à droite, et sa première ligne est l'horloge. Trois règles
+répondent à presque toutes les questions qu'on vous posera :
 
-- Un pointage n'est jamais refusé. Quelqu'un au portail avec un mauvais réseau, ou loin du site, est
-  enregistré quand même. Si quelque chose ne va pas, c'est signalé, ou mis en attente de votre décision.
+- Un mauvais réseau, un endroit loin du site ou un nouvel appareil ne fait jamais refuser un pointage : il est
+  enregistré quand même. Si quelque chose ne va pas, c'est signalé, ou mis en attente de votre décision. Seule une
+  deuxième arrivée le même jour est refusée, avec *You have already clocked out today* (« Vous avez déjà pointé votre
+  sortie aujourd'hui ») : [rouvrez son service](#time-shift).
 - Les jours travaillés et le début de chaque journée sont les **Working Hours** (« Horaires de travail ») de sa
   propre fiche. Sans elles, Praxis prend l'heure d'ouverture de sa société. Dix minutes sont accordées
   avant qu'une journée soit en retard.
@@ -102,7 +130,11 @@ approuvé ([Règles de pointage](#time-clock-rules)).
    dites pourquoi. L'employé lit votre
    motif, et le service ne compte pas.
 
-La journée est recalculée dès que vous décidez.
+La journée est recalculée dès que vous décidez, et l'employé est prévenu. Votre réponse est définitive. Si vous avez
+rejeté par erreur, [modifiez la journée](#time-day-change) en **Present** (« Présent »).
+
+Vous êtes prévenu quand une arrivée est mise en attente, par la cloche et par e-mail. Vous n'êtes pas prévenu quand
+c'est un départ : regardez **Held for Approval** chaque matin.
 
 [Vidéo : décider d'un pointage en attente](video:emp3-time-and-conduct@00:55)
 
@@ -118,8 +150,9 @@ Pour quelqu'un qui a oublié de pointer son départ, ou qui l'a pointé par erre
    personne travaille encore : supprimer le pointage de départ »), puis appuyez sur **Reopen Shift**
    (« Rouvrir le service »). Son horloge repart.
 
-Pour dire que quelqu'un qui n'a jamais pointé était bien au travail, [modifiez la
-journée](#time-day-change).
+Seule la fin d'un service peut être corrigée. Pour corriger un mauvais début, ou pour dire que quelqu'un qui n'a
+jamais pointé était bien au travail, [modifiez la journée](#time-day-change). Praxis ne prévient pas l'employé :
+dites-le-lui vous-même.
 
 ### Choisir ce que devient un pointage inhabituel {#time-clock-rules needs="MOD-14 approve"}
 
@@ -132,7 +165,7 @@ journée](#time-day-change).
    |---|---|
    | **Count It** (« Le compter ») | Le pointage compte comme les autres |
    | **Count It and Flag It** (« Le compter et le signaler ») | Il compte, et le registre montre ce qui était inhabituel |
-   | **Hold It for Approval** (« Le mettre en attente ») | Il attend dans **Held for Approval**, et compte dès qu'un responsable l'approuve |
+   | **Hold It for Approval** (« Le mettre en attente ») | Il attend dans **Held for Approval**, et compte dès que les RH ou le CEO l'approuvent |
 
 3. Si vous avez choisi de les mettre en attente, lisez la question et appuyez sur **Hold Them** (« Les mettre
    en attente »).
@@ -176,6 +209,15 @@ dans les réglages du téléphone.
 
 [Vidéo : approuver un appareil](video:emp3-time-and-conduct@01:27)
 
+### Voir où l'on a pointé {#time-map}
+
+1. Dans [Attendance](/hr/attendance), appuyez sur **Map**. La carte s'ouvre sur les 7 derniers jours.
+2. Chaque repère est un pointage, et chaque cercle un site de travail. La couleur du repère dit s'il était sur site,
+   hors site, ou sans site.
+3. Appuyez sur un repère pour voir le nom, le jour, les heures et la distance.
+
+La ligne sous la carte compte les pointages sans position : ils n'ont pas de repère.
+
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
@@ -183,11 +225,11 @@ dans les réglages du téléphone.
 | Attendance is shared with Live and read-only in Test. Switch to Live to make changes. | Vous êtes en TEST | Passez en LIVE |
 | This is your own shift, so someone else must correct it. | C'est votre propre service | Demandez à un collègue des RH |
 | This is your own punch, so someone else must decide it. | C'est votre propre pointage qui attend | Demandez à un collègue des RH |
-| This shift is still running | La personne n'a pas pointé son départ : il n'y a rien à corriger | Attendez la fin de sa journée |
+| This is your own attendance, so someone else must decide it. | La journée est la vôtre | Demandez à un collègue des RH |
 | The shift must end after it began. | L'heure de fin est avant celle du début | Vérifiez le jour et l'heure |
 | The shift cannot end in the future. | Cette heure n'est pas encore passée | Donnez une heure passée |
 | A shift cannot last more than 24 hours. | La fin est plus d'un jour après le début | Vérifiez la date |
-| This device is blocked. Approve it to let it clock in again. | Vous l'avez bloqué auparavant | Appuyez sur **Approve** sur sa ligne |
+| The street map is not switched on. Ask Praxis to switch it on. (« Le plan des rues n'est pas activé. Demandez à Praxis de l'activer. ») | La carte montre les repères sans les rues | [Demandez de l'aide](#sf-send) si vous avez besoin des rues |
 
 #### Voir aussi
 
@@ -198,7 +240,8 @@ dans les réglages du téléphone.
 ## Historique des présences {#time-history screen=/hr/attendance}
 
 Chaque nuit, Praxis arrête la journée qui vient de se terminer : une ligne par personne, avec un seul statut.
-**History** (« Historique ») montre ces journées pour la période de votre choix.
+**History** (« Historique ») montre ces journées pour la période de votre choix. Aujourd'hui y figure pour les
+personnes qui ont pointé. Celle qui n'a pas pointé aujourd'hui peut être modifiée à partir de demain.
 
 ![Les présences sur un trimestre](shot:time-history)
 
@@ -212,7 +255,7 @@ Chaque nuit, Praxis arrête la journée qui vient de se terminer : une ligne par
 | **Attendance Rate** (« Taux de présence ») | Sur les jours où les personnes étaient attendues, combien elles sont venues |
 | **Punctuality** (« Ponctualité ») | Sur les jours où elles sont venues, combien elles étaient à l'heure |
 | **Absences**, **Late** (« En retard ») | Le nombre de jours, et le temps perdu en retards |
-| Les carrés de couleur | Un carré par jour, avec ce qui s'y est passé de pire |
+| Les carrés de couleur | Un carré par jour, avec ce qui s'y est passé de pire : rouge absent, ambre en retard, vert présent, bleu en congé ou en mission, orange suspendu, gris un jour férié ou un jour de repos. Un carré en pointillé est une journée pas encore arrêtée |
 | **Compare** (« Comparer ») | Toutes les personnes du rapport côte à côte, les plus absentes d'abord |
 | **Download Excel** (« Télécharger en Excel ») | Les mêmes journées dans un classeur |
 | **More Actions** (« Autres actions ») | **Only Charged Days** (« Jours avec retenue seulement »), pour ne voir que ce qui coûte, et **Run a Day Again** (« Recalculer une journée ») |
@@ -250,11 +293,14 @@ Pour une journée qui ne dit pas ce qui s'est vraiment passé : quelqu'un a trav
    | **On Leave** | Compte comme un congé payé. Le solde de congés ne change pas : pour cela, enregistrez un congé |
    | **Day Off** | Ce n'est pas un jour travaillé pour cette personne |
 
-3. Dites pourquoi dans **Why** (« Motif »). L'employé le lit sur sa propre fiche.
+3. Dites pourquoi dans **Why** (« Motif »).
 4. Appuyez sur **Save Change** (« Enregistrer la modification »).
 
-Si Praxis avait posé une question sur cette journée, elle se clôt toute seule. **Undo Change** (« Annuler la
-modification ») remet ce que disait l'horloge.
+Praxis ne prévient pas l'employé, et votre motif se voit mal sur sa page : dites-le-lui vous-même. Si Praxis avait
+posé une question sur cette journée, elle se clôt toute seule, sauf si vous avez choisi **Absent**.
+
+Une erreur ? Appuyez de nouveau sur **Change**, puis sur **Undo Change** (« Annuler la modification ») : cela remet
+ce que disait l'horloge.
 
 [Vidéo : corriger un jour](video:emp3-time-and-conduct@02:11)
 
@@ -267,8 +313,9 @@ La journée reste en retard ou absente, et ne coûte rien.
    retenue »).
 3. Pour la retenir finalement, appuyez sur **Uphold** (« Maintenir »).
 
-Le montant reste au dossier et la paie n'en tient pas compte. Un retard ou une absence enregistrés après la
-préparation de la paie d'un mois sont retenus sur la suivante, sur leur propre ligne.
+Le montant reste au dossier et la paie n'en tient pas compte. Si Praxis avait posé une question sur cette journée,
+elle se clôt. Praxis ne prévient pas l'employé : dites-le-lui vous-même. Un retard ou une absence enregistrés après
+la préparation de la paie d'un mois sont retenus sur la suivante, sur leur propre ligne.
 
 ### Recalculer une journée {#time-day-run needs="MOD-14 edit"}
 
@@ -291,7 +338,8 @@ perd rien.
 3. Lisez la question, puis appuyez sur **Start Charging** (« Commencer les retenues »).
 
 À partir de là, chaque journée de retard ou d'absence est comptée selon les règles activées. Désactiver
-arrête les nouvelles retenues. Ce qui a déjà été retenu le reste, jusqu'à ce que vous l'annuliez.
+arrête les nouvelles retenues. Ce qui a déjà été retenu le reste, jusqu'à ce que vous l'annuliez. Personne n'est
+prévenu quand vous l'activez ou le désactivez.
 
 > **Important:** Prévenez votre personnel avant d'activer. Une retenue que l'on découvre sur son bulletin de
 > paie est celle que l'on conteste.
@@ -323,7 +371,7 @@ Personne n'est encore payé. Chaque mois, avant de calculer la paie :
    **Did Not** (« Non atteints ») les autres, avec leurs chiffres.
 2. Cochez chaque nom avec lequel vous êtes d'accord, puis appuyez sur **Confirm Ticked Names** (« Confirmer
    les noms cochés »). La prime va sur la prochaine paie. Si cette paie est déjà calculée, appuyez sur
-   **Recompute** (« Recalculer »).
+   **Recompute** (« Recalculer »). Les personnes ne sont pas prévenues.
 3. Pour revenir sur votre décision, appuyez sur **Take Back** (« Retirer ») sur la ligne de la personne. Une
    prime déjà payée ne peut plus être retirée.
 
@@ -350,14 +398,15 @@ leur montant.
 ## Règlement intérieur {#time-rules screen=/hr/training?view=rules}
 
 Une règle dit, une fois pour toutes et pour tout le monde, ce qu'entraîne une journée de retard ou d'absence.
-Elle peut poser une question à l'employé, retenir une part de la journée, ou retenir un montant fixe.
+Elle peut poser une question à l'employé, ou retenir une part de la journée.
 
 ![Le règlement intérieur](shot:time-rules)
 
 Votre entreprise commence avec deux règles, toutes deux sur **Off** (« Désactivé ») : `Lateness deduction`
-(retenue pour retard), par paliers, et `Unexcused absence` (absence injustifiée). Une règle ne coûte rien
-tant que deux choses ne sont pas vraies : la règle est sur **On** (« Activé »), et [Charge for Lateness and
-Absence](#time-charge) est activé.
+(retenue pour retard), par paliers, et `Unexcused absence` (absence injustifiée), une journée entière de paie. Une
+règle ne fait rien, pas même une question, tant que deux choses ne sont pas vraies : la règle est sur **On**
+(« Activé »), et [Charge for Lateness and Absence](#time-charge) est activé. Les demandes que Praxis envoie le lundi
+sont à part : elles partent quand même ([Les demandes d'explication envoyées par Praxis](#time-lateness)).
 
 [Vidéo : ce que coûte un retard](video:emp3-time-and-conduct@02:30)
 
@@ -366,17 +415,22 @@ Absence](#time-charge) est activé.
 1. Ouvrez [People & HR · Training & SOPs](/hr/training), puis appuyez sur **House Rules** (« Règlement
    intérieur »).
 2. Sur la règle, appuyez sur **Edit** (« Modifier »). ![Une règle sur les retards et ses paliers](shot:time-rule-edit)
-3. Dans **What It Does** (« Ce qu'elle fait »), choisissez : **Raise a query only** (« Émettre une demande
-   d'explication seulement »), **Deduct a share of the day** (« Retenir une part de la journée ») ou
-   **Deduct a fixed amount** (« Retenir un montant fixe »).
+3. Dans **What It Does** (« Ce qu'elle fait »), choisissez **Raise a query only** (« Émettre une demande
+   d'explication seulement ») ou **Deduct a share of the day** (« Retenir une part de la journée »).
 4. Pour les retards, réglez les **Tiers** (« Paliers ») : après combien de minutes, et quelle part de la
-   journée. Seul le palier le plus haut atteint est retenu, jamais la somme.
+   journée. Appuyez sur **Add Tier** (« Ajouter un palier ») pour en mettre un de plus. Seul le palier le plus haut
+   atteint est retenu, jamais la somme.
 5. Reliez la procédure qui le dit dans **Procedure This Enforces** (« Procédure appliquée par cette
    règle »). Elle s'affiche à côté de chaque retenue. Quand vous publiez une nouvelle version de cette
    procédure, la règle la suit.
 6. Cochez **Ask the employee about it** (« Interroger l'employé à ce sujet ») pour lui envoyer une demande
-   d'explication, avec le nombre de jours pour répondre.
-7. Appuyez sur **Save Rule** (« Enregistrer la règle »).
+   d'explication, avec sa **Severity** (« Gravité ») et le nombre de jours pour répondre. **Raise a query only**
+   n'envoie rien tant que cette case n'est pas cochée.
+7. Appuyez sur **Save Rule** (« Enregistrer la règle »). Elle compte à partir de la prochaine journée arrêtée.
+   Personne n'est prévenu : dites-le vous-même à votre personnel.
+
+> **Important:** Ne choisissez pas **Deduct a fixed amount** (« Retenir un montant fixe ») : pour l'instant, Praxis
+> ne retient rien avec ce choix. Utilisez **Deduct a share of the day**.
 
 ### Écrire une nouvelle règle {#time-rule-new needs="MOD-16 approve"}
 
@@ -385,23 +439,30 @@ Par exemple, une règle plus souple pour les chauffeurs qui commencent au port.
 1. Appuyez sur **New Rule** (« Nouvelle règle »).
 2. Donnez un **Code**, `LATE_DRIVERS`, et un **Name** (« Nom »), `Lateness, drivers`. Le code ne se change
    plus ensuite.
-3. Dans **Kind** (« Type »), choisissez **Lateness** (« Retard ») ou **Absence**, et remplissez le reste
-   comme ci-dessus.
-4. Appuyez sur **Create, Switched Off** (« Créer, désactivée »).
-5. Une fois tout le monde prévenu, appuyez sur **Turn On** (« Activer »).
+3. Dans **Kind** (« Type »), choisissez **Lateness** (« Retard ») ou **Absence**, et ce que fait la règle sous
+   **Effect** (« Effet »).
+4. Pour une absence, saisissez sous **Amount / Percentage** (« Montant / pourcentage ») la part de la journée à
+   retenir, par exemple `100`. Pour un retard, Praxis n'utilise pas cette case : saisissez `0`.
+5. Cochez **Raise a query** (« Émettre une demande d'explication ») pour interroger l'employé, et nommez la procédure
+   sous **Procedure It Enforces** (« Procédure appliquée »).
+6. Appuyez sur **Create, Switched Off** (« Créer, désactivée »).
+7. Pour une règle sur les retards, appuyez sur **Edit** sur la nouvelle règle et ajoutez ses **Tiers**. Sans eux, un
+   retard ne coûte rien.
+8. Une fois tout le monde prévenu, appuyez sur **Turn On** (« Activer »).
 
 Une seule règle de chaque type s'applique à la fois, la même pour tous. Désactivez l'ancienne avant
 d'activer la nouvelle.
 
-**Delete** (« Supprimer ») n'est là que pour une règle qui n'a jamais été appliquée à personne. Pour les
-autres, utilisez **Turn Off** (« Désactiver »).
+**Delete** (« Supprimer ») n'est là que pour une règle que vous avez écrite, qui est désactivée, et qui n'a jamais été
+appliquée à personne. Pour les autres, utilisez **Turn Off** (« Désactiver »).
 
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | No rule is switched on | Les présences sont enregistrées et rien n'est retenu | Rien, si c'est ce que vous voulez |
-| Charging is off | Des règles sont activées, mais l'interrupteur dans Attendance est désactivé | Ouvrez Attendance et activez-le quand vous êtes prêt |
+| Charging is off | Des règles sont activées, mais l'interrupteur dans Attendance est désactivé : rien n'est retenu et rien n'est demandé | Ouvrez Attendance et activez-le quand vous êtes prêt |
+| *Name* is already on, and only one lateness rule applies at a time. Turn it off first. | Deux règles du même type ne peuvent pas être activées ensemble | Appuyez sur **Turn Off** sur l'autre, puis sur **Turn On** sur la vôtre |
 | No procedure linked | La règle ne cite aucune procédure écrite | Modifiez la règle et reliez-en une : une retenue s'accepte mieux quand elle est écrite |
 
 #### Voir aussi
@@ -422,14 +483,24 @@ Appuyez sur une demande pour l'ouvrir. Tout se fait dans sa fenêtre.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **Type** | **Leave** (« Congés »), avec son type, ou **Mission** |
+| **Type** | **Leave**, avec son type, ou **Mission** |
 | **Days** (« Jours ») | Les jours travaillés. Les week-ends, les jours fériés et les jours de repos de la personne ne comptent pas |
 | **Balance** (« Solde ») | Ce qu'elle aura au premier jour de ce congé. En rouge, ce n'est pas assez |
 | **Status** (« Statut ») | Où en est la demande, et qui elle attend |
 
-Les demandes viennent des employés eux-mêmes, dans [My HR](#ws-my-hr-leave-requests). Le responsable de la
-personne est interrogé d'abord, puis la personne suivante dans le circuit de votre entreprise ([Circuits
-d'approbation](#ctl-chains)).
+Les demandes viennent des employés eux-mêmes, dans [My HR](#ws-my-hr-leave-requests). Dans une entreprise qui
+démarre, le responsable de la personne répond d'abord, puis le CEO. Les RH sont prévenues de chaque demande et la
+suivent ici, sans l'approuver. Votre entreprise peut changer qui répond dans les [Circuits
+d'approbation](#ctl-chains).
+
+| Étape | Qui agit | Où il le trouve | Ce que l'employé voit dans Mon dossier RH |
+|---|---|---|---|
+| 1 | L'employé demande | **My HR** (« Mon dossier RH »), **Leave** (« Congés ») | **Requested** (« Demandé »), et qui la demande attend |
+| 2 | Son responsable répond | La cloche, un e-mail, ou [Approbations](/control/approvals) | Elle attend maintenant le CEO |
+| 3 | Le CEO répond | Pareil | **Approved**, ou **Rejected** avec le motif |
+
+Une personne sans responsable passe directement au CEO. Un responsable qui ne répond pas reçoit un rappel après 24
+heures. Après 48, le CEO est prévenu, et peut répondre pour les deux.
 
 > **Important:** Un congé approuvé en TEST n'apparaît pas dans Attendance, car les présences montrent
 > toujours LIVE.
@@ -450,18 +521,24 @@ d'approbation](#ctl-chains)).
 
 ### Répondre à une demande {#time-leave-decide}
 
-1. Ouvrez [People & HR · Leave](/hr/leave) et appuyez sur la demande. ![Une demande prête à être décidée](shot:time-leave-decide)
+1. Ouvrez la demande. Si vous êtes le responsable de la personne, appuyez sur l'alerte, ou ouvrez
+   [Approbations](/control/approvals) et appuyez sur **Review** (« Examiner »). Si vous pouvez ouvrir Personnel et RH,
+   ouvrez [Leave](/hr/leave) et appuyez sur la demande. ![Une demande prête à être décidée](shot:time-leave-decide)
 2. Lisez les dates, le motif, le solde qui restera, et ouvrez le document s'il y en a un.
-3. Appuyez sur **Approve** (« Approuver »). À une première étape, le bouton peut dire **Validate**
-   (« Valider ») : la personne suivante décide alors, et un message dit que votre réponse est enregistrée. Si
-   l'étape suivante est aussi la vôtre, vous ne répondez qu'une fois.
+3. Appuyez sur **Approve** (« Approuver »). Si votre entreprise a ajouté une étape de contrôle, le bouton y dit
+   **Validate** (« Valider »). Quand quelqu'un doit répondre après vous, un message dit que votre réponse est
+   enregistrée. Si l'étape suivante est aussi la vôtre, vous ne répondez qu'une fois.
 4. Pour refuser, appuyez sur **Reject** (« Rejeter ») et dites pourquoi. L'employé lit votre motif.
 
 Les boutons ne sont là que lorsque c'est votre tour. Sinon vous lisez `Waiting for` et un nom, et **Open in
 Approvals** (« Ouvrir dans Approbations ») quand vous suivez les approbations.
 
-Les jours sont retirés du solde quand la demande est approuvée, pas avant. L'employé est prévenu, et
-Attendance indique **On Leave** (« En congé ») pour ces jours.
+Les jours sont retirés du solde au dernier oui, pas avant. L'employé est prévenu par la cloche et par e-mail, et
+Attendance indique **On Leave** (« En congé ») pour ces jours. Vous avez fini quand la demande indique **Approved** ou
+**Rejected**.
+
+Une réponse ne se reprend pas. Après un **Reject** par erreur, l'employé refait sa demande. Un congé approuvé par
+erreur est [annulé](#time-leave-cancel) par les RH.
 
 > **Tip:** Un certificat médical ou un certificat de maternité ne peut être ouvert que par les personnes qui
 > ouvrent Leave, et par celle qui doit décider.
@@ -483,21 +560,26 @@ Pour un collègue qui a demandé par téléphone, ou qui part en mission.
    demi-journée ») ou **Last day is a half day** (« Le dernier jour est une demi-journée ») si c'est le cas.
 6. Appuyez sur **Submit Request** (« Soumettre la demande »).
 
-Elle est approuvée comme toutes les autres, par les mêmes personnes.
+Elle est approuvée comme toutes les autres, mais jamais par la personne qui l'a enregistrée : quand c'est son
+responsable, elle passe directement au CEO. L'employé n'est pas prévenu avant la réponse. Pour reprendre une demande
+enregistrée par erreur, demandez à la personne qui répond de la rejeter.
 
 [Vidéo : enregistrer un congé pour un collègue](video:emp3-time-and-conduct@03:29)
 
 ### Terminer un congé plus tôt ou l'annuler {#time-leave-cancel needs="MOD-15 edit"}
 
 1. Appuyez sur **Approved** (« Approuvées ») au-dessus de la liste, puis sur le congé pour l'ouvrir.
-2. S'il a commencé, appuyez sur **End Early** (« Terminer plus tôt »). Sinon, appuyez sur **Cancel Leave**
+2. S'il a commencé avant aujourd'hui et n'est pas fini, appuyez sur **End Early** (« Terminer plus tôt »). Pour tout
+   autre, appuyez sur **Cancel Leave**
    (« Annuler le congé »), ou sur **Cancel Mission** (« Annuler la mission ») pour une mission. ![Quelqu'un revient avant la fin](shot:time-leave-cancel)
 3. Dites pourquoi. L'employé est prévenu.
 4. Appuyez de nouveau sur le même bouton pour confirmer.
 
 Un congé commencé garde les jours déjà pris et rend les autres, aujourd'hui compris. S'il n'a jamais été
 pris, cochez **This leave was never taken: give every day back** (« Ce congé n'a jamais été pris : rendre tous
-les jours »).
+les jours »). Pour un congé déjà terminé, cette case doit être cochée.
+
+Cela ne s'annule pas : si le congé était bon finalement, [enregistrez-le de nouveau](#time-leave-new).
 
 [Vidéo : quelqu'un qui rentre plus tôt](video:emp3-time-and-conduct@03:42)
 
@@ -555,7 +637,10 @@ Une nouvelle entreprise commence avec ceux-ci :
    | **Paid** (« Payé ») | Décochez, et la paie retire ces jours du salaire |
    | **Document Required** (« Justificatif requis ») | Personne ne peut demander ce congé sans joindre un document |
 
-4. Appuyez sur **Save** (« Enregistrer »).
+4. Appuyez sur **Save** (« Enregistrer »). Personne n'est prévenu. Une erreur ? Changez-le de nouveau.
+
+On ne peut ici ni ajouter ni retirer un type de congé. Le congé de maternité est proposé aux femmes et le congé de
+paternité aux hommes, d'après ce que dit leur fiche.
 
 ### Donner à une personne son propre droit {#time-leave-allowance needs="MOD-15 edit"}
 
@@ -569,7 +654,7 @@ Pour l'ancienneté, ou pour ce qui a été promis à l'embauche.
 4. Dites pourquoi dans **Reason** (« Motif »), puis appuyez sur **Save**. Son solde change aussitôt.
 
 **Change** (« Modifier ») le corrige. **Remove** (« Retirer ») remet la personne au même droit que tout le
-monde.
+monde. Praxis ne prévient pas la personne.
 
 [Vidéo : le nombre de jours d'une personne](video:emp3-time-and-conduct@04:02)
 
@@ -590,8 +675,9 @@ avec une date limite de réponse. Vous lisez la réponse, puis vous clôturez, o
 quelqu'un, ne montrent que ceux-là quand vous appuyez dessus. En dessous, **Open** (« Ouvert »), **Closed**
 (« Clôturé ») et **All** (« Tous ») choisissent la liste.
 
-Appuyez sur un dossier pour ouvrir sa page : la demande, la réponse, la sanction, et où en est le dossier. Tout
-s'y fait : un bouton principal, qui est votre prochaine étape, et les trois points pour le reste.
+Appuyez sur un dossier pour l'ouvrir : la demande, la réponse, la sanction, et où en est le dossier. Tout
+s'y fait : un bouton principal, qui est votre prochaine étape, et les trois points pour le reste. **Open the Person's
+File** (« Ouvrir le dossier de la personne ») mène à sa fiche.
 
 | Étape | Ce que le dossier attend |
 |---|---|
@@ -600,7 +686,23 @@ s'y fait : un bouton principal, qui est votre prochaine étape, et les trois poi
 | **Awaiting Approval** (« En attente d'approbation ») | Une personne qui peut approuver une suspension ou un licenciement |
 | **Awaiting Answer** (« En attente de réponse ») | L'employé |
 | **Sanctioned** (« Sanctionné ») | Rien. Une sanction est en vigueur |
-| **Lifted** (« Levée »), **Closed**, **Declined** (« Refusé ») | Rien. Le dossier est terminé |
+| **Lifted** (« Levée »), **Closed**, **Declined** (« Refusé ») | Rien. Le dossier est terminé. **Declined** veut dire que la sanction a été rejetée |
+
+Qui peut voir un dossier : les RH, le CEO, Super Admin et Management (« Comité de direction »), dans une entreprise
+qui démarre. L'employé voit dans Mon dossier RH les demandes qui lui sont envoyées et les sanctions en vigueur. Il ne
+voit jamais une sanction qui attend une approbation, qui a été rejetée, ou que Praxis a seulement préparée. Son
+responsable ne voit rien et n'est pas prévenu.
+
+| Quand vous | L'employé est-il prévenu ? | Peut-on revenir en arrière ? |
+|---|---|---|
+| Envoyez une demande d'explication | Oui, aussitôt, par la cloche et sur son téléphone | Non. Vous pouvez seulement la clôturer |
+| Recevez sa réponse | Les RH sont prévenues | Il répond une seule fois |
+| Clôturez un dossier sans sanction | Non. Dites-le-lui vous-même | Non |
+| Enregistrez un avertissement, un blâme ou une rétrogradation | Oui, aussitôt | Elle ne se modifie pas, elle se lève seulement |
+| Enregistrez une suspension ou un licenciement | Oui, une fois approuvé | Il ne se modifie pas, il se lève seulement |
+| Rejetez une sanction | Non. La personne qui l'a enregistrée est prévenue | Enregistrez-en une autre |
+| Levez une sanction | Oui | Non |
+| Abandonnez un avertissement préparé par Praxis | Non | Non |
 
 ### Envoyer une demande d'explication {#time-query-new needs="MOD-71 create"}
 
@@ -616,7 +718,15 @@ s'y fait : un bouton principal, qui est votre prochaine étape, et les trois poi
    tombe toujours un de ses jours travaillés.
 7. Appuyez sur **Send Query** (« Envoyer la demande »).
 
-La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline).
+La personne est prévenue aussitôt, par la cloche et sur son téléphone. Elle la trouve dans Mon dossier RH, sous
+**Waiting on You** (« En attente de vous ») et dans [Discipline](#ws-my-hr-discipline), et y répond. Quelqu'un sans
+accès n'est pas prévenu par Praxis : donnez-lui la question sur papier, et [notez sa réponse](#time-query-answer).
+
+Qui agit ensuite : l'employé, jusqu'à la date. Quand il répond, vous êtes prévenu et le dossier passe à **To Decide**.
+Sans réponse, il passe à **Overdue**, et personne n'est prévenu : regardez la page chaque semaine. Vous pouvez alors
+[clôturer le dossier](#time-query-close) ou [enregistrer une sanction](#time-sanction).
+
+Une demande envoyée ne se modifie pas. Envoyée par erreur ? [Clôturez-la](#time-query-close).
 
 [Vidéo : poser une question par écrit](video:emp3-time-and-conduct@04:24)
 
@@ -625,14 +735,18 @@ La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline
 1. Ouvrez le dossier, appuyez sur les trois points, puis sur **Record Their Answer** (« Noter sa réponse »).
 2. Recopiez ce qui a été dit dans **What They Said** (« Ce que la personne a dit »), et le jour dans
    **Answered On** (« Répondu le »).
-3. Appuyez sur **Save Answer** (« Enregistrer la réponse »). Le dossier dit que c'est vous qui l'avez notée.
+3. Appuyez sur **Save Answer** (« Enregistrer la réponse »). Le dossier dit que c'est vous qui l'avez notée. Elle ne
+   se modifie plus ensuite : relisez-la d'abord.
 
 ### Clôturer un dossier sans sanction {#time-query-close needs="MOD-71 edit"}
 
 1. Ouvrez le dossier et lisez la réponse. ![Une demande d'explication et sa réponse](shot:time-case)
 2. Appuyez sur les trois points, puis sur **Close Without Sanction** (« Clôturer sans sanction »).
-3. Si la journée avait coûté quelque chose à la personne, cochez la case pour l'annuler aussi.
+3. Si la journée avait coûté quelque chose à la personne, la case qui annule la retenue est déjà cochée. Décochez-la
+   pour garder la retenue.
 4. Ajoutez une **Note** si vous le souhaitez, puis appuyez sur **Close Query** (« Clôturer la demande »).
+
+Le dossier indique **Closed**, et cela ne s'annule pas. Praxis ne prévient pas l'employé : dites-le-lui vous-même.
 
 [Vidéo : lire la réponse et décider](video:emp3-time-and-conduct@04:55)
 
@@ -653,6 +767,9 @@ La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline
    pas attendre »). C'est gardé au dossier.
 5. Appuyez sur **Record Sanction**. L'employé est prévenu dans My HR.
 
+Une sanction ne se modifie plus une fois enregistrée. Si elle est fausse, [levez-la](#time-sanction-lift) et
+enregistrez-en une autre.
+
 ### Approuver une suspension ou un licenciement {#time-sanction-approve needs="MOD-71 approve"}
 
 Ces deux sanctions demandent quelqu'un qui a le droit d'approuver. Dans une nouvelle entreprise, ce sont le
@@ -664,7 +781,9 @@ for Approval** (« Envoyer pour approbation »), et rien n'arrive à l'employé 
    l'employé est prévenu. Jusque-là, la sanction indique **Upcoming** (« À venir »).
 3. Pour refuser, appuyez sur **Reject** (« Rejeter ») et dites pourquoi. La personne qui l'a enregistrée est
    prévenue, et l'employé n'en a jamais rien su. La demande d'explication se rouvre, pour décider de nouveau. Une
-   sanction sans demande d'explication indique **Declined** (« Refusé »).
+   sanction sans demande d'explication indique **Declined**.
+
+La personne qui peut approuver les sanctions est prévenue quand une l'attend, par la cloche et par e-mail.
 
 [Vidéo : approuver une suspension](video:emp3-time-and-conduct@05:46)
 
@@ -710,11 +829,10 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 |---|---|---|
 | The employee can still answer until *date*. After that you can decide without an answer. | La date limite de réponse n'est pas passée | Attendez, ou dites **Why This Cannot Wait** |
 | The employee has not answered. The sanction records that no answer came. | La date est passée sans réponse | Continuez. Son silence est écrit sur la sanction |
-| This takes effect once the CEO approves it. | Vous pouvez la proposer, pas l'approuver | Appuyez sur **Send for Approval** |
+| This takes effect once the CEO approves it. | Vous pouvez la proposer, pas l'approuver. Toute personne qui peut approuver les sanctions peut répondre, pas seulement le CEO | Appuyez sur **Send for Approval** |
 | This query already has an answer. | La personne a répondu pendant que vous écriviez | Lisez sa réponse |
 | A sanction already follows this query | Quelqu'un a décidé avant vous | Rouvrez le dossier |
 | This warning has already been issued or dropped. | Un collègue s'en est occupé | Rien |
-| This person is at the top of the company and never gets a lateness query. | Cette personne n'a pas de responsable | Rien |
 
 #### Voir aussi
 
