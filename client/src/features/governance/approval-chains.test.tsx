@@ -291,16 +291,16 @@ describe("Approval Chains", () => {
     afterwards(outcome);
     const user = userEvent.setup();
     view();
-    await screen.findAllByText("Cash request");
+    await screen.findAllByText("Payment request");
     // The one already switched off says it where it stands.
     expect(screen.getAllByText(sentence).length).toBeGreaterThan(0);
     await user.click(screen.getAllByRole("button", { name: "Needs No Approval" })[0]);
     const asks = within(await screen.findByRole("dialog"));
-    expect(asks.getByText("Use no chain for Cash request?")).toBeInTheDocument();
+    expect(asks.getByText("Use no chain for Payment request?")).toBeInTheDocument();
     expect(asks.getByText(new RegExp(sentence))).toBeInTheDocument();
     expect(asks.queryByText(/nobody checking it|nothing new waits/)).not.toBeInTheDocument();
     await user.click(asks.getByRole("button", { name: "Use No Chain" }));
-    expect(await screen.findByText("Cash request now uses no chain.")).toBeInTheDocument();
+    expect(await screen.findByText("Payment request now uses no chain.")).toBeInTheDocument();
   });
 
   it("says that an event switched to Needs No Approval goes through unchecked, before it does", async () => {
@@ -336,7 +336,7 @@ describe("two roles with one name", () => {
     view();
     expect((await screen.findAllByText("Accountant (starter role)")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Accountant (your company's own)").length).toBeGreaterThan(0);
-    await user.click(screen.getAllByText("Cash request")[0]);
+    await user.click(screen.getAllByText("Payment request")[0]);
     const dialog = await screen.findByRole("dialog");
     const options = optionsOf((await within(dialog).findAllByLabelText(/Who Decides/))[0]);
     expect(options).toEqual(expect.arrayContaining(["CEO", "Accountant (starter role)", "Accountant (your company's own)"]));

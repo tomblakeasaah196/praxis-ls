@@ -69,7 +69,7 @@ const stepsLeft = async (client, dn) =>
 /** Asked when it is sent for approval, when it is approved and when it is issued: a step may be reopened in between. */
 async function assertStepsDone(client, dn, actor = {}) {
   const left = await stepsLeft(client, dn);
-  if (left.length) rules.assertStepsDone(dn, left, { french: (await appLanguage(client, actor.user_id)) === "fr" });
+  if (left.length) rules.assertStepsDone(dn, left, { french: (await appLanguage(client, actor.user_id)) === "fr", ceo: actor.is_ceo === true });
 }
 
 /** Our signature on it: the last approver's, who lets the goods go. */
