@@ -1,4 +1,4 @@
-/** SQL of the next version of an approved costing (15872). */
+/** SQL of the next version of an approved costing (15872), and of a costing as it was refused (16643). */
 "use strict";
 const { insertOne } = require("../../../shared/db/query-helpers");
 
@@ -41,6 +41,24 @@ async function lastApproved(client, costingId) {
   return rows[0] ? rows[0].requested_at : null;
 }
 
+/**
+ * The costing as its approver last refused it, or null: never refused, approved
+ * since, or refused before it was kept (16643).
+ */
+async function lastRefused(client, costingId) {
+  const { rows } = await client.query(
+    `SELECT v.*, COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS decided_by_name
+       FROM costing_version v
+       JOIN costing c ON c.costing_id = v.costing_id
+       LEFT JOIN person_seen u ON u.user_id = v.decided_by
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
+      WHERE v.costing_id = $1 AND v.sent_back AND (c.approved_at IS NULL OR v.decided_at > c.approved_at)
+      ORDER BY v.decided_at DESC LIMIT 1`,
+    [costingId],
+  );
+  return rows[0] || null;
+}
+
 /** The person this approval was asked by, on the task that waits. */
 const askedBy = (client, entityRef, userId) =>
   client.query("UPDATE approval_task SET requested_by = $2 WHERE entity_ref = $1 AND status = 'PENDING'", [entityRef, userId]);
@@ -56,4 +74,4 @@ const IN_APPROVALS = {
   subject_fr: "nv.doc_number || ' · Nouvelle version'",
 };
 
-module.exports = { lock, insert, waiting, settle, lastApproved, askedBy, IN_APPROVALS };
+module.exports = { lock, insert, waiting, settle, lastApproved, lastRefused, askedBy, IN_APPROVALS };
