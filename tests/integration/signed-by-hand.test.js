@@ -18,7 +18,8 @@ const { noBrowser } = require("./helpers/no-browser");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
-// A letter first: six digits in a row would read as the signing code.
+// A letter first, here and in the number of a paper: the code email names the
+// paper, and six digits in a row would read as the signing code.
 const tag = `t${crypto.randomBytes(3).toString("hex")}`;
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const photo = (name = "signed.png") => ({ buffer: Buffer.from(PNG, "base64"), mimetype: "image/png", originalname: name });
@@ -48,7 +49,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     const number = table === "transit_order" ? "ot_number" : "doc_number";
     const row = await one(
       `INSERT INTO ${table} (entity_id, dossier_id, status, ${number}, issued_at) VALUES ($1, $2, 'ISSUED', $3, now()) RETURNING ${table}_id AS id`,
-      [ENTITY, dossier, `${docType.slice(0, 2)}-${crypto.randomBytes(3).toString("hex")}`],
+      [ENTITY, dossier, `${docType.slice(0, 2)}-t${crypto.randomBytes(3).toString("hex")}`],
     );
     const request = await requests.create(c, {
       entityRef: `${table}:${row.id}`, docType, actor: ours,
