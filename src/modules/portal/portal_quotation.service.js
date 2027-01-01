@@ -215,7 +215,7 @@ async function get(c, { clientId, quotationId, lang = "en" }) {
     // Accepted, and nobody knows where the goods leave from: the page asks (OPS-13).
     asks_origin: settled ? await shipmentStart.originAsked(c, { quoteRequestId: row.quote_request_id, lang }) : null,
     signing: { available: cards.length > 0, cards },
-    decline_reasons: open ? await declineReasons(c, langOf(lang)) : [],
+    decline_reasons: open ? await declineReasons(c, langOf(lang), "QUOTATION") : [],
   };
 }
 
@@ -341,7 +341,7 @@ async function startDecline(c, { clientId, quotationId, me, grantId = null, lang
 async function decline(c, { clientId, quotationId, me, code = null, reasonCode, note = null, ip = null, userAgent = null, lang = "en" }) {
   const row = await owned(c, { clientId, quotationId });
   assertOpen(row);
-  const chosen = await chosenReason(c, reasonCode);
+  const chosen = await chosenReason(c, reasonCode, "QUOTATION");
   const by = await kit().decline(c, { row, id: quotationId, me: await refuserOf(c, row, me), code, reasonCode, note, ip, userAgent, lang: langOf(lang) });
   const reason = `${langOf(lang) === "fr" ? chosen.label_fr : chosen.label_en}${note ? `: ${String(note).slice(0, 400)}` : ""}`;
   await quotationService.decline(c, { id: quotationId, reasonCode, reason, by });

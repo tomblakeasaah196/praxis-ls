@@ -71,6 +71,7 @@ import {
   type Quotation,
   type QuotationPatch,
 } from "@/lib/quotation-api";
+import { readerName } from "@/lib/dict-label";
 import { headingLabel, resolveHeading } from "@/lib/client-headings";
 import { SignatureSides } from "@/features/operations/paper-signatures";
 import { howSigned } from "@/features/operations/paper-words";
@@ -139,9 +140,14 @@ function QuotationEditor({ id }: { id: string }) {
   const [saving, setSaving] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  /** What was saved last took the approval off: said where it says Saved, until something else is saved. */
+  const [lapsed, setLapsed] = React.useState(false);
   /** Counts the changes given up on, so that a box goes back to what is stored. */
   const [kept, setKept] = React.useState(0);
   const chain = React.useRef<Promise<unknown>>(Promise.resolve());
+
+  const wasApproved = React.useRef(false);
+  wasApproved.current = q?.status === "DRAFT" && q.approval_state === "APPROVED";
 
   const status = q?.status || "DRAFT";
   const pending = q?.approval_state === "PENDING";
@@ -200,7 +206,9 @@ function QuotationEditor({ id }: { id: string }) {
         setSaving("saving");
         setSaveError(null);
         try {
+          const approvedBefore = wasApproved.current;
           const out = await updateQuotation(id, patch);
+          setLapsed(approvedBefore && out.approval_state !== "APPROVED");
           if (patch.lines) {
             adopt(out);
             dropDraft();
@@ -420,7 +428,13 @@ function QuotationEditor({ id }: { id: string }) {
           {q.approval_note || tr("The approver gave no reason.")}
         </Callout>
       ) : null}
-      {status === "DRAFT" && approved ? (
+      {status === "DRAFT" && approved && toSave ? (
+        // Green until it was saved, the line said Approved of a price nobody had approved (QUO-11).
+        <Callout tone="warn" title={tr("Saving takes the approval off.")}>
+          {tr("This quotation was approved as it stood. Saved with these changes, it is a draft again, to be approved once more.")}{" "}
+          {q.our_signature ? tr("Our signature comes off it too.") : null}
+        </Callout>
+      ) : status === "DRAFT" && approved ? (
         q.awaits_our_signature ? (
           <Callout tone="warn" title={tr("Approved.")}>{tr("It waits for our signature before it can go to the client.")}</Callout>
         ) : (
@@ -430,7 +444,15 @@ function QuotationEditor({ id }: { id: string }) {
           </Callout>
         )
       ) : null}
-      {status === "REJECTED" && q.decline_reason ? <Callout tone="warn" title={tr("Declined.")}>{q.decline_reason}</Callout> : null}
+      {status === "REJECTED" && q.decline_reason ? (
+        <Callout tone="warn" title={tr("Declined.")}>
+          {!q.decline
+            ? q.decline_reason
+            : q.decline.note
+              ? tv("{{label}}: {{value}}", { label: readerName(q.decline.label_en, q.decline.label_fr), value: q.decline.note })
+              : readerName(q.decline.label_en, q.decline.label_fr)}
+        </Callout>
+      ) : null}
       {accepted && (q.answered_by_name || q.acceptance_how) ? <Accepted q={q} /> : null}
     </>
   );
@@ -576,7 +598,7 @@ function QuotationEditor({ id }: { id: string }) {
           <>
             {/* Once sent for approval, that alone, as on a transit order. */}
             {pending ? null : <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>}
-            {status === "DRAFT" && q.approval_state ? <Pill tone={approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
+            {status === "DRAFT" && q.approval_state ? <Pill tone={approved && toSave ? "warn" : approvalTone(q.approval_state)}>{approvalLabel(q.approval_state)}</Pill> : null}
             {!oneLanguage && (
               <span className="flex items-center gap-1">
                 {/* Locked, the language it is in stays readable and the other one is greyed. */}
@@ -610,6 +632,11 @@ function QuotationEditor({ id }: { id: string }) {
                 {q.costing.doc_number ? `${trc("Costing", "sheet")} ${q.costing.doc_number}` : costingName()}
               </AccessLink>
             ) : null}
+            {q.replaces?.doc_number ? (
+              <AccessLink to={quotationHref(q.replaces.quotation_id)} whenDenied="text" className="text-primary-ink underline">
+                {tv("Replaces {{number}}", { number: q.replaces.version > 1 ? `${q.replaces.doc_number} v${q.replaces.version}` : q.replaces.doc_number })}
+              </AccessLink>
+            ) : null}
             {q.valid_until ? <span>{`${tr("Valid until")} ${dateFmt(q.valid_until)}`}</span> : null}
             {status === "SENT" && !superseded ? <span>{tr("Waiting for the client's answer")}</span> : null}
             {q.viewed_at ? <span>{`${tr("Viewed")} ${dateFmt(q.viewed_at)}`}</span> : q.sent_at ? <span>{tr("Not viewed yet")}</span> : null}
@@ -630,7 +657,10 @@ function QuotationEditor({ id }: { id: string }) {
         }
       />
       <p className="mb-3 mt-2 min-h-5 text-right text-sm text-muted-foreground" role="status" aria-live="polite">
-        {saving === "saving" ? tr("Saving…") : saving === "saved" ? tr("Saved") : dirty ? tr("Not saved yet") : ""}
+        {saving === "saving" ? tr("Saving…")
+          : dirty ? tr("Not saved yet")
+          : saving === "saved" && lapsed && !q.approval_state ? tr("Saved. The approval is off: send it for approval once more.")
+          : saving === "saved" ? tr("Saved") : ""}
       </p>
       {saving === "error" && saveError ? <ErrorState message={saveError} /> : null}
       <div className="mb-4 space-y-2">

@@ -2,7 +2,9 @@
  * Sales & CRM › Quotations, the list (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.4).
  *
  * Number, company, request, total (money-gated on the server), status, viewed,
- * valid until. Whoever may see margins also gets Cost, Margin and Margin % on
+ * valid until. Under Declined, why clients say no is added up above the list
+ * (quotation-refusals.tsx), and each row says the reason instead of the two
+ * last dates. Whoever may see margins also gets Cost, Margin and Margin % on
  * each row, and their totals under the filters above the list (owner,
  * 23/12/2026); the server sends neither to anyone else. Chips: All, Draft, Sent, Accepted, Declined, Expired. One
  * button, New Quotation (the templates screen was retired with the Full
@@ -34,6 +36,7 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import type { Column } from "@/components/data-list";
 import { useCan } from "@/lib/route-access";
 import { tenant } from "@/lib/api-client";
+import { readerName } from "@/lib/dict-label";
 import { dateFmt, money } from "@/lib/format";
 import { useListOrder } from "@/lib/list-order";
 import { useListFilters } from "@/lib/use-list-filters";
@@ -45,6 +48,7 @@ import { useStartQuotation } from "@/features/sales/new-quotation";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { QuotationSettingsDialog } from "./quotation-settings";
 import { CurrencyPicker, MarginStrip } from "./margin-totals";
+import { QuotationRefusals, REFUSAL_MONTHS, refusalMonths } from "./quotation-refusals";
 import { STATUS_CHIPS, statusLabel, statusTone } from "./quotation-words";
 
 const PAGE = 50;
@@ -75,6 +79,23 @@ const MARGIN_COLUMNS = (): Column<QuotationListRow>[] => [
   { key: "margin_pct", label: tr("Margin %"), className: "num whitespace-nowrap text-right", render: (r) => <span className={r.figures ? lossInk(r.figures.margin) : undefined}>{pct(r.figures?.percent)}</span> },
 ];
 
+/** Why the client said no, and what they wrote beside it. */
+function Refusal({ row: { decline } }: { row: QuotationListRow }) {
+  if (!decline) return <span className="text-muted-foreground">{tr("No reason recorded")}</span>;
+  return (
+    <span className="block min-w-[14rem] max-w-prose">
+      {readerName(decline.label_en, decline.label_fr)}
+      {decline.note ? <span className="micro line-clamp-3 block break-words">{decline.note}</span> : null}
+    </span>
+  );
+}
+
+/** What is read of a declined quotation, where the others say when it was viewed and until when it holds. */
+const REFUSED_COLUMNS = (): Column<QuotationListRow>[] => [
+  { key: "answered_at", label: tr("Declined On"), sort: "answered_at", render: (r) => (r.answered_at ? dateFmt(r.answered_at) : "") },
+  { key: "decline", label: tr("Reason Given"), render: (r) => <Refusal row={r} /> },
+];
+
 function QuotationsList() {
   const navigate = useNavigate();
   const can = useCan("MOD-27");
@@ -90,8 +111,12 @@ function QuotationsList() {
       },
       { replace: true },
     );
-  const find = useListFilters(["status"]);
+  const find = useListFilters(["status", "reason", "months"], { months: REFUSAL_MONTHS });
   const { status, q } = find.asked;
+  const months = refusalMonths(find.asked.months);
+  // Only among the declined ones: a link that names a reason and another status is that status.
+  const declined = status === "REJECTED";
+  const reason = declined ? find.asked.reason : "";
   const page = pageOf(params);
   const setPage = (to: number) =>
     setParams(
@@ -107,7 +132,7 @@ function QuotationsList() {
   const [currency, setCurrency] = React.useState<string | null>(null);
 
   const { sort, ...order } = useListOrder("/quotations", "-created_at", { restart: () => setPage(0) });
-  const res = useResource(() => listQuotationPage({ status, q, sort, offset: page * PAGE, limit: PAGE }), [status, q, sort, page]);
+  const res = useResource(() => listQuotationPage({ status, reason, months, q, sort, offset: page * PAGE, limit: PAGE }), [status, reason, reason && months, q, sort, page]);
   const data = res.data;
   const moneyVisible = data?.moneyVisible !== false;
   // Euros and francs are never added together: one currency's totals at a time.
@@ -136,8 +161,12 @@ function QuotationsList() {
     },
     ...(data?.marginVisible ? MARGIN_COLUMNS() : []),
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
-    { key: "viewed_at", label: tr("Viewed"), sort: "viewed_at", render: (r) => (r.viewed_at ? dateFmt(r.viewed_at) : "") },
-    { key: "valid_until", label: tr("Valid Until"), sort: "valid_until", sortAs: "due", render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "") },
+    ...(declined
+      ? REFUSED_COLUMNS()
+      : ([
+          { key: "viewed_at", label: tr("Viewed"), sort: "viewed_at", render: (r) => (r.viewed_at ? dateFmt(r.viewed_at) : "") },
+          { key: "valid_until", label: tr("Valid Until"), sort: "valid_until", sortAs: "due", render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "") },
+        ] as Column<QuotationListRow>[])),
   ];
 
   const newButton = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New Quotation")}</Button> : null;
@@ -161,16 +190,28 @@ function QuotationsList() {
             label={tr("Filter quotations by status")}
             value={status}
             options={STATUS_CHIPS.map((c) => ({ value: c.value, label: tr(c.label) }))}
-            onChange={(v) => find.set("status", v)}
+            onChange={(v) => find.change({ status: v === status ? "" : v, reason: "", months: REFUSAL_MONTHS })}
           />
           {shownTotals && <CurrencyPicker value={shownTotals.currency} options={totals.map((t) => t.currency)} onChange={setCurrency} />}
         </div>
       }
       kpis={
-        shownTotals ? (
-          <div className="mb-4">
-            <MarginStrip totals={shownTotals} currency={shownTotals.currency} />
-          </div>
+        shownTotals || declined ? (
+          <>
+            {shownTotals && (
+              <div className="mb-4">
+                <MarginStrip totals={shownTotals} currency={shownTotals.currency} />
+              </div>
+            )}
+            {declined && (
+              <QuotationRefusals
+                months={months}
+                reason={reason}
+                onMonths={(m) => find.change({ months: m })}
+                onReason={(r) => find.set("reason", r)}
+              />
+            )}
+          </>
         ) : undefined
       }
       order={order}

@@ -401,6 +401,92 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
       expect((await link.open(c, { token, ua: UA })).quotation).toMatchObject({ status: "REJECTED", decline_reason: `${reason.label}: Too slow` });
     });
 
+    // QUO-12: the reasons were those for refusing to sign a paper.
+    const SIX = [
+      ["QUOTATION_PRICE", "The price is too high", "Le prix est trop élevé"],
+      ["QUOTATION_COMPETITOR", "We chose another provider", "Nous avons choisi un autre prestataire"],
+      ["QUOTATION_DATES", "The dates do not suit us", "Les dates ne nous conviennent pas"],
+      ["QUOTATION_POSTPONED", "The shipment is postponed or cancelled", "L'expédition est reportée ou annulée"],
+      ["QUOTATION_INCOMPLETE", "Something is missing or wrong", "Il manque quelque chose ou il y a une erreur"],
+      ["QUOTATION_OTHER", "Another reason", "Autre motif"],
+    ];
+
+    test("a quotation is refused for one of six reasons of its own, in the reader's language; a paper keeps its own five", async () => {
+      const { quotation } = await prospectQuotation(`Reasons ${tag()}`);
+      const token = tokenOf(await send(quotation.quotation_id));
+      const offered = async (lang) => (await link.open(c, { token, ua: UA, lang })).decline_reasons.map((r) => [r.reason_code, r.label]);
+      expect(await offered("en")).toEqual(SIX.map(([code, en]) => [code, en]));
+      expect((await quotations.declineReasons(c)).map((r) => [r.reason_code, r.label_en, r.label_fr])).toEqual(SIX);
+      const presets = require("../../src/services/signatures/presets");
+      const five = ["DECLINE_FIGURES_WRONG", "DECLINE_NOT_AUTHORISED", "DECLINE_WRONG_DOCUMENT", "DECLINE_TERMS", "DECLINE_OTHER"];
+      for (const docType of [undefined, "TRANSIT_ORDER", "DELIVERY_NOTE", "FINAL_INVOICE"]) {
+        expect((await presets.reasons(c, { kind: "DECLINE", docType })).map((r) => r.reason_code)).toEqual(five);
+      }
+      // A paper's reason is not one to refuse an offer.
+      await expect(link.decline(c, { token, reasonCode: "DECLINE_TERMS", fullName: "Awa Ndiaye" })).rejects.toMatchObject({ code: "UNKNOWN_DECLINE_REASON", details: { available: SIX.map(([code]) => code) } });
+    });
+
+    test("one refused before keeps its words, in the language of whoever reads it", async () => {
+      const { quotation } = await prospectQuotation(`Before ${tag()}`);
+      const token = tokenOf(await send(quotation.quotation_id));
+      await c.query(
+        "UPDATE quotation SET status = 'REJECTED', answered_at = now(), decline_reason_code = 'DECLINE_TERMS', decline_reason = 'Je n''accepte pas les conditions: 30 jours' WHERE quotation_id = $1",
+        [quotation.quotation_id],
+      );
+      expect((await link.open(c, { token, ua: UA })).quotation.decline_reason).toBe("I do not accept the terms: 30 jours");
+    });
+
+    test("why clients refuse, added up: each reason once with its amounts, and its quotations behind it", async () => {
+      const { refusals } = require("../../src/modules/commercial/quotation/quotation.refusals");
+      const MONEY = { canSeeFinancials: true };
+      const before = await refusals(c, { months: 3 }, MONEY);
+      const yearBefore = await refusals(c, { months: 12 }, MONEY);
+      const of = (report, code) => report.reasons.find((r) => r.reason_code === code) || { quotations: 0, amounts: [] };
+      const amount = (report, code) => Number((of(report, code).amounts.find((a) => a.currency === "XAF") || { total: 0 }).total);
+      const refuse = async (code, note, { monthsAgo = 0 } = {}) => {
+        const { quotation } = await prospectQuotation(`Refused ${tag()}`);
+        await send(quotation.quotation_id);
+        await quotations.declineByStaff(c, { id: quotation.quotation_id, reasonCode: code, note, actor: {} });
+        if (monthsAgo) await c.query("UPDATE quotation SET answered_at = now() - make_interval(months => $2) WHERE quotation_id = $1", [quotation.quotation_id, monthsAgo]);
+        return quotation;
+      };
+      const first = await refuse("QUOTATION_PRICE", "10 % more than last year");
+      await refuse("QUOTATION_PRICE", null);
+      await refuse("QUOTATION_DATES", null);
+      const old = await refuse("QUOTATION_PRICE", null, { monthsAgo: 8 });
+
+      const after = await refusals(c, { months: 3 }, MONEY);
+      expect(after.refused - before.refused).toBe(3);
+      expect(of(after, "QUOTATION_PRICE").quotations - of(before, "QUOTATION_PRICE").quotations).toBe(2);
+      expect(of(after, "QUOTATION_PRICE")).toMatchObject({ label_en: "The price is too high", label_fr: "Le prix est trop élevé" });
+      expect(amount(after, "QUOTATION_PRICE") - amount(before, "QUOTATION_PRICE")).toBeCloseTo(2 * Number(first.total_ttc), 2);
+      expect(of(await refusals(c, { months: 12 }, MONEY), "QUOTATION_PRICE").quotations - of(yearBefore, "QUOTATION_PRICE").quotations).toBe(3);
+      // Counted for whoever may not see money, with no figure.
+      expect((await refusals(c, { months: 3 }, { canSeeFinancials: false })).reasons.every((r) => r.amounts === null)).toBe(true);
+
+      // What is counted is what is listed, with what each client wrote.
+      const listed = async (query) => quotations.listPage(c, { status: "REJECTED", limit: 200, ...query }, MONEY);
+      const price = await listed({ reason: "QUOTATION_PRICE", months: "3" });
+      expect(price.total).toBe(of(after, "QUOTATION_PRICE").quotations);
+      expect(price.rows.find((r) => r.quotation_id === first.quotation_id)).toMatchObject({ decline: { label_en: "The price is too high", label_fr: "Le prix est trop élevé", note: "10 % more than last year" } });
+      expect(price.rows.some((r) => r.quotation_id === old.quotation_id)).toBe(false);
+      expect((await listed({ reason: "QUOTATION_PRICE", months: "12" })).rows.some((r) => r.quotation_id === old.quotation_id)).toBe(true);
+      // "Another reason", as it was given before a quotation had its own: one line with today's.
+      const others = of(await refusals(c, { months: 3 }, MONEY), "QUOTATION_OTHER").quotations;
+      const another = await refuse("QUOTATION_OTHER", null);
+      await c.query("UPDATE quotation SET decline_reason_code = 'DECLINE_OTHER' WHERE quotation_id = $1", [another.quotation_id]);
+      const merged = await refusals(c, { months: 3 }, MONEY);
+      expect(of(merged, "QUOTATION_OTHER").quotations).toBe(others + 1);
+      expect(merged.reasons.some((r) => r.reason_code === "DECLINE_OTHER")).toBe(false);
+      expect((await listed({ reason: "QUOTATION_OTHER", months: "3" })).rows.some((r) => r.quotation_id === another.quotation_id)).toBe(true);
+
+      // Marked as declined with no reason at all: counted too, and found.
+      await c.query("UPDATE quotation SET decline_reason_code = NULL, decline_reason = NULL WHERE quotation_id = $1", [first.quotation_id]);
+      const unsaid = of(await refusals(c, { months: 3 }, MONEY), null);
+      expect((await listed({ reason: "NONE", months: "3" })).total).toBe(unsaid.quotations);
+      expect((await listed({ reason: "NONE", months: "3" })).rows.find((r) => r.quotation_id === first.quotation_id).decline).toBeNull();
+    });
+
     test("expiry: past its day it cannot be answered, and the nightly job expires it", async () => {
       const { quotation } = await prospectQuotation(`Expiry ${tag()}`);
       const out = await send(quotation.quotation_id);

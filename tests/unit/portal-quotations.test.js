@@ -81,6 +81,8 @@ jest.mock("../../src/services/signatures/presets", () => ({
     return mockMenu;
   },
   reasons: async () => [{ reason_code: "PRICE", label_en: "The price", label_fr: "Le prix" }],
+  givenReasons: () => jest.requireActual("../../src/services/signatures/presets")
+    .givenReasons({ query: async () => ({ rows: [{ reason_code: "PRICE", label_en: "The price", label_fr: "Le prix" }] }) }),
 }));
 jest.mock("../../src/modules/notification/notification.repo", () => ({
   requesterFor: async () => "pricer-1",

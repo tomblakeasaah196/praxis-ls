@@ -75,14 +75,41 @@ async function getPreset(client, code) {
  *
  * Defaults to SIGN so every existing caller keeps its meaning: the column was
  * added with `DEFAULT 'SIGN'` and 10772's five rows carry it.
+ *
+ * `docType`: a kind of paper that has reasons of its own (16740: a quotation is
+ * refused for its price or its dates) is offered those alone. Every other kind,
+ * and a caller that names none, gets the reasons kept for no kind in particular.
  */
-async function reasons(client, { kind = "SIGN" } = {}) {
+async function reasons(client, { kind = "SIGN", docType = null } = {}) {
   const { rows } = await client.query(
-    "SELECT reason_code, label_en, label_fr, kind FROM signature_reason "
-      + "WHERE is_active AND kind = $1 ORDER BY sort_order, reason_code",
-    [kind === "DECLINE" ? "DECLINE" : "SIGN"],
+    `SELECT r.reason_code, r.label_en, r.label_fr, r.kind FROM signature_reason r
+      WHERE r.is_active AND r.kind = $1
+        AND (r.doc_type = $2 OR (r.doc_type IS NULL AND NOT EXISTS (
+              SELECT 1 FROM signature_reason own WHERE own.is_active AND own.kind = $1 AND own.doc_type = $2)))
+      ORDER BY r.sort_order, r.reason_code`,
+    [kind === "DECLINE" ? "DECLINE" : "SIGN", docType],
   );
   return rows;
+}
+
+/**
+ * Reads back reasons already given: (code, words) => { label_en, label_fr, note }.
+ *
+ * What is kept is the reason in the language of whoever gave it, then what they
+ * typed beside it. Found by its code whatever list it was chosen from and even
+ * if it is no longer offered, so a refusal keeps its words when the list
+ * changes (QUO-12). Words the list does not know are kept whole, as they are.
+ */
+async function givenReasons(client) {
+  const { rows } = await client.query("SELECT reason_code, label_en, label_fr FROM signature_reason WHERE kind = 'DECLINE'");
+  const byCode = new Map(rows.map((r) => [r.reason_code, r]));
+  return (code, words) => {
+    if (!words) return null;
+    const kept = byCode.get(code);
+    const stored = kept && [kept.label_en, kept.label_fr].find((label) => words === label || words.startsWith(`${label}: `));
+    if (!stored) return { label_en: words, label_fr: words, note: null };
+    return { label_en: kept.label_en, label_fr: kept.label_fr, note: words.slice(stored.length + 2) || null };
+  };
 }
 
 /** Which of `keys` are 'on' for this tenant. One query, not one per flag. */
@@ -262,4 +289,4 @@ function assertAllowed(menu, presetCode) {
   return menu.cards.find((c) => c.preset_code === presetCode);
 }
 
-module.exports = { catalogue, getPreset, reasons, resolveMenu, assertAllowed, assuranceWords, blockedWords, CARD_FLAG, CEILING_CARD };
+module.exports = { catalogue, getPreset, reasons, givenReasons, resolveMenu, assertAllowed, assuranceWords, blockedWords, CARD_FLAG, CEILING_CARD };

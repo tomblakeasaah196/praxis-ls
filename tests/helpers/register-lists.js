@@ -115,7 +115,7 @@ module.exports = {
     list: (c, q) => at("sales/success_story/success_story.service").list(c, q),
   },
   "/quotations": {
-    kind: "quotation", sorts: ["created_at", "viewed_at", "valid_until"],
+    kind: "quotation", sorts: ["created_at", "viewed_at", "valid_until", "answered_at"],
     list: (c, q) => at("commercial/quotation/quotation.service").listPage(c, q, EVERYTHING),
   },
   "/quotations/pro-formas": {

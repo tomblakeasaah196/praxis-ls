@@ -329,6 +329,9 @@ describe("an alert, in French", () => {
     // The reason picked from the list Praxis ships, with or without a line beside it. One like a text of the app is still theirs.
     const reason = (text: string) => seen("Acme declined quotation SLS-QT-0003", `${text} · From Paul Ndongo`, "quotation.declined_by_client")[1];
     expect(reason("The figures are not what we agreed")).toBe("Les montants ne correspondent pas à ce qui a été convenu · De Paul Ndongo");
+    // Those of a quotation since January 2027 (QUO-12), beside the ones already given.
+    expect(reason("The price is too high: 10 % more than last year")).toBe("Le prix est trop élevé : 10 % more than last year · De Paul Ndongo");
+    expect(reason("The shipment is postponed or cancelled")).toBe("L'expédition est reportée ou annulée · De Paul Ndongo");
     expect(reason("Another reason: Please try again")).toBe("Autre motif : Please try again · De Paul Ndongo");
     expect(reason("Please try again")).toBe("Please try again · De Paul Ndongo");
     // On two lines, or with a dot in it: what follows the last one is still who it is from.

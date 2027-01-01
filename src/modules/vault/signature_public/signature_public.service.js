@@ -262,7 +262,7 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
    * to rate-limit, log and reason about, for data this response is already
    * making a round trip for.
    */
-  const declineReasons = (await presets.reasons(client, { kind: "DECLINE" })).map((r) => ({
+  const declineReasons = (await presets.reasons(client, { kind: "DECLINE", docType: request.doc_type })).map((r) => ({
     reason_code: r.reason_code,
     label: language === "en" ? r.label_en : r.label_fr,
   }));
@@ -721,7 +721,7 @@ async function declineSigning(client, { token, reasonCode, note = null, fullName
   const language = langOf(only || lang || party.language);
   assertSignable(party, request);
 
-  const allowed = await presets.reasons(client, { kind: "DECLINE" });
+  const allowed = await presets.reasons(client, { kind: "DECLINE", docType: request.doc_type });
   const chosen = allowed.find((r) => r.reason_code === reasonCode);
   if (!chosen) {
     throw new AppError("UNKNOWN_DECLINE_REASON", "Choose a reason from the list.", 422,

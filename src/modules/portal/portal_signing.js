@@ -289,16 +289,16 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
   return { docType, DIGITAL, digitalCards, signatureOf, openParty, mustBeListed, start, resend, check, sign, startDecline, decline };
 }
 
-/** The DECLINE vocabulary — one list wherever a client said no. */
-async function declineReasons(c, lang = "en") {
-  return (await presets.reasons(c, { kind: "DECLINE" })).map((r) => ({
+/** Why this kind of paper may be refused: one list wherever a client said no. */
+async function declineReasons(c, lang, docType) {
+  return (await presets.reasons(c, { kind: "DECLINE", docType })).map((r) => ({
     reason_code: r.reason_code, label: langOf(lang) === "fr" ? r.label_fr : r.label_en,
   }));
 }
 
-/** A reason from the list, or a 422 naming the ones there are. */
-async function chosenReason(c, reasonCode) {
-  const reasons = await presets.reasons(c, { kind: "DECLINE" });
+/** A reason from that list, or a 422 naming the ones there are. */
+async function chosenReason(c, reasonCode, docType) {
+  const reasons = await presets.reasons(c, { kind: "DECLINE", docType });
   const chosen = reasons.find((r) => r.reason_code === reasonCode);
   if (!chosen) {
     throw new AppError("UNKNOWN_DECLINE_REASON", "Choose a reason from the list", 422, { available: reasons.map((r) => r.reason_code) });
@@ -312,11 +312,9 @@ async function chosenReason(c, reasonCode) {
  * stored in the language of whoever declined, which need not be the reader's.
  */
 async function reasonShown(c, row, lang = "en") {
-  const said = row.decline_reason || null;
-  if (!said || !row.decline_reason_code) return said;
-  const chosen = (await presets.reasons(c, { kind: "DECLINE" })).find((r) => r.reason_code === row.decline_reason_code);
-  const stored = chosen && [chosen.label_en, chosen.label_fr].find((label) => said === label || said.startsWith(`${label}: `));
-  return stored ? (langOf(lang) === "fr" ? chosen.label_fr : chosen.label_en) + said.slice(stored.length) : said;
+  if (!row.decline_reason || !row.decline_reason_code) return row.decline_reason || null;
+  const said = (await presets.givenReasons(c))(row.decline_reason_code, row.decline_reason);
+  return [langOf(lang) === "fr" ? said.label_fr : said.label_en, said.note].filter(Boolean).join(": ");
 }
 
 module.exports = {

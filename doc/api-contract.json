@@ -6120,6 +6120,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/quotations/refusals": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/quotations/settings": {
       "auth": true,
       "rbac": true,

@@ -2455,6 +2455,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/quotations/from-costing/:costingId` | — |
 | GET | `/api/tenant/quotations/margins` | — |
 | GET | `/api/tenant/quotations/pro-formas` | — |
+| GET | `/api/tenant/quotations/refusals` | — |
 | GET | `/api/tenant/quotations/settings` | — |
 | PUT | `/api/tenant/quotations/settings` | — |
 | GET | `/api/tenant/quotations/templates` | — |

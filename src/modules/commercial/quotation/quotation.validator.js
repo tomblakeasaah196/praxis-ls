@@ -68,6 +68,9 @@ const schemas = {
     status: z.enum(STATUSES).optional(),
     currency: z.string().trim().toUpperCase().length(3).optional(),
   }).strict(),
+  refusalsQuery: z.object({
+    months: z.coerce.number().int().refine((n) => WINDOWS.includes(n), `one of ${WINDOWS.join(", ")}`).default(DEFAULT_WINDOW),
+  }).strict(),
   render: z.object({ output: z.enum(shared.OUTPUTS).optional(), language: z.enum(["EN", "FR"]).optional() }),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
@@ -86,6 +89,13 @@ const marginsQuery = (req, _res, next) => {
   req.validatedQuery = p.data;
   return next();
 };
+/** The months the refusals are counted over. */
+const refusalsQuery = (req, _res, next) => {
+  const p = schemas.refusalsQuery.safeParse(req.query);
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
+  req.validatedQuery = p.data;
+  return next();
+};
 /** ?output=FULL|EXTRACT&language=EN|FR on the preview and the PDF. */
 const renderQuery = (req, _res, next) => {
   const q = { output: req.query.output ? String(req.query.output).toUpperCase() : undefined, language: req.query.language ? String(req.query.language).toUpperCase().slice(0, 2) : undefined };
@@ -97,5 +107,5 @@ const renderQuery = (req, _res, next) => {
 module.exports = {
   create: mw("create"), update: mw("update"), unsavedPreview: mw("unsavedPreview"), transition: mw("transition"), accept: mw("accept"), acceptanceFile: mw("acceptanceFile"), askDeposit: mw("askDeposit"), convert: mw("convert"), fromCosting: mw("fromCosting"),
   send: mw("send"), decline: mw("decline"), share: mw("share"), revise: mw("revise"), revoke: mw("revoke"), draftSections: mw("draftSections"),
-  template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), approval: mw("approval"), submitForApproval: mw("submitForApproval"), costingParam, renderQuery, marginsQuery, proFormasQuery, schemas,
+  template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), approval: mw("approval"), submitForApproval: mw("submitForApproval"), costingParam, renderQuery, marginsQuery, refusalsQuery, proFormasQuery, schemas,
 };
