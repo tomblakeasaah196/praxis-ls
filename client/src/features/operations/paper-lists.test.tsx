@@ -31,6 +31,7 @@ const LISTS = [
     path: "/transit-orders",
     summary: { total: 60, draft: 3, issued: 40, signed: 9, lodged: 8 },
     rows: [{ transit_order_id: "to-1", ref: null, status: "DRAFT", approval_state: "PENDING", dossier_ref: "F-1", client_name: "Acme" }],
+    called: "Transit order for F-1, Acme",
     tile: /Awaiting Signature/,
     search: /number, file, client or declaration/,
   },
@@ -39,7 +40,8 @@ const LISTS = [
     page: <DeliveryNotesPage />,
     path: "/delivery-notes",
     summary: { total: 60, draft: 3, issued: 40, delivered: 17, cancelled: 0 },
-    rows: [{ delivery_note_id: "dn-1", ref: null, status: "DRAFT", approval_state: "PENDING", dossier_ref: "F-1", consignee: "Acme" }],
+    rows: [{ delivery_note_id: "dn-1", ref: null, status: "DRAFT", approval_state: "PENDING", dossier_ref: "F-1", consignee: "Acme", container_count: 2 }],
+    called: "Delivery note for F-1, 2 containers",
     tile: /Out for Delivery/,
     search: /number, file, client or receiver/,
   },
@@ -49,20 +51,20 @@ beforeEach(() => {
   h.asked.length = 0;
 });
 
-describe.each(LISTS)("$name", ({ page, path, summary, rows, tile, search }) => {
+describe.each(LISTS)("$name", ({ page, path, summary, rows, called, tile, search }) => {
   const show = () => renderScreen(page, { routes: { [path]: rows, [`${path}/summary`]: summary } });
   const last = () => new URL(h.asked[h.asked.length - 1], "http://x").searchParams;
 
-  it("names a draft that has no number yet, and says it is waiting for approval", async () => {
+  it("names by its file one that has no number yet, and says it is waiting for approval", async () => {
     show();
-    expect((await screen.findAllByText("No number yet")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(called)).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Awaiting Approval").length).toBeGreaterThan(0);
   });
 
   it("narrows by a tile on the server, and widens again on a second press", async () => {
     const user = userEvent.setup();
     show();
-    await screen.findAllByText("No number yet");
+    await screen.findAllByText(called);
     await user.click(screen.getByRole("button", { name: tile }));
     await waitFor(() => expect(last().get("status")).toBe("ISSUED"));
     await user.click(screen.getByRole("button", { name: tile }));
@@ -72,7 +74,7 @@ describe.each(LISTS)("$name", ({ page, path, summary, rows, tile, search }) => {
   it("searches on the server", async () => {
     const user = userEvent.setup();
     show();
-    await screen.findAllByText("No number yet");
+    await screen.findAllByText(called);
     await user.type(screen.getByPlaceholderText(search), "acme");
     await waitFor(() => expect(last().get("q")).toBe("acme"));
   });

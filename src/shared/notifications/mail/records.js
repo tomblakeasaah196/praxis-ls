@@ -39,6 +39,7 @@
 
 const { customsRegime } = require("@praxis/shared");
 const { parseRef, guarded, UUID } = require("../record-label");
+const unnumbered = require("../../records/unnumbered-paper");
 const { text, has } = require("./format");
 const { loan: loanRules } = require("@praxis/shared");
 
@@ -55,6 +56,10 @@ const FILE = "LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JO
 const unlocking = (about) => /unlock/i.test(String((about && about.label) || ""));
 /** The operations file a money record is for. */
 const FILE_COLS = { file: "d.ref", client: "c.name", pol: "COALESCE(d.pol, d.place_receipt)", pod: "COALESCE(d.pod, d.place_delivery)" };
+
+/** A paper of a file goes by its file until it has its number: "a delivery note for SLS-2027-0012, 2 containers". */
+const CALLED = (kind) => ({ called_en: unnumbered.forWhat(kind, "en"), called_fr: unnumbered.forWhat(kind, "fr") });
+const calledBy = (r, [en, fr, the], go) => (r.ref || !r.called_en ? {} : { noun: { a: [`${en} for ${r.called_en}`, `${fr} pour ${r.called_fr}`, the], go } });
 
 /** Who a quote request came from, for a costing that has no operations file yet: a client, a company, or somebody by name. */
 const ASKED_BY = "COALESCE(NULLIF(qc.name, ''), NULLIF(q.requester_company, ''), NULLIF(l.company_name, ''), NULLIF(l.contact_name, ''), NULLIF(q.requester_name, ''))";
@@ -299,11 +304,12 @@ const REGISTRY = {
     a: ["a delivery note", "un bon de livraison", "le bon de livraison"],
     from: `delivery_note t ${FILE}`, pk: "t.delivery_note_id",
     cols: {
-      ref: "t.doc_number", ...FILE_COLS, consignee: "NULLIF(t.consignee, '')", city: "NULLIF(t.city_zone, '')", address: "NULLIF(t.address, '')",
+      ref: "t.doc_number", ...FILE_COLS, ...CALLED("delivery_note"), consignee: "NULLIF(t.consignee, '')", city: "NULLIF(t.city_zone, '')", address: "NULLIF(t.address, '')",
       person: "NULLIF(t.contact_person, '')", phone: "NULLIF(t.phone, '')", on: isoDay("t.delivery_date"),
     },
     card: (r, k) => ({
       reference: r.ref, client: r.client,
+      ...calledBy(r, ["a delivery note", "un bon de livraison", "le bon de livraison"], ["Open the Delivery Note", "Ouvrir le bon de livraison"]),
       facts: [
         [["Deliver to", "Livrer à"], [r.consignee, r.city].filter(has).join(", ")],
         [["Address", "Adresse"], r.address],
@@ -317,7 +323,7 @@ const REGISTRY = {
     a: ["a transit order", "un ordre de transit", "l'ordre de transit"],
     from: `transit_order t ${FILE}`, pk: "t.transit_order_id",
     cols: {
-      ref: "t.ot_number", ...FILE_COLS, regime_code: "NULLIF(t.customs_regime, '')", regime_other: "NULLIF(t.customs_regime_other, '')",
+      ref: "t.ot_number", ...FILE_COLS, ...CALLED("transit_order"), regime_code: "NULLIF(t.customs_regime, '')", regime_other: "NULLIF(t.customs_regime_other, '')",
       camcis: "(SELECT g.extra ->> 'camcis' FROM dictionary_ref g WHERE g.kind = 'CUSTOMS_REGIME' AND g.code = t.customs_regime)", leaves: isoDay("t.departure_date"),
       declared: "t.declared_value", currency: "t.declared_currency",
       goods: "(SELECT string_agg(x.label, ', ' ORDER BY x.line_no NULLS LAST) FROM (SELECT l.label, l.line_no FROM transit_order_line l WHERE l.transit_order_id = t.transit_order_id ORDER BY l.line_no NULLS LAST LIMIT 3) x)",
@@ -325,6 +331,7 @@ const REGISTRY = {
     // What is being decided: the goods and the value the client declares to customs.
     card: (r, k) => ({
       reference: r.ref, client: r.client, amount: k.money(r.declared, r.currency),
+      ...calledBy(r, ["a transit order", "un ordre de transit", "l'ordre de transit"], ["Open the Transit Order", "Ouvrir l'ordre de transit"]),
       hero: route(r.pol, r.pod, "", k),
       facts: [
         FILE_FACT(r), [["Goods", "Marchandise"], r.goods], [["Declared value", "Valeur déclarée"], k.money(r.declared, r.currency)],

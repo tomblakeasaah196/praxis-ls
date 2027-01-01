@@ -13,6 +13,7 @@ const { nameSql } = require("./operations_file.in_charge");
 const { receivablesOf } = require("./operations_file.receivables.repo");
 const { originWantedSql } = require("../_shared/origin-missing.sql");
 const { sortable } = require("../../../shared/records/changed-at");
+const { containerCount } = require("../../../shared/records/unnumbered-paper");
 
 /**
  * Every column of `dossier` a caller may write, and nothing else.
@@ -355,8 +356,8 @@ async function overview(client, dossierId) {
   const deliveryRows = await q(
     "SELECT delivery_note_id, doc_number AS ref, status, approval_state, consignee, city_zone, " +
       "delivery_date, received_by_name, received_at, created_at, " +
-      "signature_vault_id, signature_request_id, proof_kind, proof_vault_id " +
-      "FROM delivery_note WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
+      `signature_vault_id, signature_request_id, proof_kind, proof_vault_id, ${containerCount("n")} AS container_count ` +
+      "FROM delivery_note n WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
   );
   const vaultRows = await vaultDocuments(client, dossierId, 20);
   const invoiceRows = await q(
