@@ -1184,6 +1184,12 @@ const WORDS = {
     lead: [["{person} signs next. Send them their link with Send Next Link.", "La signature suivante est celle {de person}. Envoyez-lui son lien avec Envoyer le lien suivant."], ["The next link is not sent yet. Send it with Send Next Link.", "Le lien suivant n'est pas encore envoyé. Envoyez-le avec Envoyer le lien suivant."]],
     go: ["Send the Link", "Envoyer le lien"],
   },
+  "document_signature.scanned_returned": {
+    contact: true,
+    head: [["{person} sent back your {noun}, signed by hand", "{person} vous renvoie votre {noun}, signé{e} à la main"], ["A copy signed by hand is back", "Un exemplaire signé à la main est de retour"]],
+    lead: [["Check the signature and the stamp, then confirm it. The document is signed once you have.", "Vérifiez la signature et le cachet, puis confirmez. Le document est signé une fois que c'est fait."]],
+    go: ["Check the Signed Copy", "Vérifier la copie signée"],
+  },
   "document_signature.scanned_new_ip": {
     head: [["{A} was verified from a new place", "{A} a été vérifié{e} depuis un nouvel endroit"], ["A document was verified from a new place", "Un document a été vérifié depuis un nouvel endroit"]],
     lead: [["Somebody scanned its verification code for the first time from this address.", "Son code de vérification est scanné pour la première fois depuis cette adresse."]],

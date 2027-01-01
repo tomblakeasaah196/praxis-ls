@@ -162,8 +162,8 @@ describe("§6.6 — what makes the public signing routes safe to leave open", ()
 
   test("every route carries a limiter, not just the OTP ones", () => {
     const routes = code(publicRoutes).match(/router\.(get|post)\([^\n]*/g) || [];
-    expect(routes.length).toBe(8);
-    for (const r of routes) expect(r).toMatch(/otpLimit|pageLimit|drawLimit/);
+    expect(routes.length).toBe(9);
+    for (const r of routes) expect(r).toMatch(/otpLimit|pageLimit|drawLimit|copyLimit/);
   });
 
   test("LIVE or TEST comes from the link itself, never from the visitor's header", () => {

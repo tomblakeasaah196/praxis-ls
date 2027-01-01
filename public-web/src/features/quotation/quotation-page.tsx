@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 /* Side-effect import: registers `site.quotation.*` as this chunk is evaluated,
    before anything here renders. */
+import "@/components/signing/signing-i18n";
 import "./quotation-i18n";
 import {
   getQuotation,
@@ -145,7 +146,7 @@ export function QuotationPage() {
               {languages.length > 1 ? (
                 <div
                   role="group"
-                  aria-label={t("site.quotation.langSwitch")}
+                  aria-label={t("site.signing.langSwitch")}
                   className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5"
                 >
                   {languages.map((l) => (
@@ -173,13 +174,13 @@ export function QuotationPage() {
                 <ButtonLink
                   href={quotationPdfUrl(token, q.language)}
                   size="sm"
-                  aria-label={t("site.quotation.download")}
+                  aria-label={t("site.signing.download")}
                   className="inline-flex items-center gap-2 whitespace-nowrap"
                 >
                   <DownloadIcon size={15} />
                   {/* "Télécharger le PDF" wraps beside the logo on a phone. */}
                   <span className="sm:hidden" aria-hidden="true">PDF</span>
-                  <span className="hidden sm:inline" aria-hidden="true">{t("site.quotation.download")}</span>
+                  <span className="hidden sm:inline" aria-hidden="true">{t("site.signing.download")}</span>
                 </ButtonLink>
               ) : null}
             </div>
@@ -330,11 +331,11 @@ function SignedCard({ sig }: { sig: QuotationSignature }) {
     <Card padded className="flex items-start gap-3">
       <ShieldIcon size={20} className="mt-0.5 shrink-0 text-primary-ink" />
       <div className="min-w-0">
-        <p className="font-semibold">{t("site.quotation.signedBy", { name: sig.signer_name })}</p>
+        <p className="font-semibold">{t("site.signing.signedBy", { name: sig.signer_name })}</p>
         <p className="text-sm text-muted-foreground">{[sig.signer_role, dateFmt(sig.signed_at)].filter(Boolean).join(" · ")}</p>
         {code ? (
           <p className="mt-1 text-xs text-muted-foreground">
-            {t("site.quotation.verify")} <span className="font-mono font-semibold text-foreground">{code}</span>
+            {t("site.signing.verify")} <span className="font-mono font-semibold text-foreground">{code}</span>
           </p>
         ) : null}
       </div>
@@ -349,16 +350,16 @@ function useAnswerError() {
     (e: unknown): { message: string; codeProblem: boolean; stale: boolean } => {
       const code = e instanceof PublicApiError ? e.code : "";
       if (/^OTP_/.test(code)) {
-        const key = `site.quotation.otp.${code}`;
+        const key = `site.signing.otp.${code}`;
         const words = t(key);
-        return { message: words === key ? t("site.quotation.otp.OTP_INVALID") : words, codeProblem: true, stale: false };
+        return { message: words === key ? t("site.signing.otp.OTP_INVALID") : words, codeProblem: true, stale: false };
       }
       if (code === "NOT_AUTHORISED_SIGNATORY") return { message: t("site.quotation.notListed"), codeProblem: false, stale: false };
       if (code === "SIGNING_UNAVAILABLE") return { message: t("site.quotation.signingUnavailable"), codeProblem: false, stale: false };
       if (code === "QUOTATION_ANSWERED") return { message: t("site.quotation.answeredAlready"), codeProblem: false, stale: true };
       if (code === "QUOTATION_EXPIRED" || (e instanceof PublicApiError && e.isNotFound))
         return { message: t("site.quotation.expired"), codeProblem: false, stale: true };
-      return { message: messageFor(e, t("site.quotation.failed")), codeProblem: false, stale: false };
+      return { message: messageFor(e, t("site.signing.failed")), codeProblem: false, stale: false };
     },
     [t],
   );
@@ -398,7 +399,7 @@ function Answer({
             </Button>
           )}
           <Button variant="outline" onClick={() => setMode("decline")}>
-            {t("site.quotation.decline")}
+            {t("site.signing.decline")}
           </Button>
         </div>
       ) : mode === "accept" ? (
@@ -482,7 +483,7 @@ function AcceptFlow({
   const resend = () =>
     run(async () => {
       await resendCode(token, lang, who.full_name);
-      setNote(t("site.quotation.resent"));
+      setNote(t("site.signing.resent"));
     });
 
   const sign = () =>
@@ -501,11 +502,11 @@ function AcceptFlow({
       {step === "who" ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label={t("site.quotation.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
+            <Input label={t("site.signing.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
             {/* No example in the box (E2E-35): a placeholder is a format hint,
                 and "Finance Manager" read as an answer already given. */}
             <Input
-              label={t("site.quotation.role")}
+              label={t("site.signing.role")}
               value={role}
               onChange={(e) => setRole(e.target.value)}
               maxLength={120}
@@ -515,41 +516,41 @@ function AcceptFlow({
           {!signs ? <p className="text-sm text-muted-foreground">{t("site.quotation.confirmBody")}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void begin()} disabled={!nameOk || busy} loading={busy}>
-              {signs ? t("site.quotation.sendCode") : t("site.quotation.confirm")}
+              {signs ? t("site.signing.sendCode") : t("site.quotation.confirm")}
             </Button>
             <Button variant="ghost" onClick={onCancel} disabled={busy}>
-              {t("site.quotation.cancel")}
+              {t("site.signing.cancel")}
             </Button>
           </div>
         </>
       ) : step === "code" ? (
         <>
-          {start ? <p className="text-sm">{t("site.quotation.codeSent", { email: start.signer.email_masked })}</p> : null}
+          {start ? <p className="text-sm">{t("site.signing.codeSent", { email: start.signer.email_masked })}</p> : null}
           <CodeInput
             value={code}
             onChange={setCode}
             disabled={busy}
-            label={t("site.quotation.codeLabel")}
-            digitLabel={(n) => t("site.quotation.digit", { n })}
+            label={t("site.signing.codeLabel")}
+            digitLabel={(n) => t("site.signing.digit", { n })}
             className="grid max-w-sm grid-cols-6 gap-2"
             inputClassName="field h-14 w-full px-0 text-center font-mono text-2xl font-semibold"
           />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setStep("mark")} disabled={code.length !== 6 || busy}>
-              {t("site.quotation.next")}
+              {t("site.signing.next")}
             </Button>
             <Button variant="ghost" onClick={() => void resend()} disabled={busy}>
-              {t("site.quotation.resend")}
+              {t("site.signing.resend")}
             </Button>
             <Button variant="ghost" onClick={onCancel} disabled={busy}>
-              {t("site.quotation.cancel")}
+              {t("site.signing.cancel")}
             </Button>
           </div>
         </>
       ) : (
         <>
           {offer.length > 1 ? (
-            <div role="group" aria-label={t("site.quotation.how")} className="flex flex-wrap gap-2">
+            <div role="group" aria-label={t("site.signing.how")} className="flex flex-wrap gap-2">
               {offer.map((c) => (
                 <Button key={c.preset_code} variant={card === c.preset_code ? "default" : "outline"} size="sm" aria-pressed={card === c.preset_code} onClick={() => setCard(c.preset_code)}>
                   {t(`site.quotation.card.${c.preset_code}`)}
@@ -559,11 +560,11 @@ function AcceptFlow({
           ) : null}
           {card === "DRAWN" ? (
             <div>
-              <p className="field-label">{t("site.quotation.draw")}</p>
+              <p className="field-label">{t("site.signing.draw")}</p>
               <SignaturePad
                 onChange={setMark}
-                label={t("site.quotation.draw")}
-                clearLabel={t("site.quotation.clear")}
+                label={t("site.signing.draw")}
+                clearLabel={t("site.signing.clear")}
                 padClassName="relative max-w-lg overflow-hidden rounded-[var(--radius)] border border-dashed border-border bg-white"
                 lineClassName="pointer-events-none absolute inset-x-[18px] bottom-[34px] h-px bg-border"
                 clearClassName="mt-1 text-sm font-semibold text-primary-ink underline-offset-2 hover:underline"
@@ -651,7 +652,7 @@ function ShipmentStep({
       await sendShipmentAnswers(token, lang, given);
       onDone(true);
     } catch (e) {
-      setError(messageFor(e, t("site.quotation.failed")));
+      setError(messageFor(e, t("site.signing.failed")));
     } finally {
       setBusy(false);
     }
@@ -741,7 +742,7 @@ function DeclineFlow({
   return (
     <div className="grid gap-4">
       <fieldset className="grid gap-2">
-        <legend className="field-label">{t("site.quotation.declineTitle")}</legend>
+        <legend className="field-label">{t("site.signing.declineTitle")}</legend>
         {q.decline_reasons.map((r) => (
           <label key={r.reason_code} className="flex cursor-pointer items-center gap-2.5 text-sm">
             <input type="radio" name="decline-reason" value={r.reason_code} checked={reason === r.reason_code} onChange={() => setReason(r.reason_code)} />
@@ -749,14 +750,14 @@ function DeclineFlow({
           </label>
         ))}
       </fieldset>
-      <Textarea label={t("site.quotation.declineNote")} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} />
+      <Textarea label={t("site.signing.declineNote")} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void send()} disabled={!reason || busy} loading={busy}>
           <CloseIcon size={18} />
           {t("site.quotation.declineSend")}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          {t("site.quotation.cancel")}
+          {t("site.signing.cancel")}
         </Button>
       </div>
       {error ? (

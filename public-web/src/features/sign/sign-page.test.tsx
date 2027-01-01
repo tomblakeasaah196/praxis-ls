@@ -2,14 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SignPage } from "@/features/sign/sign-page";
-import { en, fr } from "@/features/sign/sign-copy";
+import { en as ownEn, fr as ownFr } from "@/features/sign/sign-copy";
+import { en as sharedEn, fr as sharedFr } from "@/components/signing/signing-copy";
 import { setLang } from "@/lib/i18n";
 import { __resetSiteSwitches, setSiteSwitches } from "@/lib/site-switches";
 
+/** The page's own words, and those the two links share. */
+const en = { ...sharedEn, ...ownEn };
+const fr = { ...sharedFr, ...ownFr };
+
 const pad = vi.hoisted(() => ({ load: null as null | ((real: () => Promise<unknown>) => Promise<unknown>) }));
 vi.mock("@/features/sign/load-pad", async (original) => {
-  const real = (await original<{ loadPad: () => Promise<unknown> }>()).loadPad;
-  return { loadPad: () => (pad.load ? pad.load(real) : real()) };
+  const all = await original<{ loadPad: () => Promise<unknown> }>();
+  return { ...all, loadPad: () => (pad.load ? pad.load(all.loadPad) : all.loadPad()) };
 });
 
 /**
@@ -242,6 +247,93 @@ describe("signing from the link", () => {
     expect(screen.getByRole("link", { name: L(en.paperOpen) }).getAttribute("href")).toBe(`${BASE}/print`);
     fireEvent.click(screen.getByRole("button", { name: L(en.paperOnline) }));
     expect(await screen.findByRole("button", { name: L(en.sendCode) })).toBeTruthy();
+  });
+
+  describe("sends the signed copy back from the page (SIG-27)", () => {
+    const ON_PAPER = (over = {}) => READ({ paper: true, menu: { cards: [STAMP, PAPER], default: "STAMP" }, ...over });
+    /** What each POST answers, in order; the bodies are kept to see what was sent. */
+    function uploads(answers: [number, unknown][]) {
+      const sent: { url: string; name: string }[] = [];
+      class FakeXHR {
+        status = 0;
+        responseText = "";
+        upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        url = "";
+        open(_m: string, url: string) {
+          this.url = url;
+        }
+        setRequestHeader() {}
+        getResponseHeader() {
+          return null;
+        }
+        send(body: FormData) {
+          const [status, data] = answers[Math.min(sent.length, answers.length - 1)];
+          sent.push({ url: this.url, name: (body.get("file") as File).name });
+          this.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 2 });
+          this.status = status;
+          this.responseText = JSON.stringify(status < 300 ? { data } : data);
+          queueMicrotask(() => this.onload?.());
+        }
+      }
+      vi.stubGlobal("XMLHttpRequest", FakeXHR);
+      return sent;
+    }
+    const pdf = (name: string) => new File(["%PDF-1.4"], name, { type: "application/pdf" });
+    // The upload is fetched for whoever signs by hand, so it is a moment behind the card.
+    const choose = async (...files: File[]) => fireEvent.change(await screen.findByLabelText(L(en.copyChoose)), { target: { files } });
+
+    it("one file at a time, then says we have it and are checking it", async () => {
+      stub({ [`GET ${BASE}`]: [[200, ON_PAPER()], [200, ON_PAPER({ copy: { state: "RECEIVED", at: "2026-12-31T09:00:00Z" } })]] });
+      const sent = uploads([[201, { received: true }]]);
+      open("/sign/tok123?e=sandbox");
+      await screen.findByRole("heading", { name: L(en.paperTitle) });
+      expect(screen.queryByRole("button", { name: L(en.copyTitle) })).toBeNull();
+      await choose(pdf("page-1.pdf"), pdf("page-2.pdf"));
+      fireEvent.click(await screen.findByRole("button", { name: L(en.copyTitle) }));
+      await screen.findByText(en.copyReceived);
+      expect(sent).toEqual([{ url: `${BASE}/scan?e=sandbox`, name: "page-1.pdf" }, { url: `${BASE}/scan?e=sandbox`, name: "page-2.pdf" }]);
+      // Nothing is left to do, and nothing says it is signed.
+      expect(screen.queryByRole("link", { name: L(en.paperOpen) })).toBeNull();
+      expect(screen.queryByText(en.signed)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: L(en.copyMore) }));
+      expect(screen.getByLabelText(L(en.copyChoose))).toBeTruthy();
+    });
+
+    it("a page that did not go through is the only one sent again", async () => {
+      stub({ [`GET ${BASE}`]: [[200, ON_PAPER()], [200, ON_PAPER({ copy: { state: "RECEIVED", at: "2026-12-31T09:00:00Z" } })]] });
+      const sent = uploads([[201, { received: true }], [500, { error: { code: "INTERNAL" } }], [201, { received: true }]]);
+      open();
+      await screen.findByRole("heading", { name: L(en.paperTitle) });
+      await choose(pdf("page-1.pdf"), pdf("page-2.pdf"));
+      fireEvent.click(await screen.findByRole("button", { name: L(en.copyTitle) }));
+      expect((await screen.findByRole("alert")).textContent).toBe(en.failed);
+      expect(screen.queryByText("page-1.pdf")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: L(en.copyTitle) }));
+      await screen.findByText(en.copyReceived);
+      expect(sent.map((s) => s.name)).toEqual(["page-1.pdf", "page-2.pdf", "page-2.pdf"]);
+    });
+
+    it("a copy we could not use says why, and another can be sent", async () => {
+      stub({ [`GET ${BASE}`]: [[200, ON_PAPER({ copy: { state: "REFUSED", at: "2026-12-31T09:00:00Z", reason: "The stamp is missing." } })]] });
+      open();
+      expect(await screen.findByText(en.copyRefused.replace("{{reason}}", "The stamp is missing."))).toBeTruthy();
+      expect(screen.getByRole("link", { name: L(en.paperOpen) })).toBeTruthy();
+      expect(await screen.findByLabelText(L(en.copyChoose))).toBeTruthy();
+    });
+
+    it("refuses a file that is neither a PDF nor a picture before it leaves", async () => {
+      stub({ [`GET ${BASE}`]: [[200, ON_PAPER()]] });
+      const sent = uploads([[201, {}]]);
+      open();
+      await screen.findByRole("heading", { name: L(en.paperTitle) });
+      await choose(new File(["x"], "copy.docx", { type: "application/msword" }));
+      // The rule under the button, and again as what is wrong.
+      await waitFor(() => expect(screen.getAllByText(en.copyTypes)).toHaveLength(2));
+      expect(screen.queryByRole("button", { name: L(en.copyTitle) })).toBeNull();
+      expect(sent).toEqual([]);
+    });
   });
 
   it("only paper is offered: no way to sign online is shown", async () => {

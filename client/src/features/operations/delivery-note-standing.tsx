@@ -9,6 +9,7 @@
 import { Callout } from "@/components/ui/callout";
 import { Card } from "@/components/ui/card";
 import { StepBar } from "@/components/ui/workflow";
+import { ReturnedCopyOnRecord } from "@/features/vault/returned-copy";
 import { num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { DeliveryNote, DeliveryProgress } from "@/lib/operations-api";
@@ -62,6 +63,7 @@ export function NoteStanding({
           {note.cancel_reason}
         </Callout>
       ) : null}
+      <ReturnedCopyOnRecord entityRef={`delivery_note:${note.delivery_note_id}`} asked={Boolean(note.out_for_signature)} onChanged={onChanged} />
       <PaperSignatures order={noteSignatures(note)} />
     </div>
   );

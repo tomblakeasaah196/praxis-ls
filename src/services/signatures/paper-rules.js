@@ -80,6 +80,10 @@ const WAYS = {
   NONE: "What was signed stays as it is.",
 };
 
+/** The papers that print what the client noted as they signed (DEL-05). */
+const TAKES_COMMENTS = new Set(["DELIVERY_NOTE"]);
+const takesComments = (docType) => TAKES_COMMENTS.has(docType);
+
 const ruleOf = (docType) => RULES.get(String(docType || "").toUpperCase()) || null;
 const doorOf = (docType) => (ruleOf(docType) || { door: "NONE" }).door;
 
@@ -145,4 +149,4 @@ function assertIssued(docType, { draft, number }) {
   throw new AppError("PAPER_IS_DRAFT", "This paper is still a draft. It can be signed once it is issued.", 409);
 }
 
-module.exports = { RULES, WAYS, ruleOf, doorOf, refOf, split, standing, wasApproved, inFile, refusal, assertIssued };
+module.exports = { RULES, WAYS, takesComments, ruleOf, doorOf, refOf, split, standing, wasApproved, inFile, refusal, assertIssued };

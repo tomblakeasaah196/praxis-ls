@@ -65,11 +65,11 @@ export function DrawnMark({ onMark, busy }: { onMark: (m: { image: string; pictu
         </>
       ) : (
         <div>
-          <p className="field-label">{t("site.sign.draw")}</p>
+          <p className="field-label">{t("site.signing.draw")}</p>
           <SignaturePad
             onChange={(image) => onMark(image ? { image, picture: false } : null)}
-            label={t("site.sign.draw")}
-            clearLabel={t("site.sign.clear")}
+            label={t("site.signing.draw")}
+            clearLabel={t("site.signing.clear")}
             padClassName="relative max-w-lg overflow-hidden rounded-[var(--radius)] border border-dashed border-border bg-white"
             lineClassName="pointer-events-none absolute inset-x-[18px] bottom-[34px] h-px bg-border"
             clearClassName="mt-1 text-sm font-semibold text-primary-ink underline-offset-2 hover:underline"

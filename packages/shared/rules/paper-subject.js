@@ -30,6 +30,7 @@ const DEFAULT_SUBJECT_STYLE = "SLASHES";
 const ASKS = Object.freeze({
   SIGN: { en: "signature required", fr: "signature requise" },
   SIGN_REMINDER: { en: "reminder, signature required", fr: "rappel, signature requise" },
+  SIGN_AGAIN: { en: "please send the signed copy again", fr: "merci de renvoyer la copie signée" },
   SIGNING_CODE: { en: "your signing code", fr: "votre code de signature" },
   SIGNED_COPY: { en: "signed copy", fr: "copie signée" },
   ANSWER: { en: "answer requested", fr: "réponse attendue" },

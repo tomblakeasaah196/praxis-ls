@@ -138,7 +138,7 @@ export type WebsiteMessage = Trap & {
 
 /**
  * The body an intake endpoint receives: the form's fields and when it was
- * started, with the empties dropped. Shared with `quote-intake.ts`, whose
+ * started, with the empties dropped. Shared with `sendIntake`, whose
  * document-carrying send must clean exactly as this one does.
  */
 export const cleanIntake = <T>(body: T & Trap, startedAt: number | undefined): T & Trap =>
@@ -178,8 +178,8 @@ const submit = <T>(
 
 export const quoteRequests = {
   path: "/public/intake/quote-requests" as const,
-  /** Without documents. A request that carries them goes through
-   *  `quote-intake.ts`, which reports its upload progress. */
+  /** Without documents. A form that carries some goes through `sendIntake`
+   *  (`use-intake.ts`), which reports how far they are. */
   send: (body: QuoteRequest, startedAt?: number) =>
     submit("/public/intake/quote-requests", body, startedAt),
 };

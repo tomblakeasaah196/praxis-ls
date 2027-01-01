@@ -40,6 +40,7 @@ import { isGated } from "./shared";
 import { SignatureCardGrid, type SignatureMenu } from "./signature-cards";
 import { CHAIN_LABEL, STATUS_LABEL, statusTone, look } from "./signature-vocab";
 import { sendHint } from "./send-hint";
+import { ReturnedCopyCard, type ReturnedCopy } from "./returned-copy";
 import { languageName } from "@/lib/site-languages";
 import { AssistToolbar } from "@/features/comms/inbox/work/assist";
 import { useMailAi } from "@/features/comms/inbox/use-mail-ai";
@@ -988,11 +989,14 @@ export function SignatureChainOnRecord({
   entityRef,
   title,
   refreshKey = 0,
+  onChanged,
 }: {
   entityRef: string;
   title?: string;
   /** Bump to re-read after sending — the list is not otherwise told. */
   refreshKey?: number;
+  /** A signed copy sent back was confirmed or refused: the paper may have moved on. */
+  onChanged?: () => void;
 }) {
   const { rows, error, errorCode, reload } = useList(
     entityRef
@@ -1056,6 +1060,7 @@ export function SignatureChainOnRecord({
         const status = String(r.status || "");
         const open = ["DRAFT", "SENT", "PARTIALLY_SIGNED"].includes(status);
         const turn = open ? (r.waiting_for as Turn | null) : null;
+        const returned = open ? (r.returned_copy as ReturnedCopy | null) : null;
         // A link can leave when somebody outside has not had theirs. A colleague
         // signs on the document, and one already sent is not sent again.
         const nobodyToSend =
@@ -1112,7 +1117,13 @@ export function SignatureChainOnRecord({
                 ) : null}
               </span>
             </div>
-            {turn ? <p className="mt-1 text-sm text-muted-foreground">{turnLine(turn)}</p> : null}
+            {returned ? (
+              <div className="mt-2">
+                <ReturnedCopyCard entityRef={entityRef} copy={returned} onDone={() => (reload(), onChanged?.())} />
+              </div>
+            ) : turn ? (
+              <p className="mt-1 text-sm text-muted-foreground">{turnLine(turn)}</p>
+            ) : null}
           </div>
         );
       })}

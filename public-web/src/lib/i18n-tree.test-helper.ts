@@ -52,6 +52,7 @@ import {
   fr as legalFr,
 } from "@/features/legal/legal-copy";
 import { en as signEn, fr as signFr } from "@/features/sign/sign-copy";
+import { en as signingEn, fr as signingFr } from "@/components/signing/signing-copy";
 import {
   en as shareEn,
   fr as shareFr,
@@ -88,12 +89,12 @@ import {
  */
 export const en = {
   ...baseEn,
-  site: { ...baseEn.site, careers: careersEn, candidateDocs: candidateDocsEn, quoteSteps: quoteStepsEn, quoteEngine: quoteEngineEn, packageSizes: packageSizesEn, port: portEn, quotation: quotationEn, trackPage: trackPageEn, corridor: corridorEn, brand: brandEn, aboutPage: aboutPageEn, partnersPage: partnersPageEn, portfolioPage: portfolioPageEn, trust: trustEn, legal: legalEn, share: shareEn, sign: signEn },
+  site: { ...baseEn.site, careers: careersEn, candidateDocs: candidateDocsEn, quoteSteps: quoteStepsEn, quoteEngine: quoteEngineEn, packageSizes: packageSizesEn, port: portEn, quotation: quotationEn, trackPage: trackPageEn, corridor: corridorEn, brand: brandEn, aboutPage: aboutPageEn, partnersPage: partnersPageEn, portfolioPage: portfolioPageEn, trust: trustEn, legal: legalEn, share: shareEn, sign: signEn, signing: signingEn },
   portal: { ...baseEn.portal, ...portalEn },
 };
 
 export const fr = {
   ...baseFr,
-  site: { ...baseFr.site, careers: careersFr, candidateDocs: candidateDocsFr, quoteSteps: quoteStepsFr, quoteEngine: quoteEngineFr, packageSizes: packageSizesFr, port: portFr, quotation: quotationFr, trackPage: trackPageFr, corridor: corridorFr, brand: brandFr, aboutPage: aboutPageFr, partnersPage: partnersPageFr, portfolioPage: portfolioPageFr, trust: trustFr, legal: legalFr, share: shareFr, sign: signFr },
+  site: { ...baseFr.site, careers: careersFr, candidateDocs: candidateDocsFr, quoteSteps: quoteStepsFr, quoteEngine: quoteEngineFr, packageSizes: packageSizesFr, port: portFr, quotation: quotationFr, trackPage: trackPageFr, corridor: corridorFr, brand: brandFr, aboutPage: aboutPageFr, partnersPage: partnersPageFr, portfolioPage: portfolioPageFr, trust: trustFr, legal: legalFr, share: shareFr, sign: signFr, signing: signingFr },
   portal: { ...baseFr.portal, ...portalFr },
 };

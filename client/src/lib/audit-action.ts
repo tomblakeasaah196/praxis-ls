@@ -294,6 +294,7 @@ const SPECIALS_FR: Record<string, string> = {
   "reconciliation.matcher_run": "Exécution du rapprochement automatique",
   "document_signature.reconcile_review": "Envoi en revue d'une signature papier",
   "party_signatory.deleted": "Retrait d'un signataire autorisé",
+  "document_signature.copy_refused": "Refus d'une copie signée renvoyée par son signataire",
   "entity.tax_obligation_overdue": "Obligation fiscale en retard",
   "entity.tax_obligation_reminder": "Obligation fiscale bientôt due",
   "entity.document_expiring": "Expiration prochaine d'un document d'entité",
