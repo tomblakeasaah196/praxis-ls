@@ -26,11 +26,14 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { transitionActions } from "@praxis/shared";
+import { Modal } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { WorksheetActions, type WorksheetStep } from "@/components/worksheet";
 import { DepositInvoiceDialog } from "@/features/finance/deposit-invoice-dialog";
 import { useDepositRights } from "@/features/finance/deposit-views";
+import { FileNotReady } from "@/features/finance/file-not-ready";
+import { fileRefused, type FileHeldUp } from "@/features/finance/file-not-ready-data";
 import { SignDocumentModal } from "@/features/vault/sign-document";
 import { startFrom } from "@/lib/deposit-invoice-api";
 import { tr, tv } from "@/lib/i18n";
@@ -91,6 +94,8 @@ export function QuotationActions({
   const [confirm, confirmDialog] = useConfirm();
   const [open, setOpen] = React.useState<Open | null>(null);
   const close = () => setOpen(null);
+  /** Its file cannot be invoiced yet: why, with the way to what comes first (INV-52). */
+  const [heldUp, setHeldUp] = React.useState<FileHeldUp | null>(null);
   const recorded = (said: string) => () => {
     close();
     toast.success(said);
@@ -131,6 +136,19 @@ export function QuotationActions({
     });
     if (ok) await act(async () => navigate(quotationHref((await reviseQuotation(id)).quotation_id)));
   }
+
+  /** Refused because of its file, the quotation says what the file lacks rather than a message that goes by. */
+  const makeInvoice = () =>
+    act(async () => {
+      try {
+        return await convertQuotation(id);
+      } catch (e) {
+        const file = fileRefused(e);
+        if (!file) throw e;
+        setHeldUp(file);
+        return false;
+      }
+    }, tr("Invoice draft created"));
 
   async function revoke() {
     const ok = await confirm({
@@ -193,7 +211,7 @@ export function QuotationActions({
         withClient && can("approve") && { label: tr("Record Acceptance"), onSelect: () => setOpen("accept") },
         withClient && mayMove("REJECTED") && { label: tr("Record Decline"), onSelect: () => setOpen("decline") },
         accepted && q.dossier_id && deposits.ask && { label: tr("Ask for a Deposit"), onSelect: () => setOpen("deposit") },
-        q.status === "ACCEPTED" && can("edit") && { label: tr("Create Invoice Draft"), onSelect: () => void act(() => convertQuotation(id), tr("Invoice draft created")) },
+        q.status === "ACCEPTED" && can("edit") && { label: tr("Create Invoice Draft"), onSelect: () => void makeInvoice() },
         withClient && can("edit") && { label: tr("Copy Link"), onSelect: () => void copyLink() },
         q.sent_at && { label: tr("Views"), onSelect: () => setOpen("views") },
         { label: tr("Download PDF"), onSelect: download },
@@ -210,6 +228,9 @@ export function QuotationActions({
       <DepositInvoiceDialog open={open === "deposit"} start={startFrom(q)} onClose={close} />
       <DeclineDialog open={open === "decline"} onClose={close} q={q} onDone={recorded(tr("Decline recorded"))} />
       <ViewsDialog open={open === "views"} onClose={close} q={q} />
+      <Modal open={heldUp !== null} onClose={() => setHeldUp(null)} title={tr("Create Invoice Draft")}>
+        <FileNotReady file={heldUp} />
+      </Modal>
     </WorksheetActions>
   );
 }

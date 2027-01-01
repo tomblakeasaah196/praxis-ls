@@ -32,6 +32,9 @@ const { noBrowser } = require("./helpers/no-browser");
 const { listedSignatory } = require("./helpers/listed-signatory");
 const approvalChain = require("./helpers/approval-chain");
 const { settled, explained } = require("./helpers/settled-file");
+const { factsFor } = require("../../src/modules/workflow/approval-facts");
+const { summary } = require("../../src/modules/documents/template/template.view");
+const records = require("../../src/shared/notifications/mail/records");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -287,6 +290,14 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
       await refused(() => byHand(q, 600000, REASON), { code: "NOT_PRICED_BY_QUOTATION", details: { violations: [], may_explain: false } });
       const made = await byHand(q, 600000, { ...REASON, approves: true });
       expect(made).toMatchObject({ pricing_override_reason: "Agreed with the client by email" });
+      // Whoever approves it reads it in the list, in the window that shows the paper, and in the email (BIL-17).
+      const ref = `invoice:${made.invoice_id}`;
+      const mailed = async () => (await records.read(c, ref)).row.off_quotation;
+      expect((await factsFor(c, [ref]))[ref]).toMatchObject({ off_quotation: "Agreed with the client by email" });
+      expect((await summary(c, { docType: "FINAL_INVOICE", recordId: made.invoice_id })).facts).toContainEqual(expect.objectContaining({ key: "off_quotation", value: "Agreed with the client by email" }));
+      expect(await mailed()).toBeNull();
+      await c.query("UPDATE invoice SET status = 'SUBMITTED_FOR_APPROVAL' WHERE invoice_id = $1", [made.invoice_id]);
+      expect(await mailed()).toBe("Agreed with the client by email");
     }));
 
     test("the quotation it was made from answers, not another one of the same file", isolated(async () => {

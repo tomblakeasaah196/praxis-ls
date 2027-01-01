@@ -47,6 +47,8 @@ const { getSetting } = require("../../../shared/config/settings");
 const certificate = require("../../../services/signatures/certificate");
 const verifyLink = require("../../../services/signatures/verify-link");
 const signatories = require("../../master/party_signatory/party_signatory.service");
+const recordLabel = require("../../../shared/notifications/record-label");
+const { moduleKeyForDocType, alsoReadDocType } = require("../document_vault/document_vault.types");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -132,7 +134,7 @@ async function create(client, opts) {
   // Rule 1's snapshot. Taken from the SAME shape the templates render from, so
   // the hash covers what is on the page a person will sign.
   const liveDoc = await sigService.loadDoc(client, { docType, entityRef, doc });
-  await require("../document_signature/signed_paper.service").assertIssued(client, docType, String(entityRef).split(":").slice(1).join(":"), liveDoc);
+  await require("../document_signature/signed_paper.service").assertIssued(client, docType, recordIdOf(entityRef), liveDoc);
   const { payload, hash, version } = canonical.build(docType, liveDoc);
 
   const askedIn = [];
@@ -244,6 +246,9 @@ async function create(client, opts) {
     actorUserId: actor.user_id, action: events.REQUESTED, moduleKey: events.MODULE, entityRef,
     after: { request_id: request.request_id, content_hash: hash, allowed_presets: allowedPresets, parties: seq },
   });
+  // Nobody of ours is emailed a link, so a colleague who signs first hears of it here.
+  const first = await repo.nextPendingParty(client, request.request_id);
+  if (first) await tellColleague(client, { request, next: first, askedBy: actor.user_id });
 
   return get(client, request.request_id, { language });
 }
@@ -481,10 +486,11 @@ async function advance(client, { request, party, actor = {}, sendEmail = null, l
     await repo.transitionRequest(client, request.request_id, "PARTIALLY_SIGNED",
       ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
     // The next link goes out only for a party who has not been sent one; an
-    // ISSUER at sequence 1 is handled by the internal path.
+    // ISSUER is handled by the internal path, and told in the app.
     if (remaining.status === "PENDING" && remaining.party_kind !== "ISSUER") {
       await dispatch(client, { id: request.request_id, actor, language, sendEmail, movedOn: true });
     }
+    await tellColleague(client, { request, next: remaining, signer: party });
     return { completed: false, next_party_id: remaining.party_id };
   }
 
@@ -508,6 +514,9 @@ async function advance(client, { request, party, actor = {}, sendEmail = null, l
   await onChainComplete(client, request, actor);
   return { completed: true };
 }
+
+/** The record inside `transit_order:<uuid>`. */
+const recordIdOf = (entityRef) => String(entityRef || "").split(":").slice(1).join(":");
 
 /** The person inside a party's `app_user:<uuid>` reference, or null. */
 function userIdOf(sourceRef) {
@@ -554,6 +563,7 @@ async function moveOn(client, { request, settled, actor = {}, userId = null, via
   if (!next) return advance(client, { request, party: settled, actor, via });
   await repo.transitionRequest(client, request.request_id, "PARTIALLY_SIGNED", ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
   await tellSender(client, { request, next, signer: settled, userId });
+  await tellColleague(client, { request, next, signer: settled });
   return { completed: false, next_party_id: next.party_id };
 }
 
@@ -581,6 +591,73 @@ async function tellSender(client, { request, next, signer, userId }) {
     logger.warn({ err: err && err.message, request_id: request.request_id }, "the sender could not be told that the next link is due");
   }
 }
+
+/**
+ * It is the turn of one of ours: they are told in the app, and the notice opens
+ * the paper, with Sign beside it (SIG-10). They are never emailed a link (rule
+ * 2), and nobody told them: the paper waited for somebody who did not know.
+ *
+ * Once per person and request, however many of the others sign meanwhile, and
+ * not on a request past its day: their page would offer nothing to sign. Not
+ * whoever has just put themselves first: the page they are on says so.
+ *
+ * Somebody who may not open it, or may not sign for the company, is not sent to
+ * a page that refuses them: whoever asked is told that the paper waits for a
+ * person who cannot sign it, since only they can ask somebody else.
+ *
+ * Isolated and logged, never thrown, as `tellSender`.
+ *
+ * @param {object} [signer]   who signed just before them; none when they are the first.
+ * @param {string} [askedBy]  who made the request, in the call that makes it.
+ */
+async function tellColleague(client, { request, next, signer = null, askedBy = null }) {
+  const userId = next.party_kind === "ISSUER" && next.status === "PENDING" ? userIdOf(next.source_ref) : null;
+  if (!userId || userId === askedBy) return;
+  // Somebody after them signed first: it was their turn already, and they know.
+  if (signer && signer.sequence_no > next.sequence_no) return;
+  if (request.expires_at && new Date(request.expires_at) <= new Date()) return;
+  const { isolated } = require("../../hr/payroll/payslip.seal");
+  try {
+    await isolated(client, async () => {
+      const modules = [moduleKeyForDocType(request.doc_type), ...alsoReadDocType(request.doc_type)];
+      if (!(await repo.maySignHere(client, { userId, modules }))) {
+        await tellCannotSign(client, { request, next });
+        return;
+      }
+      const paper = recordLabel.named(await recordLabel.resolve(client, request.entity_ref));
+      const [asker] = signer ? [] : await require("../../notification/notification.repo").namesOf(client, [request.created_by]);
+      await require("../../notification/notification.service").notify(client, {
+        userId, eventTypeKey: events.YOUR_TURN, category: "compliance", entityRef: request.entity_ref,
+        title: `Your signature is needed${paper ? `: ${paper}` : ""}`,
+        body: signer
+          ? `${signer.full_name} signed. It is your turn: open it, read it, then sign it.`
+          : `${asker || "A colleague"} asked you to sign it. Open it, read it, then sign it.`,
+        url: `/documents/${request.doc_type}/${recordIdOf(request.entity_ref)}`,
+        about: { actor: signer ? signer.full_name : asker || null, ...(signer ? { variant: "after" } : {}) },
+        dedupeKey: `${events.YOUR_TURN}:${request.request_id}:${next.party_id}`,
+        ctx: { env: client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
+      });
+    });
+  } catch (err) {
+    logger.warn({ err: err && err.message, request_id: request.request_id }, "the colleague who signs next could not be told");
+  }
+}
+
+/** The one whose turn it is may not sign: told to whoever asked, as the next link to send is. */
+async function tellCannotSign(client, { request, next }) {
+  if (!request.created_by) return;
+  await require("../../notification/notification.service").notify(client, {
+    userId: request.created_by, eventTypeKey: events.NEXT_LINK, category: "compliance", entityRef: request.entity_ref,
+    title: `${next.full_name} cannot sign it yet`,
+    body: `It is the turn of ${next.full_name}, who has no right to open or to sign it. Have the right given to them, or ask somebody else.`,
+    about: { person: next.full_name, variant: "no_right" },
+    dedupeKey: `${events.NEXT_LINK}:no_right:${request.request_id}:${next.party_id}`,
+    ctx: { env: client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
+  });
+}
+
+/** Is this person the next one to sign it? Their page then offers Sign, whoever else of ours has signed. */
+const isTurnOf = (client, { entityRef, userId }) => (userId ? repo.isTurnOf(client, { entityRef, userId }) : Promise.resolve(false));
 
 /**
  * What a document's own module does once its chain is complete (14830).
@@ -618,7 +695,7 @@ const ON_COMPLETE = new Map([
 
 async function onChainComplete(client, request, actor = {}) {
   const hook = ON_COMPLETE.get(request.doc_type);
-  const recordId = String(request.entity_ref || "").split(":").slice(1).join(":");
+  const recordId = recordIdOf(request.entity_ref);
   if (!hook || !recordId) return;
   const { isolated } = require("../../hr/payroll/payslip.seal");
   try {
@@ -904,7 +981,7 @@ async function expireOverdue(client) {
  */
 
 module.exports = {
-  create, get, list, dispatch, advance, moveOn, settleOurs, decline, answeredBy, voidRequest,
+  create, get, list, dispatch, advance, moveOn, settleOurs, isTurnOf, decline, answeredBy, voidRequest,
   generateCertificate, dueReminders, remintSignToken, recordReminder, expireOverdue,
   assertUnamended, onAmendment, resolveAllowedPresets, presentParty,
   stepUpNeeded: (client, args) => sigService.stepUpNeeded(client, args),

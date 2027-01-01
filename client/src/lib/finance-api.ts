@@ -114,8 +114,8 @@ export type RealCost = {
 export const listRealCosts = (dossierId: string, invoiceId?: string | null) =>
   tenant<RealCost[]>(`/final-invoices/real-costs?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
 
-/** Whether a file can be invoiced: `why_not` is null once its reconciliation is settled. */
-export type FileReady = { status: string; why_not: string | null };
+/** Whether a file can be invoiced: `why_not` is null once its reconciliation is settled. `cause` is what comes first. */
+export type FileReady = { status: string; why_not: string | null; cause: "NO_COSTING" | "COSTING_NOT_APPROVED" | "RECONCILIATION" | null; costing_id: string | null };
 export const fileReadyToInvoice = (dossierId: string) => tenant<FileReady>(`/invoice-packages/file-ready?dossier_id=${encodeURIComponent(dossierId)}`);
 
 /** An invoice of the file that bills something already, credit notes deducted. It has no number until it is approved. */

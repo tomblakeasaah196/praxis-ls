@@ -106,6 +106,8 @@ export type RecordFacts = {
   request?: string;
   no_request?: string;
   no_request_note?: string;
+  /** Why an invoice differs from the quotation the client accepted, as its author wrote it. */
+  off_quotation?: string;
 };
 
 /** The three papers kept as invoices. An invoice for approval is "Invoice", as its screen says. */

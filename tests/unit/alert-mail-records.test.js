@@ -45,6 +45,16 @@ describe("the facts registry matches the schema", () => {
 
 describe("the cards", () => {
   const langs = ["en", "fr"];
+
+  // BIL-17. An invoice's emails go to the client and to colleagues too, once it is approved.
+  it("an invoice that waits for its approval says why it differs from the quotation, and to nobody after", () => {
+    const type = "invoice";
+    const why = (lang) => records.card({ type, row: { off_quotation: "Two more days of storage" } }, kit(lang, "Africa/Douala", NOW)).facts.find((f) => f.value === "Two more days of storage");
+    expect(why("en").label).toBe("Differs from the quotation because");
+    expect(why("fr").label).toBe("Diffère du devis, car");
+    expect(records.buildSql(records.REGISTRY.invoice)).toMatch(/CASE WHEN t\.status = 'SUBMITTED_FOR_APPROVAL' THEN NULLIF\(btrim\(t\.pricing_override_reason\), ''\) END/);
+  });
+
   it.each(Object.entries(records.REGISTRY))("%s is drawn from a row that holds nothing, in both languages", (type, entry) => {
     for (const lang of langs) {
       const card = records.card({ type, row: {} }, kit(lang, "Africa/Douala", NOW));

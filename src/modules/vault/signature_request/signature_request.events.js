@@ -21,6 +21,8 @@ module.exports = {
   EXPIRED: "document_signature.expired",
   // One of ours signed and somebody outside is next: told to whoever asked.
   NEXT_LINK: "document_signature.next_link",
+  // It is the turn of one of ours to sign: told to them, in the app.
+  YOUR_TURN: "document_signature.your_turn",
   // Reused from 10774 — a chain's signatures are signatures like any other.
   SIGNED: "document_signature.signed",
   AMENDED: "document_signature.amended",

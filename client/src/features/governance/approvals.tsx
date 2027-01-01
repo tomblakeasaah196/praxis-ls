@@ -72,8 +72,8 @@ const stepOf = (r: ApprovalTask) => (r.step_kind === "VALIDATE" ? "VALIDATE" : "
 
 /** Everything the row says, as it is read: what a person types is looked for in it. */
 const wordsOf = (r: ApprovalTask) => {
-  const { title, sub } = approvalRecord(r);
-  return [title, sub, r.raised_by_name, chainName(r.workflow_name)].filter(Boolean).join(" ").toLowerCase();
+  const { title, sub, why } = approvalRecord(r);
+  return [title, sub, why, r.raised_by_name, chainName(r.workflow_name)].filter(Boolean).join(" ").toLowerCase();
 };
 
 export function ApprovalsPage() {
@@ -97,11 +97,13 @@ export function ApprovalsPage() {
       className: "min-w-[15rem]",
       render: (r) => {
         // Who asked has a column of its own.
-        const { title, sub } = approvalRecord({ ...r, raised_by_name: null });
+        const { title, sub, why } = approvalRecord({ ...r, raised_by_name: null });
         return (
           <div className="min-w-0">
             <div className="font-medium text-foreground">{title}</div>
             {sub && <div className="num micro">{sub}</div>}
+            {/* Up to 2,000 characters may be written: the whole of it is in the Review window. */}
+            {why && <div className="micro mt-0.5 line-clamp-3 max-w-prose break-words">{why}</div>}
           </div>
         );
       },

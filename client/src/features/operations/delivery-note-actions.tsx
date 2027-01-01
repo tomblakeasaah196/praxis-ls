@@ -85,6 +85,8 @@ export function NoteActions({
   // Approved before approving gave the number (27/12/2026): it still asks for it.
   const approved = draft && !over && note.approval_state === "APPROVED";
   const unsigned = Boolean(note.awaits_our_signature);
+  // Somebody of ours may have signed already: a request can ask for a second one (SIG-10).
+  const myTurn = Boolean(note.your_turn_to_sign) && canSign("approve");
   // Its file has steps to finish before the goods leave: until then nobody approves it.
   const held = Boolean(note.steps_left?.length);
   const milestones = milestonesPath(note);
@@ -125,7 +127,7 @@ export function NoteActions({
   let next: WorksheetStep | null = null;
   if (approved) {
     if (may("ISSUED") && !held) next = { label: paperWord("DELIVERY_NOTE", "issueLabel"), onSelect: () => void approval.onIssue(), loading: approval.busy };
-  } else if (unsigned) {
+  } else if (unsigned || myTurn) {
     if (canSign("approve")) next = { label: tr("Sign"), onSelect: () => setOpen("countersign") };
   } else if (draft && !over) {
     // Something is missing on it: filling that in is the step, not a dead button.
@@ -143,7 +145,7 @@ export function NoteActions({
   } else if (toSign && mayAddCopy) {
     next = { label: tr("Client Signed on Paper"), onSelect: () => setOpen("copy") };
   }
-  const paperIsNext = status === "ISSUED" && !unsigned && !toCorrect && !(maySend && !out);
+  const paperIsNext = status === "ISSUED" && !unsigned && !myTurn && !toCorrect && !(maySend && !out);
   const mayEdit = draft && !pending && !approved && !signedDraft && !over && can("edit");
 
   return (
@@ -163,9 +165,9 @@ export function NoteActions({
             : null
       }
       more={[
-        maySend && (out || refusal || status !== "ISSUED") && { label: delivered && !toSign ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
+        maySend && (out || refusal || myTurn || status !== "ISSUED") && { label: delivered && !toSign ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
         onPaper && !paperIsNext && { label: tr("Confirm Delivery"), onSelect: () => setOpen("deliver") },
-        mayAddCopy && !toSign && { label: tr("Client Signed on Paper"), onSelect: () => setOpen("copy") },
+        mayAddCopy && (!toSign || myTurn) && { label: tr("Client Signed on Paper"), onSelect: () => setOpen("copy") },
         ((status === "ISSUED" && !unsigned) || toSign) && canSign("create") && { label: tr("Send for Signature"), onSelect: () => (status === "ISSUED" ? void toClient("request") : setOpen("request")) },
       ]}
       onHistory={() => setOpen("history")}

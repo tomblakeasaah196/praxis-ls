@@ -1193,8 +1193,15 @@ async function timeline(client, { dossierId }) {
   };
 }
 
-/** What is still to be done before the file can be invoiced, by where its sheet stands. */
+/**
+ * What is still to be done before the file can be invoiced, by where its sheet
+ * stands. Without an approved costing there is nothing to reconcile against
+ * (Q11): that is then what is missing, and neither Operations nor Finance can
+ * do anything about the sheet until it is there (INV-52).
+ */
 const BEFORE_INVOICE = {
+  NO_COSTING: "This file has no costing yet, so its real costs cannot be checked. Make its costing and have it approved. Once its reconciliation is settled, the invoice can be made.",
+  COSTING_NOT_APPROVED: "This file's costing is not approved yet, so its real costs cannot be checked. Have it approved first. Once its reconciliation is settled, the invoice can be made.",
   OPEN: "This file's reconciliation is not settled yet. Operations sends it to Finance, and Finance settles it. Then the invoice can be made.",
   SUBMITTED: "This file's reconciliation is with Finance and is not settled yet. Once Finance settles it, the invoice can be made.",
 };
@@ -1210,20 +1217,31 @@ const BEFORE_INVOICE = {
  * value companies still hold is read by nothing.
  */
 async function invoiceGateFor(client, { dossierId }) {
-  const { status, why_not: why } = await invoiceStanding(client, { dossierId });
-  if (why) throw new AppError("RECONCILIATION_UNSETTLED", why, 422, { status, dossier_id: dossierId });
-  return { status };
+  const { why_not: why, ...standing } = await invoiceStanding(client, { dossierId });
+  if (why) throw new AppError("RECONCILIATION_UNSETTLED", why, 422, { ...standing, dossier_id: dossierId });
+  return { status: standing.status };
 }
 
 /**
  * Where the file's sheet stands (OPEN, SUBMITTED or SETTLED), and why it cannot
  * be invoiced yet: null once it can. A file nobody has started to reconcile is
  * OPEN. The New Draft window asks it before anybody types a line.
+ *
+ * `cause` is what has to be done first, so the screen links there: to the
+ * costing (`costing_id`, null when the file has none), or to the sheet.
  */
 async function invoiceStanding(client, { dossierId }) {
   const header = await repo.forDossier(client, dossierId);
   const status = header ? header.status : "OPEN";
-  return { status, why_not: status === "SETTLED" ? null : BEFORE_INVOICE[status] || BEFORE_INVOICE.OPEN };
+  if (status === "SETTLED") return { status, why_not: null, cause: null, costing_id: null };
+  const costing = await repo.approvedCosting(client, dossierId);
+  const missing = !costing ? "NO_COSTING" : costing.status !== "APPROVED_LOCKED" ? "COSTING_NOT_APPROVED" : null;
+  return {
+    status,
+    why_not: BEFORE_INVOICE[missing || status] || BEFORE_INVOICE.OPEN,
+    cause: missing || "RECONCILIATION",
+    costing_id: costing ? costing.costing_id : null,
+  };
 }
 
 /**

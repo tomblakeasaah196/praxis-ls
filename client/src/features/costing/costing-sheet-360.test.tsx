@@ -607,6 +607,20 @@ describe("the costing register", () => {
     expect(screen.getAllByText("Example Services").length).toBeGreaterThan(0);
   });
 
+  // "Make Its Costing" and "Create the costing for this file" led to the bare list (INV-52).
+  it("sent here for a file that has none, New Costing opens with that file chosen", async () => {
+    const user = userEvent.setup();
+    renderScreen(<CostingPage />, {
+      path: "/costing/costing?dossier_id=d-9",
+      pattern: "/costing/costing",
+      routes: { "/costings/kpis": KPIS, "/costings": ROWS, "/operations/d-9": { dossier_id: "d-9", dossier_ref: "SLI-0042" }, "/operations": [] },
+    });
+    const form = await screen.findByRole("dialog", { name: "New Costing" });
+    expect(within(form).getByRole("button", { name: "Open Worksheet" })).toBeEnabled();
+    await user.click(within(form).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New Costing" })).toBeNull());
+  });
+
   it("takes its counts from the server, not from the loaded page", async () => {
     renderScreen(<CostingPage />, {
       // One row on the page; nine matching the filter. Counting rows would

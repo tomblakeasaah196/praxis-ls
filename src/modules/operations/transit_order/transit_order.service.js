@@ -728,8 +728,9 @@ async function cancel(client, { id, reason = null, actor = {} }) {
     if (!reason) {
       throw new AppError("VALIDATION_ERROR", "A cancellation reason is required.", 422, { reason: ["required"] });
     }
-    // Nobody is left deciding on an order that is gone.
+    // Nobody is left deciding on an order that is gone, nor signing it.
     await approval.close(client, before);
+    await signature.endRequests(client, { id, actor });
     const after = await repo.update(client, id, {
       status: "CANCELLED", cancelled_at: new Date().toISOString(), cancel_reason: reason,
     });

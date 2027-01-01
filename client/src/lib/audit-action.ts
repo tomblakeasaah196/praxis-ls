@@ -183,6 +183,7 @@ const SPECIALS_FR: Record<string, string> = {
   "currency.base_rebased": "Changement de la devise de référence",
   "currency.base_set": "Choix de la devise de référence",
   "document_signature.next_link": "Lien de signature suivant prêt à envoyer",
+  "document_signature.your_turn": "Collègue prévenu de son tour de signer",
   "document_signature.otp_sent": "Envoi d'un code de signature",
   "document_signature.scanned_returned": "Retour d'un exemplaire papier signé",
   "document_signature.signed": "Signature d'un document",

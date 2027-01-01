@@ -15,6 +15,7 @@
 "use strict";
 
 const { insertOne, updateOne, ident } = require("../../../shared/db/query-helpers");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 
 const REQ_COLS = `request_id, entity_ref, doc_type, document_vault_id, payload_version,
   content_hash, allowed_presets, status, message, expires_at, completed_at,
@@ -339,6 +340,48 @@ async function awaitedFromUs(client, { entityRef, userId }) {
   return rows;
 }
 
+/** Is this person of ours the next one awaited on a document? Two requests may be open on it: either will do. */
+async function isTurnOf(client, { entityRef, userId }) {
+  const { rows } = await client.query(
+    `SELECT 1
+       FROM signature_request r
+       CROSS JOIN LATERAL (
+         SELECT p.party_kind, p.source_ref FROM signature_party p
+          WHERE p.request_id = r.request_id AND p.status IN ('PENDING','SENT','VIEWED')
+          ORDER BY p.sequence_no LIMIT 1) n
+      WHERE r.entity_ref = $1 AND r.status IN ('DRAFT','SENT','PARTIALLY_SIGNED')
+        -- The sweep leaves a request whose first signer is ours in DRAFT.
+        AND (r.expires_at IS NULL OR r.expires_at > now())
+        AND n.party_kind = 'ISSUER' AND n.source_ref = $2
+      LIMIT 1`,
+    [entityRef, `app_user:${userId}`],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * May this person open the paper (any one of `modules`) and sign for the
+ * company, their login still open? The CEO may everything. Roles are read where
+ * identity lives: in TEST the unqualified tables are empty copies. And as the
+ * system, like every lookup of who to tell: whoever has just signed may not see
+ * a colleague of another company, who would read as somebody with no right.
+ */
+async function maySignHere(client, { userId, modules }) {
+  const id = await require("../../../shared/db/identity-schema").identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT COALESCE(bool_or(r.code = 'CEO'), false)
+            OR (COALESCE(bool_or(p.module_key = 'MOD-64' AND p.can_approve), false)
+                AND COALESCE(bool_or(p.module_key = ANY($2) AND p.can_read), false)) AS may
+       FROM ${id}user_role ur
+       JOIN ${id}role r ON r.role_id = ur.role_id
+       LEFT JOIN ${id}permission p ON p.role_id = ur.role_id
+      WHERE ur.user_id = $1
+        AND EXISTS (SELECT 1 FROM ${id}app_user u WHERE u.user_id = ur.user_id AND u.status = 'ACTIVE')`,
+    [userId, modules],
+  );
+  return Boolean(rows[0] && rows[0].may);
+}
+
 /** One of our people's live signatures on a document, newest first, with what each was made on. */
 async function ourSignatures(client, { entityRef, userId }) {
   const { rows } = await client.query(
@@ -395,5 +438,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, ourSignatures, ledgerForRequest,
+  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, isTurnOf, maySignHere: acrossTheWall(maySignHere), ourSignatures, ledgerForRequest,
 };

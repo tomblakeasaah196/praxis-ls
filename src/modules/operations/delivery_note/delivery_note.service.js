@@ -810,8 +810,9 @@ async function cancel(client, { id, reason, actor = {} }) {
         reason: ["required"],
       });
     }
-    // Nobody is left deciding on a note that is gone.
+    // Nobody is left deciding on a note that is gone, nor signing it.
     await approval.close(client, before);
+    await signature.endRequests(client, { id, actor });
     const after = await repo.update(client, id, {
       status: "CANCELLED",
       cancelled_at: new Date().toISOString(),

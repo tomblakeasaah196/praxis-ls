@@ -492,7 +492,12 @@ export function DocumentPage() {
                 {blocked}
               </Callout>
             )}
-            {info?.to_sign && (
+            {info?.your_turn_to_sign && !OwnActions && (
+              <Callout tone="info" title={tr("Your Turn to Sign")}>
+                {tr("It is your turn to sign it. Read it, then sign it.")}
+              </Callout>
+            )}
+            {info?.to_sign && !info.your_turn_to_sign && (
               <Callout tone="info" title={tr("Not Signed Yet")}>
                 {tr("Nobody has signed it for the company yet. Once signed, it prints a code anyone can check.")}
               </Callout>

@@ -176,6 +176,8 @@ export type PaperSigning = {
   client_signature?: ClientSignature | null;
   /** Approved, and it cannot go to the client before we have signed it. */
   awaits_our_signature?: boolean;
+  /** A signing request names the reader, and everybody before them has signed: Sign is theirs to press. */
+  your_turn_to_sign?: boolean;
   /** Asked to sign and not answered yet: whom, and since when. */
   out_for_signature?: { names: string; at: string } | null;
   /** While it waits for approval: whose turn it is, and whether that is the reader. */

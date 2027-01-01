@@ -152,6 +152,13 @@ describe("Approvals: a money record names itself", () => {
     expect((await screen.findAllByText("Invoice · Probe SARL, SLAS-OPS-2026-0001")).length).toBeGreaterThan(0);
   });
 
+  // It stood on the invoice's own page alone (BIL-17).
+  it("says why an invoice differs from the quotation, when its author had to say", async () => {
+    tenant.mockImplementation(async () => [{ ...invoice, entity_facts: { ...invoice.entity_facts, off_quotation: "Two more days of storage, agreed by phone" } }]);
+    view("/approvals");
+    expect((await screen.findAllByText("Differs from the quotation: Two more days of storage, agreed by phone")).length).toBeGreaterThan(0);
+  });
+
   it("says who a costing is for, and the request it prices while there is no file (E2E-112)", async () => {
     tenant.mockImplementation(async () => [{
       ...invoice, entity_ref: "costing:3fa85f64-5717-4562-b3fc-2c963f66afa6", entity_label: "SLAS-CST-2026-0009",

@@ -213,6 +213,13 @@ describe("Review: what is shown", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
   });
 
+  it("says why an invoice differs from the quotation, to an approver who may not open it too (BIL-17)", async () => {
+    tasks.t1 = task("t1", { entity_ref: "invoice:i1", paper: null, paper_hidden: true, entity_facts: { kind: "FINAL", who: "Probe SARL", currency: "XAF", off_quotation: "Two more days of storage, agreed by phone" } });
+    open("t1");
+    expect(await screen.findByText("Why It Differs from the Quotation")).toBeInTheDocument();
+    expect(screen.getByText("Two more days of storage, agreed by phone")).toBeInTheDocument();
+  });
+
   it("shows a record with no printed paper by its facts", async () => {
     tasks.t1 = task("t1", {
       entity_ref: "payroll_run:p1", entity_label: null, paper: null,

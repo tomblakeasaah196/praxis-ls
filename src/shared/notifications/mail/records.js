@@ -399,11 +399,14 @@ const REGISTRY = {
   invoice: {
     a: ["an invoice", "une facture", "la facture"], f: true,
     from: `invoice t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`, pk: "t.invoice_id",
-    cols: { ref: "t.doc_number", kind: "t.type", client: "c.name", total: "t.total_ttc", currency: "t.currency", on: isoDay("t.issued_on"), due: isoDay("t.payment_due_on"), file: "d.ref" },
+    cols: { ref: "t.doc_number", kind: "t.type", client: "c.name", total: "t.total_ttc", currency: "t.currency", on: isoDay("t.issued_on"), due: isoDay("t.payment_due_on"), file: "d.ref",
+      // For the approver alone: an approved invoice's emails go to others, its client among them (BIL-17).
+      off_quotation: short("CASE WHEN t.status = 'SUBMITTED_FOR_APPROVAL' THEN NULLIF(btrim(t.pricing_override_reason), '') END", 500),
+    },
     card: (r, k) => ({
       reference: r.ref, client: r.client, amount: k.money(r.total, r.currency),
       hero: amountHero(words(INVOICE_KIND, r.kind, k) || k.say(["Total", "Total"]), k.money(r.total, r.currency)),
-      facts: [[["Client", "Client"], r.client], [["Date", "Date"], k.day(r.on, { year: "always" })], [["Payment due", "Paiement dû le"], k.day(r.due)], [["File", "Dossier"], r.file]],
+      facts: [[["Client", "Client"], r.client], [["Date", "Date"], k.day(r.on, { year: "always" })], [["Payment due", "Paiement dû le"], k.day(r.due)], [["File", "Dossier"], r.file], [["Differs from the quotation because", "Diffère du devis, car"], r.off_quotation]],
     }),
   },
   deposit_invoice: {
