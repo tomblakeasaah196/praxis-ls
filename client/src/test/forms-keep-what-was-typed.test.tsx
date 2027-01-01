@@ -35,7 +35,7 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock({ is_ceo: true }));
 
-import { AskModal } from "@/features/portal/client-portal-staff";
+import { AskModal } from "@/features/portal/client-ask";
 import { AssetCreateForm, AssetDepreciateForm, AssetDisposeForm } from "@/features/finance/asset-forms";
 import { EnquiryCreateForm, ManageEnquiryModal } from "@/features/sales/enquiry-forms";
 import { StoryForm } from "@/features/sales/success-stories";
@@ -81,6 +81,9 @@ beforeEach(() => {
 
 describe("what was typed stays after a refresh, and a reopened form starts clean", () => {
   it("Ask the client", async () => {
+    routes.current["/portal/clients/c1/ask-options"] = {
+      contacts: [], email: { from: { mailboxes: [], company: "hello@forwarder.test", selected: null }, conversation: null, subject: "We are waiting for something from you" },
+    };
     open((o) => <AskModal open={o} clientId="c1" dossiers={[{ dossier_id: "d1", ref: "F-1" }]} onClose={nothing} onSaved={nothing} />);
     type(await screen.findByLabelText(/^Title/), "Packing list");
     type(screen.getByLabelText(/^Note to the Client/), "The signed one");

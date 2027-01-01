@@ -17,16 +17,13 @@
  * Clients list's "To review" queue (every upload waiting for operations).
  */
 import * as React from "react";
-import { localName, tr, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { tenant, tenantDownload } from "@/lib/api-client";
 import { errMsg, useList } from "@/lib/use-resource";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
-import { money, dateFmt, todayISO } from "@/lib/format";
+import { money, dateFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { DateField } from "@/components/ui/date-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -43,6 +40,7 @@ import {
   PortalSectionHeader,
   type ContactSuggestion,
 } from "./client-portal-people";
+import { AskModal } from "./client-ask";
 import { useReviewRequest } from "./use-review-request";
 
 /* ── shapes (portal_client.service.js requestView / proofView) ──────────── */
@@ -109,8 +107,6 @@ export type StaffProof = {
   allocations: { invoice_id: string; doc_number: string | null; amount: number }[];
 };
 
-type DocType = { code: string; name_en: string | null; name_fr: string | null };
-
 /** "by Paul Atiock (paul@goum.cm)" — who at the client sent it. */
 function byLine(name: string | null | undefined, email: string | null | undefined): string | null {
   if (!name && !email) return null;
@@ -148,7 +144,7 @@ type ReqView = "review" | "waiting" | "done";
 
 /**
  * What we asked a client for. With `clientId` it is one client's list and
- * offers "Ask the client"; without it, it is the operations queue across
+ * offers "Ask the Client"; without it, it is the operations queue across
  * every client, opening on what is waiting for review.
  */
 export function ClientRequestsPanel({
@@ -221,7 +217,7 @@ export function ClientRequestsPanel({
             { value: "done", label: tr("Done") },
           ]}
         />
-        {clientId && mayEdit ? <Button onClick={() => setAsking(true)}>{tr("Ask the client")}</Button> : null}
+        {clientId && mayEdit ? <Button onClick={() => setAsking(true)}>{tr("Ask the Client")}</Button> : null}
       </div>
 
       {error ? (
@@ -301,136 +297,6 @@ export function ClientRequestsPanel({
       {confirmDialog}
       {reviewer.dialogs}
     </section>
-  );
-}
-
-export function AskModal({
-  open,
-  clientId,
-  dossiers,
-  onClose,
-  onSaved,
-}: {
-  open: boolean;
-  clientId: string;
-  dossiers: { dossier_id: string; ref: string }[];
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const { rows: types } = useList<DocType>(open ? "/portal/client-requests/document-types" : null);
-  const toast = useToast();
-  const [kind, setKind] = React.useState<"DOCUMENT" | "INFO">("DOCUMENT");
-  const [docType, setDocType] = React.useState("");
-  const [title, setTitle] = React.useState("");
-  /** null until one is picked, so a client's only shipment is offered whenever it lands. */
-  const [picked, setPicked] = React.useState<string | null>(null);
-  const dossierId = picked ?? (dossiers.length === 1 ? dossiers[0].dossier_id : "");
-  const [note, setNote] = React.useState("");
-  const [dueOn, setDueOn] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  useSeedOnOpen(open, null, () => {
-    setKind("DOCUMENT");
-    setDocType("");
-    setTitle("");
-    setPicked(null);
-    setNote("");
-    setDueOn("");
-    setError(null);
-  });
-
-  const ready = kind === "DOCUMENT" ? !!docType || !!title.trim() : !!title.trim();
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await tenant("/portal/client-requests", {
-        method: "POST",
-        body: {
-          client_id: clientId,
-          dossier_id: dossierId || null,
-          kind,
-          doc_type_code: kind === "DOCUMENT" ? docType || null : null,
-          title: title.trim() || null,
-          note: note.trim() || null,
-          due_on: dueOn || null,
-        },
-      });
-      toast.success(tr("Sent — the client sees it on their portal."));
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={tr("Ask the client")}
-      footer={
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={onClose}>
-            {tr("Cancel")}
-          </Button>
-          <Button type="submit" form="pt-ask-client" loading={busy} disabled={!ready}>
-            {tr("Send request")}
-          </Button>
-        </div>
-      }
-    >
-      <form id="pt-ask-client" onSubmit={(e) => void save(e)} className="grid gap-4">
-        <Segmented<"DOCUMENT" | "INFO">
-          label={tr("What You Need")}
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: "DOCUMENT", label: tr("A document") },
-            { value: "INFO", label: tr("Information") },
-          ]}
-        />
-        {kind === "DOCUMENT" ? (
-          <Field label={tr("Document")} htmlFor="pt-ask-type">
-            <Select id="pt-ask-type" value={docType} onChange={(e) => setDocType(e.target.value)}>
-              <option value="">{tr("Choose…")}</option>
-              {(types || []).map((d) => (
-                <option key={d.code} value={d.code}>
-                  {localName(d.name_en, d.name_fr) || d.code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ) : null}
-        <Field label={kind === "DOCUMENT" ? tr("Title (optional)") : tr("What you need to know")} htmlFor="pt-ask-title">
-          <Input id="pt-ask-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "INFO" ? tr("Consignee tax number (NIU)") : undefined} />
-        </Field>
-        {dossiers.length ? (
-          <Field label={tr("Shipment")} htmlFor="pt-ask-dossier">
-            <Select id="pt-ask-dossier" value={dossierId} onChange={(e) => setPicked(e.target.value)}>
-              <option value="">{tr("Not about one shipment")}</option>
-              {dossiers.map((d) => (
-                <option key={d.dossier_id} value={d.dossier_id}>
-                  {d.ref}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ) : null}
-        <Field label={tr("Due by (Optional)")} htmlFor="pt-ask-due">
-          <DateField id="pt-ask-due" value={dueOn} onChange={setDueOn} min={todayISO()} />
-        </Field>
-        <Field label={tr("Note to the Client (Optional)")} htmlFor="pt-ask-note">
-          <Textarea id="pt-ask-note" value={note} maxLength={2000} rows={3} onChange={(e) => setNote(e.target.value)} />
-        </Field>
-        {error ? <ErrorState message={error} /> : null}
-      </form>
-    </Modal>
   );
 }
 

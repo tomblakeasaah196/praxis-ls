@@ -122,13 +122,15 @@ type Addresses = { to: string; cc: string; bcc: string };
 
 /**
  * Whom an answer in this conversation goes to; `prefer` are people we hold on file, the first of them there is written to.
- * `only`: the window writes to one person and nobody else, and the rest of the conversation is in copy.
+ * `only`: the window says itself whom it writes to, and the rest of the conversation is in copy.
  */
-export function answered(conversation: MailConversation, was: Addresses, prefer: string[] = [], only?: string): Addresses {
+export function answered(conversation: MailConversation, was: Addresses, prefer: string[] = [], only?: string | string[]): Addresses {
   const on = [...(conversation.to ?? []), ...(conversation.cc ?? [])];
   const there = new Set([...on, ...conversation.participants].map(lower));
-  const to = only ?? [was.to, ...prefer].find((a) => a && there.has(lower(a))) ?? conversation.to?.[0] ?? was.to;
-  return { to, cc: on.filter((a) => lower(a) !== lower(to)).join(", "), bcc: "" };
+  const own = only === undefined ? null : [only].flat();
+  const to = own ? own[0] ?? "" : [was.to, ...prefer].find((a) => a && there.has(lower(a))) ?? conversation.to?.[0] ?? was.to;
+  const written = new Set((own ?? [to]).map(lower));
+  return { to, cc: on.filter((a) => !written.has(lower(a))).join(", "), bcc: "" };
 }
 
 /**
@@ -145,8 +147,8 @@ export function useRecipients({
   to: string;
   cc: string[];
   prefer?: string[];
-  /** The one person this window writes to: a conversation never changes who that is. */
-  only?: string;
+  /** Whom this window writes to, where it says so itself: a conversation never changes who that is. */
+  only?: string | string[];
   conversation?: MailConversation | null;
 }) {
   const [plain] = React.useState<Addresses>({ to, cc: cc.join(", "), bcc: "" });

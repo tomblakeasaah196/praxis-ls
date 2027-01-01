@@ -8,7 +8,7 @@ const portalClient = require("../portal/portal_client.service");
 const branding = require("../branding/branding.service");
 const registry = require("../../services/tenant/registry.service");
 const { logger } = require("../../config/logger");
-const emailWindow = require("../mail/mail/email-window");
+const { windowOf } = require("../mail/mail/email-window.http");
 const { sendContext } = require("../operations/_shared/paper-request");
 const { asyncHandler } = require("../../utils/errors");
 
@@ -34,19 +34,7 @@ async function tenantName(req) {
   }
 }
 
-/**
- * What was chosen at the top of an invitation's email window (MAI-40), or null.
- * Asked BEFORE the access or the login is written: a mailbox that is no longer
- * theirs must not leave a grant behind a refusal.
- */
-async function inviteWindow(req) {
-  const choice = (req.body && req.body.mail) || null;
-  if (!choice) return null;
-  const ctx = await sendContext(req);
-  return { ctx, choice, into: await emailWindow.chosen({ ctx, choice }) };
-}
-
-/** What that window opens on. */
+/** What the email window of an invitation opens on (MAI-40). */
 async function inviteOptions(req, { language = null } = {}) {
   const ctx = await sendContext(req);
   const name = await tenantName(req);
@@ -229,7 +217,7 @@ module.exports = {
    * nothing ever created the account that email would sign in with.
    */
   invite: asyncHandler(async (req, res) => {
-    const window = await inviteWindow(req);
+    const window = await windowOf(req);
     const name = await tenantName(req);
     const origin = await portalLinkOrigin(req);
     const data = await req.identityDb((c) =>
@@ -268,6 +256,5 @@ module.exports = {
   tenantName,
   portalLinkOrigin,
   // And for the same email sent from a client's own page (portal_client.controller).
-  inviteWindow,
   inviteWindowOptions: inviteOptions,
 };

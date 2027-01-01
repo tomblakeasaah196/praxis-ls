@@ -27,7 +27,7 @@ export type EmailOpening = {
   subject: string;
 };
 
-export function useEmailWindow({ opening, to, only }: { opening: EmailOpening; to: string; /** This window writes to that one person. */ only?: string }) {
+export function useEmailWindow({ opening, to, only }: { opening: EmailOpening; to: string; /** Whom this window writes to, where it says so itself. */ only?: string | string[] }) {
   const choices = opening.from ?? NO_CHOICE;
   const suggested = opening.conversation?.suggested ?? null;
   const start = choices.mailboxes.some((m) => m.id === suggested?.connection_id) ? suggested : null;

@@ -200,15 +200,6 @@ const schemas = {
   }),
   teamUpdate: z.object({ access_scope: z.enum(SCOPES).optional(), is_client_admin: flag.optional() }),
   // Staff side of the same (MOD-29 requests, MOD-52 payment claims).
-  staffCreateRequest: z.object({
-    client_id: z.string().guid(),
-    dossier_id: z.string().guid().optional().nullable(),
-    kind: z.enum(["DOCUMENT", "INFO"]),
-    doc_type_code: z.string().trim().max(60).optional().nullable(),
-    title: z.string().trim().max(200).optional().nullable(),
-    note: z.string().trim().max(2000).optional().nullable(),
-    due_on: isoDate.optional().nullable(),
-  }),
   // staffReviewRequest moved to clientPortal.reviewRequest in packages/shared
   // (14260): the Accept dialog's fields are the API's.
   staffConfirmProof: z.object({ treasury_account_id: z.string().guid().optional().nullable() }),
@@ -355,7 +346,6 @@ module.exports = {
   portalQuote: mw("portalQuote"), quoteDocument: mw("quoteDocument"), message: mw("message"), staffMessage: mw("staffMessage"),
   requestUpload: mw("requestUpload"), empty: mw("empty"), requestAnswer: mw("requestAnswer"), shareDocument: mw("shareDocument"),
   paymentProof: mw("paymentProof"), teamInvite: mw("teamInvite"), teamUpdate: mw("teamUpdate"),
-  staffCreateRequest: mw("staffCreateRequest"),
   staffConfirmProof: mw("staffConfirmProof"), staffRejectProof: mw("staffRejectProof"),
   staffPersonAdd: mw("staffPersonAdd"), staffPersonUpdate: mw("staffPersonUpdate"), profile: mw("profile"),
   inviteDefaults: mw("inviteDefaults"), onboardingStepCreate: mw("onboardingStepCreate"),

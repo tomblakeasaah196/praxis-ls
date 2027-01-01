@@ -68,9 +68,10 @@ async function chosen({ ctx, choice, offers = "ALL" }) {
  * @param {object} email    { to, subject, html, text, files }
  * @param {object} through  what the company's own outgoing email records with it:
  *                          purpose, moduleKey, entityRef, language, actorUserId
+ * @param {boolean} signed  the sender's signature on a reply too: a paper's closes in the company's name
  * @returns {{ suppressed: boolean, subject: string }}
  */
-async function post(client, { ctx, choice = null, into = null, sendPoint, entityId = null, about = null, email, through = {} }, deps = {}) {
+async function post(client, { ctx, choice = null, into = null, sendPoint, entityId = null, about = null, signed = false, email, through = {} }, deps = {}) {
   const to = [].concat(email.to);
   const written = new Set(to.map(lower));
   const others = (list) => {
@@ -83,7 +84,7 @@ async function post(client, { ctx, choice = null, into = null, sendPoint, entity
   const files = email.files && email.files.length ? email.files : null;
   const sent = into
     ? await ctx.mail((m) => conversations.send(m, {
-      actor: ctx.actor, into, env: ctx.env, slug: ctx.slug, sendPoint, signed: !into.thread, companyId: entityId, entityRef: about,
+      actor: ctx.actor, into, env: ctx.env, slug: ctx.slug, sendPoint, signed: signed || !into.thread, companyId: entityId, entityRef: about,
       message: { to: email.to, cc, bcc, subject, html: email.html, text: email.text, files: files || [] },
     }))
     : await (deps.email || require("../../../services/email.service")).send(client, {

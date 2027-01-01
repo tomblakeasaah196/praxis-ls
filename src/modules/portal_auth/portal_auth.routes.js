@@ -279,7 +279,9 @@ const PORTAL_CLIENT = requireFeature("portal.client");
 router.get("/client-requests", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "view"), pc.staffRequests);
 // What staff may ask for — the same registry the client picks from.
 router.get("/client-requests/document-types", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "view"), pc.documentTypes);
-router.post("/client-requests", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), v.staffCreateRequest, pc.staffCreateRequest);
+// What its window opens on: who at the client can be written to, and the mailbox.
+router.get("/clients/:clientId/ask-options", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), pc.staffAskOptions);
+router.post("/client-requests", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), body(clientPortal.askClient), pc.staffCreateRequest);
 router.post("/client-requests/:id/review", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), body(clientPortal.reviewRequest), pc.staffReviewRequest);
 router.get("/client-requests/:id/file", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "view"), pc.staffRequestFile);
 router.get("/payment-proofs", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-52", "view"), pc.staffProofs);

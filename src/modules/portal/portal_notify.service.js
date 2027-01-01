@@ -48,6 +48,7 @@ const { greetingTo, opensWithGreeting } = require("../../shared/text/greeting");
 const { kit } = require("../../shared/notifications/mail/format");
 const { systemMailHtml, systemMailText, typedText } = require("../../services/mail-layout");
 const { AppError } = require("../../utils/errors");
+const emailWindow = require("../mail/mail/email-window");
 const { onlyLanguage } = require("../site/site_settings/site_switches");
 
 const MODULE = "MOD-67";
@@ -244,6 +245,9 @@ const COPY = {
       leadAgain: "We could not accept the document you sent. Please send it again in your portal.",
       leadQuestion: "Please answer the question below in your portal.",
       leadMany: "We need the items below to continue. You can send them in your portal.",
+      byReply: "We need the document below to continue. Please reply to this email with it attached.",
+      byReplyQuestion: "We need the information below to continue. Please reply to this email with your answer.",
+      orPortal: "You can also answer in your portal.",
       cta: "Open my documents",
     },
     billing: {
@@ -347,6 +351,9 @@ const COPY = {
       leadAgain: "Nous n'avons pas pu accepter le document envoyé. Merci de le renvoyer depuis votre portail.",
       leadQuestion: "Merci de répondre à la question ci-dessous depuis votre portail.",
       leadMany: "Nous avons besoin des éléments ci-dessous pour continuer. Vous pouvez les envoyer depuis votre portail.",
+      byReply: "Nous avons besoin du document ci-dessous pour continuer. Merci de répondre à cet e-mail en le joignant.",
+      byReplyQuestion: "Nous avons besoin de l'information ci-dessous pour continuer. Merci de répondre à cet e-mail.",
+      orPortal: "Vous pouvez aussi répondre depuis votre portail.",
       cta: "Ouvrir mes documents",
     },
     billing: {
@@ -439,6 +446,10 @@ function money(n, currency, lang) {
   return `${text} ${currency || ""}`.trim();
 }
 
+/** One send point for everything the portal emails about a conversation or a request. */
+const SEND_POINT = "portal.notify";
+const clean = (email) => String(email || "").trim().toLowerCase();
+
 const clip = (s, n = 140) => {
   const t = String(s || "").replace(/\s+/g, " ").trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
@@ -472,6 +483,7 @@ async function resolve(c, { clientId, topic, rows }) {
   if (topic === "REQUESTS") {
     const found = await repo.requests(c, { clientId, ids: idsOf(["client_request"]) });
     return {
+      found,
       count: found.length,
       lines: (lang) => {
         const w = COPY[lang].requests;
@@ -759,7 +771,8 @@ async function context(c, tenant) {
  * with its paragraphs kept. One layout, not a second template that drifts.
  *
  * `mail` is what `messageFor` (or the hand-sent message) has to say, as plain
- * text: the frame escapes every word of it.
+ * text: the frame escapes every word of it. Without a `link` it goes to somebody
+ * who has no portal to open, and says nothing of one.
  */
 function compose({ ctx, lang, mail, link, body = null, name = null }) {
   const w = COPY[lang];
@@ -774,9 +787,9 @@ function compose({ ctx, lang, mail, link, body = null, name = null }) {
     hero: mail.hero || null,
     facts: (mail.facts || []).filter((f) => f && f.value),
     entries: mail.entries && mail.entries.length ? { items: mail.entries, more: mail.more || "" } : null,
-    action: { href: link, label: mail.cta },
-    footer: w.footer(ctx.name),
-    footerLink: { href: `${ctx.origin}/portal/account`, label: w.manage },
+    ...(link
+      ? { action: { href: link, label: mail.cta }, footer: w.footer(ctx.name), footerLink: { href: `${ctx.origin}/portal/account`, label: w.manage } }
+      : {}),
   };
   return { html: systemMailHtml({ ...words, brand: ctx }), text: systemMailText(words) };
 }
@@ -860,17 +873,22 @@ async function messageFor(c, { person, topic, thread, batch, lang, ctx, clientId
 /**
  * The rows that would tell somebody by email what an email has just brought
  * them. Sending an invoice with its supporting bills emails the client and
- * shares the same documents here (BIL-05): whoever received it is not written
- * to again a minute later. Everybody else, and every phone, still hears.
+ * shares the same documents here (BIL-05), and so does asking them for
+ * something (MAI-40): whoever received it is not written to again a minute
+ * later. Everybody else, and every phone, still hears.
  */
+const BY_HAND = { "invoice_bundle.published": "emailedPackages", "client_request.created": "emailedRequests" };
 async function hadByEmail(c, rows) {
-  const shared = rows.filter((r) => r.event_key === "invoice_bundle.published");
-  if (!shared.length) return null;
   const idOf = (r) => String(r.item_ref).split(":")[1];
-  const sent = await repo.emailedPackages(c, [...new Set(shared.map(idOf))]);
+  const sent = {};
+  for (const [event, read] of Object.entries(BY_HAND)) {
+    const ids = [...new Set(rows.filter((r) => r.event_key === event).map(idOf))];
+    if (ids.length) sent[event] = await repo[read](c, ids);
+  }
+  if (!Object.keys(sent).length) return null;
   return (r, email) => {
-    const readers = r.event_key === "invoice_bundle.published" ? sent.get(idOf(r)) : null;
-    return Boolean(readers && readers.has(String(email).trim().toLowerCase()));
+    const readers = sent[r.event_key] && sent[r.event_key].get(idOf(r));
+    return Boolean(readers && readers.has(clean(email)));
   };
 }
 
@@ -941,7 +959,7 @@ async function deliver(c, { tenant, clientId, topic, thread = null, stage }) {
             ...compose({ ctx, lang, mail: msg, link, name: person.full_name }),
             purpose: "NOTIFICATIONS",
             moduleKey: MODULE,
-            sendPoint: "portal.notify",
+            sendPoint: SEND_POINT,
             language: lang,
             signature: "none",
           });
@@ -1038,6 +1056,40 @@ async function recipientsFor(c, { messageId }) {
   };
 }
 
+/** What the client's language and name make of a message's own subject. */
+const messageSubject = ({ lang, profile, ctx, ref }) =>
+  COPY[lang].message.subject(profile && profile.name ? profile.name : ctx.name, ref, ctx.name);
+
+/** The assistant's path has no request tenant on hand; the ambient context does. */
+async function tenantOf(tenant) {
+  const where = tenant || (await registry.resolveBySlug(requestContext.getTenant()));
+  if (!where) throw new AppError("TENANT_REQUIRED", "The workspace could not be resolved", 500);
+  return where;
+}
+
+/** What "Send by Email" opens on (MAI-40): who may receive it, and the top of the window. `send` is `sendContext(req)`. */
+async function messageWindow(c, { messageId, tenant = null, send }) {
+  const { message: m, thread, recipients } = await recipientsFor(c, { messageId });
+  const profile = await repo.clientProfile(c, m.client_id);
+  const ctx = await context(c, await tenantOf(tenant));
+  const refs = [m.dossier_id ? `dossier:${m.dossier_id}` : null, `client:${m.client_id}`].filter(Boolean);
+  return {
+    recipients,
+    thread,
+    email: {
+      refs,
+      subject: messageSubject({ lang: languageOf({}, profile, await onlyLanguage(c)), profile, ctx, ref: m.dossier_ref }),
+      ...(await emailWindow.opening(c, {
+        ctx: send, sendPoint: SEND_POINT, purpose: "NOTIFICATIONS", file: refs[0], addresses: recipients.map((r) => r.email),
+      })),
+    },
+  };
+}
+
+/** Everybody on the same email: a conversation, or people in copy, who would otherwise get it once per person. */
+const onOneEmail = (window) =>
+  Boolean(window && ((window.into && window.into.thread) || ((window.choice && window.choice.cc) || []).length || ((window.choice && window.choice.bcc) || []).length));
+
 /**
  * Email one team message NOW, whatever the automatic rules say (D8): the
  * tenant's layout (`compose`, the one every portal email uses), "<company> ·
@@ -1053,15 +1105,20 @@ async function recipientsFor(c, { messageId }) {
  * back. The claim IS the record on the message ("Emailed to … by …"), and the
  * send is in the audit ledger. NEVER FROM TEST: refused here, and the email
  * service suppresses a sandbox connection on its own as well.
+ *
+ * `window` is what the sender chose (email-window.js): the mailbox, the people
+ * in copy, the conversation. One email each, in each one's language, until
+ * somebody is in copy or it goes into a conversation: then it is one email to
+ * them all, in the client's language.
  */
-async function emailTeamMessage(c, { messageId, recipients = [], requestKey, actor = {}, tenant = null, env = "live" }) {
+async function emailTeamMessage(c, { messageId, recipients = [], requestKey, actor = {}, tenant = null, env = "live", window = null }) {
   if (env === "sandbox" || (c && c[Symbol.for("praxis.conn.env")] === "sandbox")) {
     throw new AppError("SANDBOX_NO_EMAIL", "Nothing is emailed from TEST. Switch to LIVE to send this to the client.", 409);
   }
   if (!requestKey) throw new AppError("VALIDATION_ERROR", "request_key is required", 422);
   const { message: m, thread, recipients: allowed } = await recipientsFor(c, { messageId });
-  const byEmail = new Map(allowed.map((r) => [String(r.email).toLowerCase(), r]));
-  const wanted = [...new Set(recipients.map((e) => String(e).trim().toLowerCase()))];
+  const byEmail = new Map(allowed.map((r) => [clean(r.email), r]));
+  const wanted = [...new Set(recipients.map(clean))];
   const refused = wanted.filter((e) => !byEmail.has(e));
   if (refused.length) {
     throw new AppError(
@@ -1072,10 +1129,7 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
     );
   }
 
-  // The assistant's path has no request tenant on hand; the ambient context does.
-  const where = tenant || (await registry.resolveBySlug(requestContext.getTenant()));
-  if (!where) throw new AppError("TENANT_REQUIRED", "The workspace could not be resolved", 500);
-  const ctx = await context(c, where);
+  const ctx = await context(c, await tenantOf(tenant));
   const profile = await repo.clientProfile(c, m.client_id);
   const route = [m.origin, m.destination].filter(Boolean).join(" → ") || null;
   const link = `${ctx.origin}/portal?chat=${thread}`;
@@ -1103,14 +1157,20 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
   const sentBy = await resolveActorId(c, actor.user_id);
   const only = await onlyLanguage(c);
   const out = { emailed: [], already: [], failed: [] };
-  for (const email of wanted) {
-    const person = byEmail.get(email);
-    const claim = await repo.claimManual(c, { clientId: m.client_id, email, messageId, requestKey, sentBy });
-    if (!claim) {
-      out.already.push(email);
-      continue;
+  let refusal = null;
+  for (const group of onOneEmail(window) ? [wanted] : wanted.map((email) => [email])) {
+    const claims = [];
+    const to = [];
+    for (const email of group) {
+      const claim = await repo.claimManual(c, { clientId: m.client_id, email, messageId, requestKey, sentBy });
+      if (claim) {
+        claims.push(claim);
+        to.push(email);
+      } else out.already.push(email);
     }
-    const lang = languageOf({ language: person && person.language }, profile, only);
+    if (!to.length) continue;
+    const person = to.length === 1 ? byEmail.get(to[0]) : {};
+    const lang = languageOf(person, profile, only);
     const w = COPY[lang].message;
     const l = COPY[lang].labels;
     const mail = {
@@ -1126,26 +1186,38 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
       cta: w.cta,
     };
     try {
-      const sent = await emailService.send(c, {
-        to: email,
-        subject: w.subject(profile && profile.name ? profile.name : ctx.name, m.dossier_ref, ctx.name),
-        ...compose({ ctx, lang, mail, link, body: m.body || "", name: person && person.full_name }),
-        replyTo: m.author_email || undefined,
-        attachments: attachments.length ? attachments : null,
-        purpose: "NOTIFICATIONS",
-        moduleKey: MODULE,
-        sendPoint: "portal.notify",
-        entityRef: `client_message:${messageId}`,
-        actorUserId: actor.user_id || null,
-        signature: "auto",
-        language: lang,
-      });
-      if (sent && sent.suppressed) throw new AppError("SANDBOX_NO_EMAIL", "Nothing is emailed from TEST.", 409);
-      out.emailed.push(email);
+      const sent = await emailWindow.post(c, {
+        ...window,
+        sendPoint: SEND_POINT,
+        about: `client:${m.client_id}`,
+        signed: true,
+        email: {
+          to: to.length === 1 ? to[0] : to,
+          subject: messageSubject({ lang, profile, ctx, ref: m.dossier_ref }),
+          ...compose({ ctx, lang, mail, link, body: m.body || "", name: person.full_name }),
+          files: attachments,
+        },
+        // From a mailbox an answer comes back to it by itself.
+        through: {
+          replyTo: m.author_email || undefined,
+          purpose: "NOTIFICATIONS",
+          moduleKey: MODULE,
+          entityRef: `client_message:${messageId}`,
+          actorUserId: actor.user_id || null,
+          signature: "auto",
+          language: lang,
+        },
+      }, { email: emailService });
+      if (sent.suppressed) throw new AppError("SANDBOX_NO_EMAIL", "Nothing is emailed from TEST.", 409);
+      out.emailed.push(...to);
     } catch (err) {
-      await repo.release(c, claim).catch((e) => logger.warn({ err: e }, "[portal-notify] manual claim not released"));
+      for (const claim of claims) {
+        await repo.release(c, claim).catch((e) => logger.warn({ err: e }, "[portal-notify] manual claim not released"));
+      }
       logger.warn({ err, messageId }, "[portal-notify] a deliberate message email failed");
-      out.failed.push(email);
+      // The mailbox's own answer ("sign in again"), which the sender can act on.
+      if (window && window.into && err instanceof AppError) refusal = err;
+      out.failed.push(...to);
     }
   }
 
@@ -1159,10 +1231,45 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
     });
   }
   if (!out.emailed.length && out.failed.length) {
-    throw new AppError("EMAIL_FAILED", "The email could not be sent. Try again in a moment.", 502, { failed: out.failed });
+    throw refusal || new AppError("EMAIL_FAILED", "The email could not be sent. Try again in a moment.", 502, { failed: out.failed });
   }
   return { ...out, delivery: (await messageDelivery(c, { clientId: m.client_id, thread, messages: [m] }))[messageId] || null };
 }
+
+/* ── "Ask the Client", by email (MAI-40) ───────────────────────────────── */
+
+/** The client's language, and the subject the window opens on. */
+async function askWords(c, { clientId }) {
+  const language = languageOf({}, await repo.clientProfile(c, clientId), await onlyLanguage(c));
+  return { language, subject: COPY[language].requests.subject(1) };
+}
+
+/**
+ * The email of one request, in the client's language: what is asked for, how to
+ * answer it by replying, and the portal only for somebody who can open it there.
+ */
+async function askEmail(c, { clientId, requestId, to, tenant = null }) {
+  const { language: lang, subject } = await askWords(c, { clientId });
+  const ctx = await context(c, await tenantOf(tenant));
+  const batch = await resolve(c, { clientId, topic: "REQUESTS", rows: [{ item_ref: `client_request:${requestId}` }] });
+  const person = (await repo.reachList(c, { clientId })).find((p) => clean(p.email) === clean(to) && p.status !== "DISABLED" && !isExpired(p) && sees(p.scope, "REQUESTS"));
+  const w = COPY[lang].requests;
+  const [request] = batch.found;
+  const question = request.kind === "INFO";
+  const mail = {
+    ...batch.one(lang),
+    lead: [question ? w.byReplyQuestion : w.byReply, person ? w.orPortal : null, typedText(request.note)].filter(Boolean),
+    cta: w.cta,
+  };
+  return {
+    language: lang,
+    message: { subject, ...compose({ ctx, lang, mail, link: person ? `${ctx.origin}${batch.path()}` : null, name: person && person.full_name }) },
+  };
+}
+
+/** Whoever holds a request by email already is not written to about it by the sender above. */
+const emailedRequests = (c, { clientId, requestIds, emails }) =>
+  repo.claimRequests(c, { clientId, requestIds, emails: [...new Set(emails.map(clean))].filter(Boolean) });
 
 /* ── what each team message's email did (D8 / B5) ──────────────────────── */
 
@@ -1229,7 +1336,7 @@ async function messageDelivery(c, { clientId, thread, messages = [] }) {
 }
 
 module.exports = {
-  emailTeamMessage, recipientsFor, messageDelivery, compose, context, sendable, PUSH_ONLY, QUOTE_WORDS, stageOfEvent,
+  SEND_POINT, askWords, askEmail, emailedRequests, emailTeamMessage, recipientsFor, messageWindow, messageDelivery, compose, context, sendable, PUSH_ONLY, QUOTE_WORDS, stageOfEvent,
   settings, saveSettings, devices, subscribe, unsubscribe, rememberLanguage, test,
   deliver, staffReach, toldOf,
   sees, topicsFor, TOPICS, DEFAULTS, COPY,
