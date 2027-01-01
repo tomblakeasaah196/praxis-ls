@@ -24,7 +24,8 @@ const attachment = z.object({
   attachment_kind: z.enum(["VAULT", "MEDIA", "ERP", "CALL"]).optional(),
   vault_id: z.string().guid().optional().nullable(),
   media_id: z.string().guid().optional().nullable(),
-  erp_kind: z.enum(["INVOICE", "DOSSIER", "CLIENT", "PURCHASE_ORDER", "SUPPLIER_INVOICE"]).optional().nullable(),
+  // Every kind the app's search knows; asked when a message comes (smartcomm.erp.service.js).
+  erp_kind: z.string().max(40).refine((k) => require("./smartcomm.erp.service").KINDS.includes(k), "This kind of record cannot be attached.").optional().nullable(),
   erp_id: z.string().guid().optional().nullable(),
   // The fallback caption only. Bounded because it is stored verbatim and
   // rendered to every member who cannot resolve the record.
