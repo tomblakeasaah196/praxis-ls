@@ -229,6 +229,27 @@ beforeEach(() => {
 
 const marginCell = () => screen.getByRole("row", { name: /Transport Total/ });
 
+describe("where a quotation is on its road", () => {
+  const step = () => document.querySelector('[aria-current="step"]')?.textContent ?? null;
+  it.each([
+    ["a draft", { status: "DRAFT" }, "Prepare"],
+    ["sent for approval", { status: "DRAFT", approval_state: "PENDING" }, "Approve"],
+    ["refused by the approver", { status: "DRAFT", approval_state: "REJECTED" }, "Prepare"],
+    ["approved", { status: "DRAFT", approval_state: "APPROVED" }, "Send"],
+    ["with the client", { status: "SENT" }, "Client's Answer"],
+    ["accepted", { status: "ACCEPTED" }, "Accepted"],
+    ["invoiced", { status: "CONVERTED" }, "Accepted"],
+    // Its road ended: the page says how.
+    ["declined", { status: "REJECTED" }, null],
+    ["expired", { status: "EXPIRED" }, null],
+    ["replaced by a newer version", { status: "SENT", superseded_at: "2026-11-20T08:00:00Z" }, null],
+  ])("%s", async (_what, over, at) => {
+    editorAt(quotation(over));
+    await screen.findByRole("tab", { name: "Worksheet" });
+    expect(step()).toBe(at);
+  });
+});
+
 describe("the worksheet: cost, price and margin as you type", () => {
   it("shows each line's margin and the family's, and the margin moves the moment a price is typed", async () => {
     editorAt(quotation(), {}, "LINE");

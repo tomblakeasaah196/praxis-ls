@@ -263,7 +263,7 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
 
   it("an approved sheet shows one VAT column: an amount and its words on every line", async () => {
     render({ ...SHEET, status: "APPROVED_LOCKED", lines: [{ ...OCEAN, upstream_vat_amount: "1732500.00", upstream_vat_rate_percent: "19.2500" }, CUSTOMS] });
-    await screen.findByText("Approved");
+    await screen.findByText("Approved", { selector: ".status" });
     const rows = await screen.findAllByRole("row");
     const ocean = rows.find((r) => within(r).queryByText("Ocean Freight"))!;
     const customs = rows.find((r) => within(r).queryByText("Customs Duties"))!;
@@ -364,7 +364,7 @@ describe("a costing approved when our own VAT was a cost (16640)", () => {
 
   it("says nothing on any other", async () => {
     render({ ...SHEET, status: "APPROVED_LOCKED" });
-    await screen.findByText("Approved");
+    await screen.findByText("Approved", { selector: ".status" });
     expect(screen.queryByText(/The approved paper of this costing says/)).not.toBeInTheDocument();
   });
 });

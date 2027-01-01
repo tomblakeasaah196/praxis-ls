@@ -1964,6 +1964,7 @@ all. The transit order is the example: `features/operations/transit-order-action
 | 2 | **View**, the printed paper | `paper` |
 | 3 | **One icon**: the pencil, or the open padlock once it is locked | `change` |
 | 4 | `⋯`: everything else, then Print and History, then what cannot be taken back | `more`, `onHistory`, `destructive` |
+| Under it | Its road, when it has one: three to five steps, the one it is at marked. None once it is cancelled, declined or replaced | `<StepBar>` |
 
 ```tsx
 <WorksheetHeader

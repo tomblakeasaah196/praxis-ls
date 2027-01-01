@@ -277,6 +277,26 @@ describe("a lateness case", () => {
     return userEvent.setup();
   }
 
+  /** Its steps, and the one it is at between brackets. */
+  const road = () => [...document.querySelectorAll('ol:has([aria-current="step"]) > li')].map((li) => (li.querySelector('[aria-current="step"]') ? `[${li.textContent}]` : li.textContent)).join(" ");
+  it.each([
+    ["the employee can still answer", {}, "[Employee's Answer] Decision Outcome"],
+    ["they answered", { status: "RESPONDED", response: "Road works." }, "Employee's Answer [Decision] Outcome"],
+    ["a warning was given", { status: "CLOSED", sanctions: [{ hr_sanction_id: "s5", type: "WARNING", status: "ACTIVE" }] }, "Employee's Answer Decision [Outcome]"],
+    ["a suspension waits for its approval", { status: "CLOSED", sanctions: [{ hr_sanction_id: "s5", type: "SUSPENSION", status: "PENDING_APPROVAL" }] }, "Employee's Answer Decision [Approval] Outcome"],
+    ["a suspension was approved", { status: "CLOSED", sanctions: [{ hr_sanction_id: "s5", type: "SUSPENSION", status: "ACTIVE" }] }, "Employee's Answer Decision Approval [Outcome]"],
+  ])("where it is on its road: %s", async (_what, over, steps) => {
+    openCase(`/hr/discipline/query-${Q}`, { [`/hr/queries/${Q}`]: { ...waiting, ...over } });
+    await pageOfCase();
+    expect(road()).toBe(steps);
+  });
+
+  it("a warning Praxis prepared asked the employee nothing: its road starts at the decision", async () => {
+    openCase(`/hr/discipline/sanction-${S1}`);
+    await pageOfCase();
+    expect(road()).toBe("[Decision] Outcome");
+  });
+
   it("lists each late day with the time due, the clock-in and the minutes", async () => {
     openCase(`/hr/discipline/query-${Q}`);
     const row = (await screen.findByText("08:25")).closest("tr") as HTMLElement;

@@ -14,6 +14,7 @@ import { RecordDetails } from "@/components/record-details";
 import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
+import { StepBar } from "@/components/ui/workflow";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -91,6 +92,16 @@ const waitsFor = (live: SanctionLite | null, may: boolean): PendingApproval | nu
   live?.status === "PENDING_APPROVAL"
     ? { approval_task_id: "", on_record: true, waits_for: tr("the CEO"), may_decide: may, can_override: false }
     : null;
+
+/** The steps of this case: a warning Praxis prepared asked nobody anything, and only a suspension or a dismissal is approved. */
+const roadOf = ({ query, own, live, stage }: Case) => [
+  ...(query || own?.hr_query_id ? [{ key: "ANSWER", label: tr("Employee's Answer") }] : []),
+  { key: "DECISION", label: tr("Decision") },
+  ...(stage === "AWAITING_APPROVAL" || (live && hrDiscipline.isSeriousSanction(live.type)) ? [{ key: "APPROVAL", label: tr("Approval") }] : []),
+  { key: "OUTCOME", label: tr("Outcome") },
+];
+const stepOf = (stage: Stage) =>
+  stage === "AWAITING_ANSWER" || stage === "OVERDUE" ? "ANSWER" : stage === "TO_DECIDE" ? "DECISION" : stage === "AWAITING_APPROVAL" ? "APPROVAL" : "OUTCOME";
 
 /* ── what can be done ─────────────────────────────────────────────────────── */
 
@@ -435,6 +446,8 @@ export function DisciplineCase({
         meta={line}
         actions={<CaseActions row={row} onChanged={refresh} />}
       />
+
+      <StepBar steps={roadOf(row)} current={stepOf(stage)} />
 
       {waiting ? (
         <Callout tone="info" title={tr("Waiting for Approval")}>

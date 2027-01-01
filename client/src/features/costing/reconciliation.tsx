@@ -40,6 +40,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { FullViewDrawer, GradesStrip } from "./reconciliation-full-view";
 import { VarianceOverTime } from "./reconciliation-variance";
 import { useReconView } from "./reconciliation-views";
+import { StatementWindow } from "./reconciliation-statement";
 import { budgetLineName, costName, costPaper, recordedBy } from "./cost-words";
 import { budgetWord, signed, varianceRule } from "./budget-words";
 import { Panel } from "@/components/ui/panel";
@@ -49,6 +50,7 @@ import { useDossierRef } from "@/lib/use-dossier-refs";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
 import { useToast } from "@/components/ui/toast";
+import { StepBar } from "@/components/ui/workflow";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { WorksheetActions } from "@/components/worksheet";
@@ -1093,16 +1095,26 @@ function FileSheet() {
                       ? { label: tr("Settle"), onSelect: () => openAfresh(setSettleOpen), loading: busy }
                       : null
                 }
+                onView={can("export") ? () => setExportOpen(true) : null}
                 more={[
                   s.status === "SUBMITTED" && can("validate") && { label: tr("Send Back"), onSelect: () => openAfresh(setRejectOpen) },
                   { label: tr("Full View"), onSelect: () => setFullViewOpen(true) },
-                  can("export") && { label: tr("Statement…"), onSelect: () => setExportOpen(true) },
                   can("export") && { label: tr("Send…"), onSelect: () => setSendOpen(true) },
                   canSet("edit") && { label: tr("Overspend Allowance…"), onSelect: () => void setAllowance() },
                 ]}
               />
             }
           >
+            <div className="mb-4">
+              <StepBar
+                current={s.status}
+                steps={[
+                  { key: "OPEN", label: tr("Prepare") },
+                  { key: "SUBMITTED", label: statusName("SUBMITTED") },
+                  { key: "SETTLED", label: statusName("SETTLED") },
+                ]}
+              />
+            </div>
             {/* Why the sheet is on this desk again, before its figures. */}
             {s.status === "OPEN" && (s.reject_reason || s.reopened_reason) && (
               <Callout
@@ -1417,7 +1429,7 @@ function FileSheet() {
         />
       )}
       {exportOpen && s && (
-        <ExportStatementModal
+        <StatementWindow
           dossierId={dossierId}
           dossierLabel={dossierLabel}
           revision={s.revision ?? 1}
@@ -1432,69 +1444,6 @@ function FileSheet() {
         />
       )}
     </>
-  );
-}
-
-/**
- * The statement's format picker (Q19): the operator picks the shape of THIS
- * download — PDF to show a person, xlsx for the part of the audit done in
- * Excel — and both are the server rendering the same numbers (statementData),
- * so a "the spreadsheet disagrees with the PDF" bug cannot exist.
- */
-function ExportStatementModal({
-  dossierId,
-  dossierLabel,
-  revision,
-  onClose,
-}: {
-  dossierId: string;
-  dossierLabel: string | null;
-  revision: number;
-  onClose: () => void;
-}) {
-  const toast = useToast();
-  const [busy, setBusy] = React.useState<"pdf" | "xlsx" | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const base = `reconciliation-${(dossierLabel || "file").replace(/[^A-Za-z0-9._-]+/g, "-")}-r${revision}`;
-
-  async function download(format: "pdf" | "xlsx") {
-    setBusy(format);
-    setError(null);
-    try {
-      await api.downloadReconStatement(dossierId, format, `${base}.${format}`);
-      toast.success(tr("Statement downloaded"));
-      onClose();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tr("Reconciliation Statement")}
-    >
-      <div className="space-y-3">
-        {error && <Callout tone="bad">{error}</Callout>}
-        <p className="text-sm text-muted-foreground">
-          {tr("Both give the figures of every line, the reasons and the list of documents. Take the PDF to print or sign it, Excel to check the sums.")}
-        </p>
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose} disabled={busy !== null}>
-            {tr("Cancel")}
-          </Button>
-          <Button variant="outline" onClick={() => download("xlsx")} loading={busy === "xlsx"} disabled={busy !== null}>
-            {tr("Download Excel")}
-          </Button>
-          <Button onClick={() => download("pdf")} loading={busy === "pdf"} disabled={busy !== null}>
-            {tr("Download PDF")}
-          </Button>
-        </div>
-      </div>
-    </Modal>
   );
 }
 

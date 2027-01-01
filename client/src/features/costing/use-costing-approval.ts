@@ -33,6 +33,17 @@ export function useCostingApproval(c?: Moves | null): PendingApproval | null {
   };
 }
 
+/**
+ * The step of its road a costing is at, for `<StepBar>`. Asked to be changed, it is
+ * approved until somebody answers. Sent to a validator before that step was retired,
+ * it is submitted again. An old rejected one is on no road any more.
+ */
+export const costingStep = (status: string): "PREPARE" | "APPROVE" | "APPROVED" | null =>
+  status === "REJECTED" ? null
+  : status === "SUBMITTED_FOR_APPROVAL" ? "APPROVE"
+  : status === "APPROVED_LOCKED" || status === "UNLOCK_REQUESTED" ? "APPROVED"
+  : "PREPARE";
+
 /** Whose turn it is, in one sentence. */
 export function costingTurn(c: Moves, approval: PendingApproval | null): string {
   const who = approval?.waits_for ? roleName(approval.waits_for) : null;
