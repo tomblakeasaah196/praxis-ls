@@ -23,7 +23,7 @@
 
 const { categoryFor } = require("../notifications/categories");
 const { criticalFrench } = require("../notifications/critical-words");
-const { resolve, describe } = require("../notifications/record-label");
+const { resolve, named } = require("../notifications/record-label");
 const requestContext = require("../../config/request-context");
 const { asSystem } = require("../db/viewer");
 const { changeIn, keptWith } = require("../records/change");
@@ -37,23 +37,6 @@ const WATCHER_ROLE_CODES = ["CEO", "MANAGEMENT"];
 function humanizeEventKey(key) {
   const w = String(key || "").replace(/[._]+/g, " ").trim();
   return w ? w.charAt(0).toUpperCase() + w.slice(1) : "Change";
-}
-
-/** "permission:f64ba62b-ff25-…" → "f64ba62b". */
-function shortId(ref) {
-  const s = String(ref);
-  const id = s.slice(s.indexOf(":") + 1);
-  return id.length > 8 ? id.slice(0, 8) : id;
-}
-
-/** "permission:f64ba62b-ff25-…" → "permission f64ba62b" (type + short id, no full UUID). */
-function shortRef(ref) {
-  if (!ref) return "";
-  const s = String(ref);
-  const i = s.indexOf(":");
-  if (i === -1) return s.replace(/_/g, " ");
-  const type = s.slice(0, i).replace(/_/g, " ");
-  return `${type} ${shortId(s)}`.trim();
 }
 
 /**
@@ -247,8 +230,8 @@ async function emit(client, e) {
   // before inserting, so per-user opt-outs are honored (settings-are-enforced).
   if (isCritical) {
     // Human-readable title/body: humanize the dotted event key, resolve the actor
-    // UUID to a name, and shorten the entity ref (type + short id) — otherwise the
-    // inbox shows raw keys and full UUIDs. Baked at write time since the reader
+    // UUID to a name, and name the record — otherwise the inbox shows raw keys and
+    // ids. Baked at write time since the reader
     // (notification row) has no join back to app_user.
     let actorName = null;
     if (e.actorUserId) {
@@ -259,14 +242,14 @@ async function emit(client, e) {
       actorName = a.rows[0] ? a.rows[0].full_name || a.rows[0].email : null;
     }
     const label = humanizeEventKey(key);
-    // The record by its name where it has one: "Permission changed on Operations
-    // Officer", not "on role f64ba62b" (PPL-14).
-    const named = describe(await resolve(client, e.entityRef));
-    const refPart = e.entityRef ? ` on ${named || shortRef(e.entityRef)}` : "";
-    const byPart = actorName ? ` by ${actorName}` : "";
+    // The title says what happened; the line says to what, by its name (PPL-14),
+    // and who did it: "Operations Officer, by Awa Ndiaye". A record that is gone
+    // is not named: the start of its id told nobody which one it was (APP-55).
+    const record = await resolve(client, e.entityRef);
+    const name = named(record);
     const title = `Security-critical change: ${label}`;
-    const body = `${label}${refPart}${byPart}`;
-    const fr = criticalFrench(key, { ref: e.entityRef ? shortId(e.entityRef) : null, name: named, by: actorName });
+    const body = [name, actorName && `${name ? "by" : "By"} ${actorName}`].filter(Boolean).join(", ") || null;
+    const fr = criticalFrench(key, { name: (record && record.label_fr) || name, by: actorName });
     // Tag with the notification category so the inbox can filter it. These are
     // security-critical events, but categoryFor keeps the value accurate to the
     // event's domain (they resolve to 'security' for RBAC/auth keys).

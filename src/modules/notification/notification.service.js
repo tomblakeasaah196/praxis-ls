@@ -20,6 +20,7 @@ const { AppError } = require("../../utils/errors");
 const { inTransaction, afterCommit } = require("../../shared/db/tx");
 const viewers = require("../../shared/db/viewer");
 const wallWords = require("../../shared/db/wall-words");
+const { plainly } = require("../../shared/notifications/plain-line");
 
 const { timezoneOf, zonedWallClockToUtc } = require("../dashboard/workspace/workspace.time");
 
@@ -680,8 +681,9 @@ async function notifyMany(client, userIds, notice = {}) {
   // The readers can be of both companies whoever set this off, and each side is
   // told what it may know (the company wall, ACC-09).
   return viewers.asSystem(client, async () => {
+    const said = await plainly(client, notice);
     let told = 0;
-    for (const side of await wallWords.bySide(client, ids)) told += await notifySide(client, side, notice);
+    for (const side of await wallWords.bySide(client, ids)) told += await notifySide(client, side, said);
     return told;
   });
 }
@@ -839,7 +841,7 @@ async function notify(client, notice = {}) {
   if (!notice.userId || !notice.title) return null;
   // Written to its reader, whoever set it off: their preferences and addresses
   // are read, and what they may be told is decided, as neither of the two.
-  return viewers.asSystem(client, () => notifyOne(client, notice));
+  return viewers.asSystem(client, async () => notifyOne(client, await plainly(client, notice)));
 }
 
 async function notifyOne(client, {

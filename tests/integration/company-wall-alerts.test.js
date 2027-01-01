@@ -61,11 +61,11 @@ d("The company wall, in what is written to a person", () => {
     for (const viewer of ["system", w.sue.user]) {
       await su.query("SAVEPOINT v");
       await as(viewer, () => notifications.notifyMany(su, [w.ann.user, w.sam.user, w.ceo.user], {
-        eventTypeKey: "company.wall.test", title: about(), body: about(), category: "tasks", url: "/tasks",
+        eventTypeKey: "company.wall.test", title: about(), body: `Today, ${about()}`, category: "tasks", url: "/tasks",
       }));
       expect((await bell(w.ann))[0]).toMatchObject({ title: `${w.south.name} asked ${w.abe.name} (${w.south.name})` });
       expect((await bell(w.sam))[0]).toMatchObject({ title: `${w.sue.name} asked ${w.north.name} (${w.sue.email})` });
-      expect((await bell(w.ceo))[0]).toMatchObject({ title: about(), body: about() });
+      expect((await bell(w.ceo))[0]).toMatchObject({ title: about(), body: `Today, ${about()}` });
       await su.query("ROLLBACK TO SAVEPOINT v");
     }
   });
@@ -155,7 +155,7 @@ d("The company wall, in what is written to a person", () => {
 
   it("sends the email and the push with the same words as the bell", async () => {
     await as("system", () => notifications.notify(su, {
-      userId: w.ann.user, title: about(), body: about(), category: "tasks", force: true,
+      userId: w.ann.user, title: about(), body: `Today, ${about()}`, category: "tasks", force: true,
       about: { by: w.sue.name }, ctx: { tenantMeta: { slug: "x", tenant_id: "00000000-0000-4000-8000-000000000000" }, env: "live" },
     }));
     const sent = JSON.stringify(mockQueued);

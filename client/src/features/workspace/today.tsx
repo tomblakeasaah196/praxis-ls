@@ -41,7 +41,8 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
-import { dateFmt, humanizeRef, money, num } from "@/lib/format";
+import { dateFmt, money, num } from "@/lib/format";
+import { refTitle } from "@/features/governance/approval-words";
 import { tenant } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
@@ -124,7 +125,7 @@ function approvalLabel(a: WorkspaceApproval & { entity_facts?: RecordFacts | nul
     return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");
   }
   if (a.workflow_name) return approvalName(a.workflow_name);
-  return humanizeRef(a.entity_ref) || tr("Approval");
+  return refTitle(a.entity_ref) || tr("Approval");
 }
 
 /** "05 Dec, 17:00": the day is named only when it is not the day shown. */

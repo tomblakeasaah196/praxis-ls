@@ -196,38 +196,43 @@ describe("resolve", () => {
 
 describe("the words", () => {
   it("names the record and its other party, no noun, because the title already says it", () => {
-    expect(ne.composeBody({ title: "Invoice posted", entityRef: `invoice:${ID}`, resolved: { noun: "Invoice", label: "FA-2026-0012", party: "Acme Logistics" } }))
-      .toBe("Invoice posted: FA-2026-0012, Acme Logistics.");
+    expect(ne.composeBody({ resolved: { noun: "Invoice", label: "FA-2026-0012", party: "Acme Logistics" } }))
+      .toBe("FA-2026-0012, Acme Logistics.");
+  });
+
+  it("says what it is while it has no number, for \"for Acme\" alone is no sentence", () => {
+    expect(ne.composeBody({ payload: { amount_xaf: 5000 }, resolved: { noun: "Draft costing", label: "for Acme", party: "SQ-1", draft: true } }))
+      .toBe("Draft costing for Acme, SQ-1 (5,000\u00a0XAF).");
   });
 
   it("keeps the amount and the sender after the record", () => {
     expect(
       ne.composeBody({
-        title: "Quotation accepted",
-        entityRef: `quotation:${ID}`,
         payload: { amount_xaf: 1250000, by: { name: "Paul Atiock", email: "paul@goum.cm" } },
         resolved: { noun: "Quotation", label: "QT-2026-0042", party: null },
       }),
       // The space before the currency never breaks onto the next line.
-    ).toBe("Quotation accepted: QT-2026-0042 (1,250,000\u00a0XAF). From Paul Atiock (paul@goum.cm).");
+    ).toBe("QT-2026-0042 (1,250,000\u00a0XAF). From Paul Atiock (paul@goum.cm).");
   });
 
   it("writes an amount in the record's own currency, and in francs when the event knows them", () => {
-    const said = (payload) => ne.composeBody({ title: "Quotation accepted", payload, resolved: { noun: "Quotation", label: "QT-1", party: null } });
-    expect(said({ total_ttc: 2157.97, currency: "EUR" })).toBe("Quotation accepted: QT-1 (2,157.97\u00a0EUR).");
-    expect(said({ total_ttc: 1415536, currency: "XAF" })).toBe("Quotation accepted: QT-1 (1,415,536\u00a0XAF).");
-    expect(said({ amount_xaf: 1415536, amount: 2157.97, currency: "EUR" })).toBe("Quotation accepted: QT-1 (1,415,536\u00a0XAF).");
-    expect(said({ total_ttc: 0, currency: "EUR" })).toBe("Quotation accepted: QT-1.");
+    const said = (payload) => ne.composeBody({ payload, resolved: { noun: "Quotation", label: "QT-1", party: null } });
+    expect(said({ total_ttc: 2157.97, currency: "EUR" })).toBe("QT-1 (2,157.97\u00a0EUR).");
+    expect(said({ total_ttc: 1415536, currency: "XAF" })).toBe("QT-1 (1,415,536\u00a0XAF).");
+    expect(said({ amount_xaf: 1415536, amount: 2157.97, currency: "EUR" })).toBe("QT-1 (1,415,536\u00a0XAF).");
+    expect(said({ total_ttc: 0, currency: "EUR" })).toBe("QT-1.");
   });
 
   it("does not double a full stop a subject already ends on", () => {
-    expect(ne.composeBody({ title: "Query answered", resolved: { noun: "Query", label: "Why were you late?", party: null } }))
-      .toBe("Query answered: Why were you late?");
+    expect(ne.composeBody({ resolved: { noun: "Query", label: "Why were you late?", party: null } })).toBe("Why were you late?");
   });
 
-  it("falls back to the type and short id when nothing was resolved, as before", () => {
-    expect(ne.composeBody({ title: "New enquiry", entityRef: "contact_enquiry:87817c1a-0000-4000-8000-000000000000" }))
-      .toBe("New enquiry: Contact enquiry 87817c1a.");
+  it("says what kind of record it is when nothing was resolved, and never the start of its id", () => {
+    const ref = (type) => rl.fallbackRef(`${type}:87817c1a-0000-4000-8000-000000000000`);
+    expect(["cash_request", "treasury_transfer", "compliance_received", "some_new_thing"].map(ref))
+      .toEqual(["Payment request", "Treasury transfer", "Compliance document", "Some new thing"]);
+    // A number somebody would say aloud stays, a code does not.
+    expect([rl.fallbackRef("purchase_request:PR-1042"), rl.fallbackRef("mail_send_point:auth.invitation")]).toEqual(["Purchase request PR-1042", "Sending address"]);
   });
 
   it("carries no dash in any title or body, whatever the record says", () => {
@@ -259,7 +264,7 @@ describe("an employee answers a query", () => {
   it("keeps the generic line when the query cannot be read", () => {
     const out = ne.describeEvent(ne.NOTIFIABLE["hr_query.responded"], { entityRef: `hr_query:${ID}`, payload: {}, resolved: null });
     expect(out.title).toBe("An employee answered a query");
-    expect(out.body).toBe("An employee answered a query: Hr query 91ccc9ef.");
+    expect(out.body).toBeNull();
   });
 
   it("keeps the generic line when the employee has no name on record", () => {
@@ -269,12 +274,12 @@ describe("an employee answers a query", () => {
       resolved: { noun: "Query", label: "Late arrival", party: null, who: null },
     });
     expect(out.title).toBe("An employee answered a query");
-    expect(out.body).toBe("An employee answered a query: Late arrival.");
+    expect(out.body).toBe("Late arrival.");
   });
 
   it("falls back to the standard line when an entry's own wording throws", () => {
     const cfg = { title: "Thing happened", compose: () => { throw new Error("boom"); } };
-    expect(ne.describeEvent(cfg, { entityRef: null, payload: {}, resolved: null })).toEqual({ title: "Thing happened", body: "Thing happened." });
+    expect(ne.describeEvent(cfg, { entityRef: null, payload: {}, resolved: null })).toEqual({ title: "Thing happened", body: null });
   });
 
   it("tells the people who hold the module, with the name and the subject, end to end", async () => {
@@ -300,12 +305,12 @@ describe("an employee answers a query", () => {
     await ne.onEvent(c, { eventTypeKey: "hr_query.responded", moduleKey: "MOD-71", entityRef: `hr_query:${ID}` });
     expect(service.notifyMany.mock.calls[0][2]).toMatchObject({
       title: "An employee answered a query",
-      body: "An employee answered a query: Hr query 91ccc9ef.",
+      body: null,
     });
   });
 
   it("works with a connection that cannot query at all", async () => {
     await ne.onEvent(client, { eventTypeKey: "invoice.posted", moduleKey: "MOD-51", entityRef: `invoice:${ID}` });
-    expect(service.notifyMany.mock.calls[0][2].body).toBe("Invoice posted: Invoice 91ccc9ef.");
+    expect(service.notifyMany.mock.calls[0][2]).toMatchObject({ title: "Invoice posted", body: null });
   });
 });

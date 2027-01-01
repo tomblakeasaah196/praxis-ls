@@ -967,7 +967,26 @@ const REGISTRY = {
     card: (r) => ({ who: r.name, title: r.name, facts: [[["User", "Utilisateur"], r.name]] }),
   },
 
+  field_visibility: {
+    a: ["a hidden field", "un champ masqué", "le champ masqué"],
+    from: "field_visibility t JOIN role r ON r.role_id = t.role_id", pk: "t.field_visibility_id",
+    cols: { name: "r.name" },
+    card: (r) => ({ title: r.name, facts: [[["Role", "Rôle"], r.name]] }),
+  },
+
   /* ── fleet, documents, mail, support ────────────────────────────────────── */
+  email_connection: {
+    a: ["a mailbox", "une boîte aux lettres", "la boîte aux lettres"], f: true,
+    from: "email_connection t", pk: "t.email_connection_id",
+    cols: { address: "t.email_address::text" },
+    card: (r) => ({ title: r.address, facts: [[["Mailbox", "Boîte aux lettres"], r.address]] }),
+  },
+  mail_send_point: {
+    a: ["a sending address", "une adresse d'envoi", "l'adresse d'envoi"], f: true,
+    from: "mail_send_point t", pk: "t.send_point_key",
+    cols: { en: "t.label_en", fr: "t.label_fr" },
+    card: (r, k) => ({ title: k.lang === "fr" ? r.fr : r.en, facts: [[["What is sent", "Ce qui est envoyé"], k.lang === "fr" ? r.fr : r.en]] }),
+  },
   vehicle: {
     a: ["a vehicle", "un véhicule", "le véhicule"],
     from: "vehicle t", pk: "t.vehicle_id",

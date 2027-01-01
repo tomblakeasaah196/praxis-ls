@@ -119,9 +119,9 @@ test("reconciliation.reopened notifies the module audience like any allowlisted 
     title: "Reconciliation re-opened",
     priority: "HIGH",
   });
-  // The body is built from title + entityRef only — the emission passes no
-  // payload, so the reason re-opened it is in the audit, not in the body.
-  expect(service.notifyMany.mock.calls[0][2].body).toMatch(/Reconciliation re-opened/);
+  // The emission passes no payload, and this connection reads no record: the
+  // title says what happened, and it is not said again under itself.
+  expect(service.notifyMany.mock.calls[0][2]).toMatchObject({ title: "Reconciliation re-opened", body: null });
 });
 
 test("is best-effort: a producer failure is swallowed", async () => {

@@ -12,7 +12,7 @@
  *
  *   1. A CLIENT'S: the client's name and the file; its number once it has one.
  *   2. A PROSPECT'S: the company that asked, else the lead, and the request.
- *   3. NOBODY NAMED: nothing to say, so the caller keeps the short id.
+ *   3. NOBODY NAMED: nothing to say, so the caller says only what it is.
  *
  * Everything happens inside one transaction that is rolled back. Needs
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
@@ -112,7 +112,38 @@ d("a record with no number yet is named by who it is for (real Postgres)", () =>
     }
   });
 
-  test("nobody named: nothing to say, and the alert keeps the short id", async () => {
-    expect(await labels.resolve(c, `costing:${await costing({})}`)).toBeNull();
+  test("nobody named: nothing to say, and the alert says only what it is", async () => {
+    const bare = `costing:${await costing({})}`;
+    expect(await labels.resolve(c, bare)).toBeNull();
+    expect(labels.fallbackRef(bare)).toBe("Costing");
+  });
+
+  test("an alert written before the record had a number is read with it (APP-55)", async () => {
+    const repo = require("../../src/modules/notification/notification.repo");
+    const workspace = require("../../src/modules/dashboard/workspace/workspace.repo");
+    const other = (
+      await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1, $2, $3, 'OPEN') RETURNING dossier_id", [`G-${tag}`, ENTITY, client])
+    ).dossier_id;
+    const id = await costing({ on: other });
+    const code = String(id).slice(0, 8);
+    const user = (await one("INSERT INTO app_user (full_name, email, password_hash) VALUES ('Awa', $1, 'x') RETURNING user_id", [`u${tag}@example.test`])).user_id;
+    await c.query(
+      "INSERT INTO notification (user_id, event_type_key, title, body, title_fr, body_fr, entity_ref) VALUES ($1, 'approval.approved', 'Approved', $2, 'Approuvé', $3, $4)",
+      [user, `Your costing ${code} was approved.`, `Votre demande est approuvée\u00a0: costing ${code}.`, `costing:${id}`]);
+    const read = async () => [(await repo.mine(c, user, {}))[0], (await workspace.unread(c, user))[0]].map((r) => [r.body, r.body_fr]);
+    const draft = [`Your draft costing for Baobab ${tag}, G-${tag} was approved.`, "Votre demande est approuvée\u00a0: chiffrage."];
+    expect(await read()).toEqual([draft, draft]);
+    await numbered(id, `CST3-${tag}`);
+    const said = [`Your costing CST3-${tag}, Baobab ${tag} was approved.`, `Votre demande est approuvée\u00a0: chiffrage CST3-${tag}, Baobab ${tag}.`];
+    expect(await read()).toEqual([said, said]);
+  });
+
+  test("every kind of record an alert can name is read without a fault", async () => {
+    // A statement that fails is swallowed and the record goes unnamed, so each is run on its own.
+    for (const [type, entry] of Object.entries(labels.REGISTRY)) {
+      const sql = labels.buildSql(entry);
+      await expect(c.query(sql, [entry.key ? "auth.invitation" : "00000000-0000-4000-8000-000000000000"]).then(() => type)).resolves.toBe(type);
+    }
+    expect(await says("mail_send_point", "auth.invitation")).not.toMatch(/auth\.invitation/);
   });
 });

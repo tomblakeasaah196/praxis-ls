@@ -15,10 +15,12 @@
  *   party  "Acme Logistics"     the other half of it: a client, a supplier, a post
  *   who    "Aicha Ngono"        the person it is about, where there is one
  *
- * Anything it cannot say (an unlisted type, a deleted row, a draft with no
- * number yet, a database error) resolves to null and the caller keeps the old
- * "type + short id" line. A label is an enrichment: the notification must go out
- * whether or not this works.
+ * What it cannot say (a deleted row, a paper that names nobody yet, a database
+ * error) resolves to null and the caller says what kind of record it is
+ * (`kindOf`), never the start of its id: "Cash request 467b08f1" named nothing to
+ * the person who read it (APP-55). A label is an enrichment: the notification
+ * must go out whether or not this works. A type that is not listed here is read
+ * as the alert's email reads it (mail/records.js).
  *
  * WHY EVERY LOOKUP IS WRAPPED IN A SAVEPOINT. Event notifications are built on
  * the CALLER's transaction ("atomic with the change that triggered it"). In
@@ -84,6 +86,8 @@ const GOODS_RECEIVED = {
  *   unlabelled  optional, the noun of one that has no label yet: "Draft costing" for Acme
  *   party  optional, the other party
  *   who    optional, the person it concerns
+ *   label_fr  optional, the label in French, where it is a sentence the server keeps in both
+ *   key    its id is a word and not a UUID
  */
 const REGISTRY = {
   // Finance. `invoice` also holds credit notes.
@@ -218,10 +222,14 @@ const REGISTRY = {
   // Client portal
   client_request: {
     noun: "Client request",
-    from: "client_request t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    from:
+      "client_request t LEFT JOIN client_master c ON c.client_id = t.client_id LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id " +
+      "LEFT JOIN dictionary_ref dt ON dt.kind = 'DOCUMENT_TYPE' AND dt.code::text = t.doc_type_code",
     pk: "t.client_request_id",
-    label: "COALESCE(NULLIF(t.title, ''), t.doc_type_code)",
-    party: "c.name",
+    // A file nobody asked for has no title: it goes by the name of its type, never the type's code.
+    label: "COALESCE(NULLIF(t.title, ''), NULLIF(dt.name_en, ''))",
+    draft: "'from ' || NULLIF(c.name, '')",
+    party: "CASE WHEN COALESCE(NULLIF(t.title, ''), NULLIF(dt.name_en, '')) IS NULL THEN d.ref ELSE c.name END",
   },
   payment_proof: {
     noun: "Proof of payment",
@@ -422,6 +430,13 @@ const REGISTRY = {
     who: "NULLIF(t.full_name, '')",
   },
 
+  // What a role may not read: the role. The field is a code.
+  field_visibility: { noun: "Hidden field", from: `${ROLE} JOIN field_visibility fv ON fv.role_id = t.role_id`, pk: "fv.field_visibility_id", label: ROLE_NAME },
+  // A mailbox, by its address: who may read it is a matter for the watchers.
+  // What an address sends, by its name on the settings screen: its id is a code.
+  mail_send_point: { noun: "Sending address", from: "mail_send_point t", pk: "t.send_point_key", key: true, label: "t.label_en", label_fr: "t.label_fr" },
+  email_connection: { noun: "Mailbox", from: "email_connection t", pk: "t.email_connection_id", label: "t.email_address::text" },
+
   // Fleet. Written `incident:<id>`; the row is a fleet_incident.
   incident: {
     noun: "Incident",
@@ -458,7 +473,7 @@ function buildSql(entry) {
   return (
     `SELECT ${label}::text AS label, ` +
     `${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party, ` +
-    `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who${entry.unlabelled ? `, (${entry.label}) IS NULL AS unlabelled` : ""} ` +
+    `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who${entry.draft ? `, (${entry.label}) IS NULL AS unlabelled` : ""}${entry.label_fr ? `, (${entry.label_fr})::text AS label_fr` : ""} ` +
     (entry.unnumbered ? `, CASE WHEN (${entry.label}) IS NULL THEN ${entry.unnumbered.amount} END AS amount, ${entry.unnumbered.currency} AS currency ` : "") +
     `FROM ${entry.from} WHERE ${entry.pk} = $1 LIMIT 1`
   );
@@ -498,37 +513,66 @@ const clean = (v) => {
 };
 
 /**
- * The label of the record `entityRef` points at, or null.
- * @returns {Promise<{ noun: string, label: string, party: string|null, who: string|null } | null>}
+ * The label of the record `entityRef` points at, or null. `draft`: it has no
+ * number yet, so its label only makes sense after its noun ("for Acme").
+ * @returns {Promise<{ noun: string, label: string, party: string|null, who: string|null, draft?: true } | null>}
  */
 async function resolve(client, entityRef) {
   const parsed = parseRef(entityRef);
   if (!parsed) return null;
   const entry = REGISTRY[parsed.type];
-  if (!entry || !UUID.test(parsed.id)) return null;
+  if (!UUID.test(parsed.id) && !(entry && entry.key)) return null;
   if (!client || typeof client.query !== "function") return null;
+  if (!entry) return asItsEmailSays(client, entityRef);
   return guarded(client, async () => {
     const { rows } = await client.query(buildSql(entry), [parsed.id]);
     const row = rows && rows[0];
     const label = row ? clean(row.label) : null;
     if (!label) return null;
     return {
-      noun: row.unlabelled ? entry.unlabelled : entry.noun,
+      noun: (row.unlabelled && entry.unlabelled) || entry.noun,
       label,
       // How much, for a record that has no number to be told apart by.
       party: clean(row.party) || (Number(row.amount) > 0 ? moneyText(row.amount, row.currency) : null),
       who: clean(row.who),
+      ...(row.unlabelled ? { draft: true } : {}),
+      ...(clean(row.label_fr) ? { label_fr: clean(row.label_fr) } : {}),
     };
   });
 }
 
-/** "Invoice FA-2026-0012" style type and short id, for what cannot be resolved. */
-function fallbackRef(entityRef) {
-  const [type, id] = String(entityRef || "").split(":");
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A type only the emails know (mail/records.js): a cash count, a transfer, a loan, a tax declaration. */
+async function asItsEmailSays(client, entityRef) {
+  const records = require("./mail/records");
+  const record = await records.read(client, entityRef);
+  if (!record) return null;
+  const card = records.card(record, require("./mail/format").kit("en"));
+  const names = [card.reference, card.title, card.who, card.client].map(clean).filter((v, i, all) => v && all.indexOf(v) === i);
+  if (!names.length) return null;
+  return { noun: kindOf(entityRef), label: names[0], party: names[1] || null, who: clean(card.who) };
+}
+
+/** The kind of record, as its email names it: `{ a: ["a payment request", "une demande de décaissement", …], f }`, or null. */
+const nounOf = (entityRef) => require("./mail/records").nounOf(entityRef);
+
+/** What kind of record a reference points at, as a person says it: "Payment request". "" for no reference. */
+function kindOf(entityRef) {
+  const { type } = parseRef(entityRef) || { type: String(entityRef || "") };
   if (!type) return "";
-  const label = type.replace(/_/g, " ");
-  const shortId = id && id.length > 8 ? id.slice(0, 8) : id;
-  return shortId ? `${label} ${shortId}` : label;
+  if (REGISTRY[type]) return REGISTRY[type].noun;
+  const noun = nounOf(entityRef);
+  return capital(noun ? noun.a[0].replace(/^an? /, "") : type.replace(/_/g, " "));
+}
+
+/** A number somebody would say aloud ("PR-1042"), never an id or a code ("auth.invitation"). */
+const isNumber = (id) => /\d/.test(id) && /^[A-Z0-9]+([-/][A-Z0-9]+)*$/i.test(id) && !UUID.test(id) && !/^[0-9a-f]{8,}$/i.test(id);
+
+/** What is said of a record that cannot be read: its kind, with its number when the reference is one. Never its id. */
+function fallbackRef(entityRef) {
+  const parsed = parseRef(entityRef);
+  return [kindOf(entityRef), parsed && isNumber(parsed.id) ? parsed.id : ""].filter(Boolean).join(" ");
 }
 
 /** "FA-2026-0012, Acme Logistics": the record and its other party, no noun. */
@@ -537,4 +581,7 @@ function describe(resolved) {
   return resolved.party ? `${resolved.label}, ${resolved.party}` : resolved.label;
 }
 
-module.exports = { REGISTRY, UUID, parseRef, guarded, buildSql, resolve, fallbackRef, describe };
+/** The same where nothing before it says what the record is: "Payment request for Acme" until it has a number. */
+const named = (resolved) => (resolved && resolved.draft ? `${resolved.noun} ${describe(resolved)}` : describe(resolved));
+
+module.exports = { REGISTRY, UUID, parseRef, guarded, buildSql, resolve, kindOf, nounOf, fallbackRef, describe, named };

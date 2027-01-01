@@ -6,6 +6,7 @@
 
 const { IN_APPROVALS: newVersion } = require("../../costing/costing/costing.version.repo");
 const unnumbered = require("../../../shared/records/unnumbered-paper");
+const { reread } = require("../../../shared/notifications/plain-line");
 const { askedJoins, costedFor } = require("../../../shared/records/costed-for");
 const { REQUESTER_JOIN } = require("../../workflow/approval-facts");
 
@@ -269,11 +270,11 @@ async function refNumbers(c, refs) {
   return out;
 }
 
-const unread = (c, userId) =>
-  queryRows(
+const unread = async (c, userId) =>
+  reread(c, await queryRows(
     c,
     "SELECT * FROM notification WHERE user_id=$1 AND read_at IS NULL ORDER BY created_at DESC LIMIT 50",
     [userId],
-  );
+  ));
 
 module.exports = { approvals, unread, refNumbers, REF_NUMBER };
