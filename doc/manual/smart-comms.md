@@ -425,8 +425,8 @@ conversation. To bring a colleague into a call of two, press **Add Someone**: it
 Press **Leave** to go; the others keep talking.
 
 Whoever starts the call is its **Host**. **Host Options** has **Mute Everyone**, **Lock Microphones**,
-**Stop the Shared Screen** and **End for Everyone**. Press a person to mute them, to make them the host or
-to take them out of the call.
+**Stop the Shared Screen** and **End for Everyone**. The three dots of a person have **Mute**, **Make Host** and
+**Remove from Call**.
 
 On a computer, **Share Screen** shows the others one of these:
 
@@ -435,7 +435,8 @@ On a computer, **Share Screen** shows the others one of these:
 | **This Praxis Page** | The Praxis page you are on, as you work in it. The call and the messages you receive are never shown |
 | **Another Window** | Everything in the window you choose |
 
-A line says what you are sharing, with **Stop Sharing**. What is shown is never recorded.
+Some browsers can only show a window: **Share Screen** then asks you which one. A line says what you are
+sharing, with **Stop Sharing**. What is shown is never recorded.
 
 ### Review and Send a Call Summary {#sc-calls-summary}
 
@@ -484,7 +485,7 @@ after you sent a summary, **Post Updated Summary** sends a new one.
 | **When** | The day and time, such as `01 Dec 2026, 09:12` |
 | **Duration** | How long it lasted, such as `4 min 12 s`. Empty for a call nobody answered |
 | **Outcome** | **Ended**, **Missed**, **No answer**, **Declined**, **Cancelled**, **Busy**, **Connection lost**, **Connection failed**, **Could not connect**, **Ended at the time limit**, **Ended on hold** or **Became a group call** |
-| **Summary** | **Summary to Review** (yours to send), **Summary Sent**, **Update Available**, **Transcribing…**, **Not Recorded** or **Transcript Failed** |
+| **Summary** | **Summary to Review** (yours to send), **Summary Sent**, **Update Available**, **Transcribing…**, **Not Recorded** or **Transcript Failed**. For a group call, **Summary Ready** when you can read it, and **Transcript Incomplete** when part of it is missing |
 
 **Call Back**, at the end of the line of a missed call, calls that colleague. **Call Settings** opens your
 call settings ([Calls](#set-calls)), such as ringing on this device.
@@ -497,7 +498,7 @@ call settings ([Calls](#set-calls)), such as ringing on this device.
 | No answer | Nobody answered within a minute. | Try later, or write to them. |
 | Call declined | They declined the call. | Write to them. |
 | That person is on another call | Their line is busy. | Try again later. They read that you called. |
-| That person is not taking calls right now. Send them a message instead. | They turned on do not disturb, or it is their quiet hours. | Write to them. |
+| That person is not taking calls right now. Send them a message instead. | They turned on **Do not disturb**. | Write to them. |
 | You are already on a call | You have a call on, perhaps on another device. | End it first. |
 | Could not connect the call | The call could not be set up. | Check your connection and try again. |
 | Call ended: the connection was lost | The internet connection dropped. | Press **Call Back** in the conversation. |
@@ -620,12 +621,13 @@ elsewhere, finish it and send it.
 
 If a colleague opened or sent the same draft of a team mailbox, Praxis says who, and asks before you open
 it: **Open Anyway** or **Leave It**. When the draft was saved again in Outlook after you opened it here,
-press **Open Newer Version**. Once the email is sent, the draft moves to **Trash**, under **Old Drafts**.
+press **Open Newer Version**. Once the email is sent, a draft written elsewhere moves to **Trash**, under
+**Old Drafts**.
 
 #### When an Email Did Not Leave
 
-It stays in **Outbox**, marked **Did Not Send**, with the reason behind the ⓘ. Put the reason right and
-press **Send Again**.
+It stays in **Outbox**, marked **Did Not Send**, with the mail server's reason under it. Put it right and press
+**Send Again**.
 
 [Watch: writing a new email and searching](video:sc2-mail-and-setup@01:39)
 

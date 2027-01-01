@@ -133,8 +133,8 @@ Seules les personnes de cette liste peuvent accepter un devis ou signer un docum
 Le code qui sert à signer est envoyé à leur propre adresse e-mail.
 
 1. Ouvrez la fiche de la société, puis son onglet **Signatories** (« Signataires »).
-2. Appuyez sur **+ Add** (« + Ajouter »). **Copy From a Contact** (« Copier depuis un contact ») reprend le
-   contact de la société.
+2. Appuyez sur **+ Add** (« + Ajouter »). Sous **Copy From a Contact** (« Copier depuis un contact »), vous pouvez
+   choisir un contact pour reprendre ses coordonnées.
 3. Saisissez le **Full Name** (« Nom complet »), le **Role** (« Rôle ») et l'**Email** (« E-mail »), puis
    cochez sous **May Sign** (« Peut signer ») les documents que la personne peut signer.
 4. Appuyez sur **Add Signatory** (« Ajouter un signataire »).
@@ -383,8 +383,8 @@ ligne en haut montre où il en est : **Prepare** (« Préparer »), **Approve** 
 | **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. Les coûts comptés dans le chiffrage et non facturés au client y sont nommés, et ils diminuent la marge. |
 | **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. Il montre vos modifications avant l'enregistrement, et dit qu'elles ne sont pas encore enregistrées. |
 
-La liste des devis montre pour chacun sa société, sa demande, son total et son statut. Un devis s'affiche
-comme **Draft** (« Brouillon ») tant qu'il n'est pas approuvé : c'est à ce moment qu'il reçoit son numéro. Si
+La liste des devis montre pour chacun sa société, sa demande, son total et son statut. **Draft**
+(« Brouillon ») tient lieu de numéro tant qu'il n'est pas approuvé : c'est à ce moment qu'il en reçoit un. Si
 votre rôle voit les marges, elle montre aussi **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** sur chaque ligne, et leurs
 totaux au-dessus de la liste. Les totaux suivent la recherche et le statut choisis, une devise à la fois.
 
@@ -500,7 +500,8 @@ dans vos tâches. En TEST, aucun e-mail n'est envoyé et aucun lien client n'est
 Une fois le devis envoyé, **Send Again** (« Renvoyer ») envoie de nouveau le même devis. Les trois points,
 **Quotation actions** (« Actions sur le devis »), contiennent **Copy Link** (« Copier le lien »), **Views**
 (« Vues », quand le client l'a ouvert) et, en dernier, **Revoke Link** (« Révoquer le lien »), qui ferme le lien
-aussitôt.
+aussitôt. Copier le lien en crée un nouveau : après confirmation avec **Make New Link** (« Créer un nouveau
+lien »), celui déjà envoyé ne marche plus.
 
 Pour modifier un devis que le client a reçu, appuyez sur le cadenas ouvert, **Revise** (« Réviser »). Une copie
 s'ouvre comme version suivante, à faire approuver de nouveau. Le client garde la première jusqu'à ce que vous
@@ -541,8 +542,9 @@ autre motif.
 ### Demander au client de payer {#sales-quotations-pro-forma needs="MOD-27 edit"}
 
 1. Ouvrez un devis accepté et appuyez sur **Pro Forma** (« Facture pro forma »).
-2. Sous **The Client Pays Now** (« Le client paie maintenant »), dites ce qu'il faut demander maintenant : rien
-   pour l'instant, un pourcentage ou un montant.
+2. Sous **The Client Pays Now** (« Le client paie maintenant »), dites ce qu'il faut demander maintenant : un
+   pourcentage du total, un montant, tous les débours ou la totalité du prix. **To Be Discussed** (« À convenir »)
+   ne demande aucun montant pour l'instant.
 3. Appuyez sur **Save and Open the Pro Forma** (« Enregistrer et ouvrir la pro forma »). Vérifiez la page, puis
    envoyez-la depuis là.
 
@@ -569,7 +571,7 @@ La facture pro forma ne comptabilise rien. Pour demander une vraie facture d'aco
 | This quotation passed its last valid day before it was sent. Change Valid Until, then send it for approval again. | Il a été approuvé, puis il a attendu trop longtemps. | Changez **Valid Until** (« Valable jusqu'au »), puis appuyez sur **Send for Approval**. |
 | We have not signed this quotation yet. Sign it first, then send it to the client. | Votre entreprise signe ses documents, et celui-ci n'a pas de signature. | Appuyez sur **Sign**, ou demandez-le à l'approbateur. |
 | No unit price times 3 comes to this total, so it prints as 1. Type a unit price to change the total. | Le prix saisi pour la famille ne se divise pas par sa quantité. | Rien si 1 convient, ou saisissez un **Unit Price**. |
-| There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | La facture est établie en francs : il faut donc le taux le jour où le devis part. | Ajoutez le taux dans [Currencies](/master/currencies) (« Devises »). |
+| There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | La facture est établie en francs : il faut donc le taux avant que le devis parte en approbation. | Ajoutez le taux dans [Currencies](/master/currencies) (« Devises »). |
 | These services have different VAT. Type a price on each. | Un seul prix ne peut pas porter deux taux de TVA. | Ouvrez la famille et saisissez un **Unit Price** sur chaque prestation. |
 | This price does not cover what we pay for the client in this family. | Le prix saisi pour la famille est trop bas. | Saisissez un prix supérieur à ce que vous payez pour le client. |
 | Everything here is paid for the client, so it is billed at what it costs. | La famille n'a aucune prestation à laquelle donner un prix. | Pour changer ce qui est facturé, changez le coût de ses lignes. |
@@ -605,11 +607,11 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 
 | Élément | Ce qu'il signifie |
 |---|---|
-| **New** (« Nouveau ») | Demandée et pas encore commencée. |
+| **New** (« Nouvelles ») | Demandée, et personne ne l'a encore prise. |
 | **Due Today** (« Pour aujourd'hui ») et **Overdue** (« En retard ») | Attendue pour aujourd'hui, ou en retard. |
 | **Priced This Week** (« Chiffrées cette semaine ») | Renvoyées aux ventes cette semaine. |
-| **To Price** (« À chiffrer »), **Mine** (« Les miens »), **Priced** (« Chiffrée »), **All** (« Tous ») | Les vues : ce qui attend, les vôtres, celles qui sont faites, ou tout. |
-| **Requested** (« Demandé »), **Being Priced** (« En chiffrage »), **Sent Back** (« Renvoyé »), **Priced**, **Withdrawn** (« Retirée ») | Où en est chacune. **Sent Back** signifie qu'un approbateur demande de corriger son chiffrage. **Withdrawn** signifie que les ventes l'ont retirée, ou que la demande a été gagnée ou perdue avant. |
+| **To Price** (« À chiffrer »), **Mine** (« Les miennes »), **Priced** (« Chiffrées »), **All** (« Toutes ») | Les vues : ce qui attend, les vôtres, celles qui sont faites, ou tout. |
+| **Requested** (« Demandé »), **Being Priced** (« En chiffrage »), **Sent Back** (« Renvoyé »), **Priced** (« Chiffrée »), **Withdrawn** (« Retirée ») | Où en est chacune. **Sent Back** signifie qu'un approbateur demande de corriger son chiffrage. **Withdrawn** signifie que les ventes l'ont retirée, ou que la demande a été gagnée ou perdue avant. |
 
 ### Lire une demande {#sales-costing-read needs="MOD-46 view"}
 

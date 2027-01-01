@@ -127,7 +127,7 @@ Only the people listed here can accept a quotation or sign a paper online for th
 goes to their own email address.
 
 1. Open the company's record, then its **Signatories** tab.
-2. Press **+ Add**. **Copy From a Contact** fills in the company's contact.
+2. Press **+ Add**. Under **Copy From a Contact**, you can choose a contact to fill in their details.
 3. Enter the **Full Name**, the **Role** and the **Email**, and tick under **May Sign** the papers they may
    sign.
 4. Press **Add Signatory**.
@@ -349,8 +349,8 @@ where it is: **Prepare**, **Approve**, **Send**, **Client's Answer**, **Accepted
 | **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. The costs the costing counted and the client is not billed are named there and count against the margin. |
 | **Preview** | The pages the client receives, as they print, in the quotation's language. It shows your changes before you save them, and says they are not saved yet. |
 
-The list of quotations shows each one's company, request, total and status. A quotation reads **Draft**
-until it is approved: that is when it gets its number. If your role sees margins, it also
+The list of quotations shows each one's company, request, total and status. **Draft** stands in
+place of its number until it is approved: that is when it gets one. If your role sees margins, it also
 shows **Cost**, **Margin** and **Margin %** on each row, and their totals above the list. The totals follow the
 search and the status you pick, and count one currency at a time.
 
@@ -448,7 +448,8 @@ and no client link is made.
 
 Once it is sent, **Send Again** sends the same quotation again. The three dots, **Quotation actions**, have
 **Copy Link**, **Views** (when the client opened it) and, last, **Revoke Link**, which closes the link at
-once.
+once. Copying the link makes a new one: after you confirm with **Make New Link**, the link already sent stops
+working.
 
 To change a quotation the client has, press the open padlock, **Revise**. A copy opens as the next version,
 to be approved again. The client keeps the first one until you send the new one.
@@ -485,7 +486,8 @@ provider, the dates, a shipment postponed or cancelled, something missing or wro
 ### Ask the Client to Pay {#sales-quotations-pro-forma needs="MOD-27 edit"}
 
 1. Open an accepted quotation and press **Pro Forma**.
-2. Under **The Client Pays Now**, say what to ask for now: nothing yet, a percentage, or an amount.
+2. Under **The Client Pays Now**, say what to ask for now: a percentage of the total, an amount, all the
+   disbursements or the full total. **To Be Discussed** asks for no amount yet.
 3. Press **Save and Open the Pro Forma**. Check the page, then send it from there.
 
 The pro forma books nothing. To ask for a real deposit invoice, press **Ask for a Deposit** behind the three
@@ -510,7 +512,7 @@ dots, when your role may.
 | This quotation passed its last valid day before it was sent. Change Valid Until, then send it for approval again. | It was approved, then waited too long. | Change **Valid Until**, then press **Send for Approval**. |
 | We have not signed this quotation yet. Sign it first, then send it to the client. | Your company signs its papers, and this one has no signature. | Press **Sign**, or ask the approver to. |
 | No unit price times 3 comes to this total, so it prints as 1. Type a unit price to change the total. | The price you typed for the family does not divide by its quantity. | Nothing if 1 is right, or type a **Unit Price**. |
-| There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | The invoice is made in francs, so the rate is needed the day the quotation leaves. | Add the rate in [Currencies](/master/currencies). |
+| There is no USD rate on file. Add it in Master Data › Currencies before you send this quotation. | The invoice is made in francs, so the rate is needed before the quotation goes for approval. | Add the rate in [Currencies](/master/currencies). |
 | These services have different VAT. Type a price on each. | One price cannot carry two rates of VAT. | Open the family and type a **Unit Price** on each service. |
 | This price does not cover what we pay for the client in this family. | The price typed for the family is too low. | Type a price above what you pay for the client. |
 | Everything here is paid for the client, so it is billed at what it costs. | The family has no service to put a price on. | To change what is billed, change the cost of its lines. |
@@ -545,7 +547,7 @@ Operations' side: the requests Sales asked to price, before any operations file 
 
 | What you see | What it means |
 |---|---|
-| **New** | Asked for and not started. |
+| **New** | Asked for, and nobody has it yet. |
 | **Due Today** and **Overdue** | Asked for by today, or late. |
 | **Priced This Week** | Sent back to Sales this week. |
 | **To Price**, **Mine**, **Priced**, **All** | The views: what is waiting, yours, done, or everything. |

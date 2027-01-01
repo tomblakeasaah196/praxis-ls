@@ -450,8 +450,8 @@ d'attente.
 ### Les appels de groupe et le partage d'écran {#sc-calls-group}
 
 Ces deux possibilités sont désactivées tant que le support Praxis ne les active pas pour votre entreprise.
-D'ici là, aucun téléphone ne s'affiche en haut d'un groupe, et un appel n'a ni **Add Someone** (« Ajouter une
-personne ») ni **Share Screen** (« Partager l'écran »).
+D'ici là, aucun téléphone ne s'affiche en haut d'un groupe, et un appel n'a ni **Add Someone** (« Ajouter
+quelqu'un ») ni **Share Screen** (« Partager l'écran »).
 
 Quand elles sont activées, un appel réunit jusqu'à huit personnes :
 
@@ -470,8 +470,8 @@ autres continuent de parler.
 La personne qui lance l'appel en est l'organisateur, **Host** (« Organisateur »). **Host Options** (« Options de
 l'organisateur ») propose **Mute Everyone** (« Couper tous les micros »), **Lock Microphones** (« Verrouiller
 les micros »), **Stop the Shared Screen** (« Arrêter le partage ») et **End for Everyone** (« Terminer pour
-tous »). Appuyez sur une personne pour couper son micro, pour en faire l'organisateur ou pour la retirer de
-l'appel.
+tous »). Les trois points d'une personne proposent **Mute** (« Couper le micro »), **Make Host** (« Nommer
+organisateur ») et **Remove from Call** (« Retirer de l'appel »).
 
 Sur un ordinateur, **Share Screen** montre aux autres l'un de ces choix :
 
@@ -480,8 +480,9 @@ Sur un ordinateur, **Share Screen** montre aux autres l'un de ces choix :
 | **This Praxis Page** (« Cette page Praxis ») | La page de Praxis où vous êtes, pendant que vous y travaillez. L'appel et les messages que vous recevez ne sont jamais montrés |
 | **Another Window** (« Une autre fenêtre ») | Tout ce qui est dans la fenêtre que vous choisissez |
 
-Une ligne dit ce que vous partagez, avec **Stop Sharing** (« Ne plus partager »). Ce qui est montré n'est
-jamais enregistré.
+Certains navigateurs ne peuvent montrer qu'une fenêtre : **Share Screen** vous demande alors laquelle. Une ligne
+dit ce que vous partagez, avec **Stop Sharing** (« Arrêter le partage »). Ce qui est montré n'est jamais
+enregistré.
 
 ### Relire et envoyer un résumé d'appel {#sc-calls-summary}
 
@@ -492,7 +493,7 @@ est informée.
 
 Un résumé attend la personne qui a appelé quand des minutes n'ont pas pu être transcrites, ou quand votre
 entreprise a choisi de faire vérifier chaque résumé d'abord. Il s'affiche dans une carte au-dessus de la
-zone de saisie, **Call Summary: Review & Send** (« Résumé d'appel : relire et envoyer ») :
+zone de saisie, **Call Summary: Review & Send** (« Résumé d'appel à relire ») :
 
 | Bouton | Ce qu'il fait |
 |---|---|
@@ -503,7 +504,7 @@ zone de saisie, **Call Summary: Review & Send** (« Résumé d'appel : relire et
 Pour vérifier un résumé et l'envoyer :
 
 1. Dans la conversation, appuyez sur **Review & Send** (« Relire et envoyer ») dans **Call Summary: Review &
-   Send** (« Résumé d'appel : relire et envoyer »). Ou ouvrez l'appel dans
+   Send** (« Résumé d'appel à relire »). Ou ouvrez l'appel dans
    [Smart Comms · Calls](/comms/calls). ![La fiche d'un appel, avec son résumé à relire](shot:sc-call-record)
 2. Lisez et corrigez le **Summary** (« Résumé »).
 3. Pour l'avoir dans l'autre langue, appuyez sur **English** (« Anglais ») ou **French** (« Français ») à côté
@@ -536,7 +537,7 @@ jour ») en envoie un nouveau.
 | **When** (« Date ») | Le jour et l'heure, par exemple `01 Dec 2026, 09:12` (« 01 déc. 2026, 09:12 ») |
 | **Duration** (« Durée ») | La durée de l'appel, par exemple `4 min 12 s`. Vide pour un appel resté sans réponse |
 | **Outcome** (« Résultat ») | **Ended** (« Terminé »), **Missed** (« Manqué »), **No answer** (« Sans réponse »), **Declined** (« Refusé »), **Cancelled** (« Annulé »), **Busy** (« Ligne occupée »), **Connection lost** (« Connexion perdue »), **Connection failed** (« Échec de la connexion »), **Could not connect** (« Connexion impossible »), **Ended at the time limit** (« Terminé à la limite de durée »), **Ended on hold** (« Terminé en attente ») ou **Became a group call** (« Devenu un appel de groupe ») |
-| **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Non enregistré ») ou **Transcript Failed** (« Transcription échouée ») |
+| **Summary** (« Résumé ») | **Summary to Review** (« Résumé à relire »), à vous de l'envoyer ; **Summary Sent** (« Résumé envoyé »), **Update Available** (« Mise à jour disponible »), **Transcribing…** (« Transcription… »), **Not Recorded** (« Appel non enregistré ») ou **Transcript Failed** (« Transcription échouée »). Pour un appel de groupe, **Summary Ready** (« Résumé prêt ») quand vous pouvez le lire, et **Transcript Incomplete** (« Transcription incomplète ») quand il en manque une partie |
 
 **Call Back** (« Rappeler »), au bout de la ligne d'un appel manqué, appelle ce collègue. **Call Settings**
 (« Paramètres des appels ») ouvre vos réglages d'appel ([Appels](#set-calls)), par exemple la sonnerie sur cet
@@ -550,7 +551,7 @@ appareil.
 | No answer (« Sans réponse ») | Personne n'a répondu dans la minute. | Réessayez plus tard, ou écrivez-lui. |
 | Call declined (« Appel refusé ») | Votre collègue a refusé l'appel. | Écrivez-lui. |
 | That person is on another call (« Cette personne est sur un autre appel ») | Sa ligne est occupée. | Réessayez plus tard. Votre collègue lira que vous avez appelé. |
-| That person is not taking calls right now. Send them a message instead. (« Cette personne ne prend pas d'appels en ce moment. Envoyez-lui plutôt un message. ») | Elle a activé « ne pas déranger », ou ce sont ses heures calmes. | Écrivez-lui. |
+| That person is not taking calls right now. Send them a message instead. (« Cette personne ne prend pas d'appels en ce moment. Envoyez-lui plutôt un message. ») | Elle a activé **Do not disturb** (« Ne pas déranger »). | Écrivez-lui. |
 | You are already on a call (« Vous êtes déjà en appel ») | Vous avez un appel en cours, peut-être sur un autre appareil. | Terminez-le d'abord. |
 | Could not connect the call (« Impossible d'établir l'appel ») | L'appel n'a pas pu être établi. | Vérifiez votre connexion et réessayez. |
 | Call ended: the connection was lost (« Appel terminé : la connexion a été perdue ») | La connexion internet a été coupée. | Appuyez sur **Call Back** (« Rappeler ») dans la conversation. |
@@ -686,13 +687,13 @@ envoyez-le.
 Si un collègue a ouvert ou envoyé le même brouillon d'une boîte d'équipe, Praxis dit qui, et vous demande
 avant de l'ouvrir : **Open Anyway** (« Ouvrir quand même ») ou **Leave It** (« Laisser tel quel »). Quand le
 brouillon a été enregistré de nouveau dans Outlook après que vous l'avez ouvert ici, appuyez sur **Open Newer
-Version** (« Ouvrir la version récente »). Une fois l'e-mail envoyé, le brouillon passe dans **Trash**
+Version** (« Ouvrir la version récente »). Une fois l'e-mail envoyé, un brouillon écrit ailleurs passe dans **Trash**
 (« Corbeille »), sous **Old Drafts** (« Anciens brouillons »).
 
 #### Quand un e-mail n'est pas parti
 
-Il reste dans **Outbox**, avec la mention **Did Not Send** (« Non envoyé ») et la raison derrière le ⓘ.
-Corrigez la raison et appuyez sur **Send Again** (« Renvoyer »).
+Il reste dans **Outbox**, avec la mention **Did Not Send** (« Non envoyé ») et, en dessous, la raison du
+serveur de messagerie. Corrigez-la et appuyez sur **Send Again** (« Renvoyer »).
 
 [Vidéo : écrire un nouvel e-mail et chercher](video:sc2-mail-and-setup@01:39)
 
