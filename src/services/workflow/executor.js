@@ -547,7 +547,8 @@ async function logDecision(client, { task, status, actor, note, override }) {
 /**
  * Record a decision on a task and advance. Returns one of:
  *   { completed: true, approved: false }        — rejected
- *   { advanced: true, task }                    — next step opened
+ *   { advanced: true, task, step }              — next step opened; `step` says
+ *                                                 which one this was: { n, of, next }
  *   { completed: true, approved: true }         — final step cleared → caller posts
  *
  * `actor` is `{ user_id, role_ids, is_ceo, scope_ids }` — role_ids and is_ceo come
@@ -663,7 +664,13 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
     nextRoleId: opened.task ? opened.task.assigned_role_id : null,
     nextUserId: opened.task ? opened.task.assigned_user_id : null,
   });
-  return { advanced: true, task: opened.task, step_seq: opened.step.step_seq, ceo_override: override === true };
+  // Counted as the reader counts them: the steps this amount goes through.
+  const order = applicableSteps(steps, task.amount_xaf).map((s) => s.step_seq);
+  const at = (seq) => order.indexOf(seq) + 1;
+  return {
+    advanced: true, task: opened.task, step_seq: opened.step.step_seq, ceo_override: override === true,
+    step: { n: at(afterSeq), of: order.length, next: at(opened.step.step_seq) },
+  };
 }
 
 /**

@@ -6,7 +6,8 @@
  * each row, and their totals under the filters above the list (owner,
  * 23/12/2026); the server sends neither to anyone else. Chips: All, Draft, Sent, Accepted, Declined, Expired. One
  * button, New Quotation (the templates screen was retired with the Full
- * Proposal, 17/12/2026). Paged and searched on the server.
+ * Proposal, 17/12/2026). Paged and searched on the server; the search, the
+ * status and the page are in the address, where Back finds them.
  *
  * A row opens the editor at /sales/quotations/<id>. An old `?focus=<id>` link
  * (a notification, an email, the AI) goes there too.
@@ -20,11 +21,11 @@ import * as React from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Chips } from "@/components/ui/chips";
 import { Pill } from "@/components/ui/pill";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
+import { SearchField } from "@/components/ui/search-field";
 import { SearchSelect } from "@/components/ui/search-select";
 import { AccessLink } from "@/components/ui/access-link";
 import { ListPage } from "@/components/list-page";
@@ -35,6 +36,8 @@ import { useCan } from "@/lib/route-access";
 import { tenant } from "@/lib/api-client";
 import { dateFmt, money } from "@/lib/format";
 import { useListOrder } from "@/lib/list-order";
+import { useListFilters } from "@/lib/use-list-filters";
+import { PAGE_PARAM, pageOf } from "@/lib/use-register";
 import { useResource } from "@/lib/use-resource";
 import { listQuotationPage, quotationHref, type QuotationListRow } from "@/lib/quotation-api";
 import { stageLabel } from "@/lib/lead-api";
@@ -87,24 +90,24 @@ function QuotationsList() {
       },
       { replace: true },
     );
-  const [status, setStatus] = React.useState("");
-  const [q, setQ] = React.useState("");
-  const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
+  const find = useListFilters(["status"]);
+  const { status, q } = find.asked;
+  const page = pageOf(params);
+  const setPage = (to: number) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (to) p.set(PAGE_PARAM, String(to + 1));
+        else p.delete(PAGE_PARAM);
+        return p;
+      },
+      { replace: true },
+    );
   const [creating, setCreating] = React.useState(false);
   const [currency, setCurrency] = React.useState<string | null>(null);
 
-  // The search reaches the server once typing pauses.
-  React.useEffect(() => {
-    const t = window.setTimeout(() => {
-      setTerm(q);
-      setPage(0);
-    }, 250);
-    return () => window.clearTimeout(t);
-  }, [q]);
-
   const { sort, ...order } = useListOrder("/quotations", "-created_at", { restart: () => setPage(0) });
-  const res = useResource(() => listQuotationPage({ status, q: term, sort, offset: page * PAGE, limit: PAGE }), [status, term, sort, page]);
+  const res = useResource(() => listQuotationPage({ status, q, sort, offset: page * PAGE, limit: PAGE }), [status, q, sort, page]);
   const data = res.data;
   const moneyVisible = data?.moneyVisible !== false;
   // Euros and francs are never added together: one currency's totals at a time.
@@ -137,7 +140,6 @@ function QuotationsList() {
     { key: "valid_until", label: tr("Valid Until"), sort: "valid_until", sortAs: "due", render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "") },
   ];
 
-  const filtered = Boolean(status || term);
   const newButton = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New Quotation")}</Button> : null;
 
   return (
@@ -154,15 +156,12 @@ function QuotationsList() {
       tabs={<HubTabs />}
       toolbar={
         <div className="flex flex-wrap items-center gap-3">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Number, company or request")} aria-label={tr("Search quotations")} className="max-w-xs" />
+          <SearchField {...find.search} label={tr("Search quotations")} placeholder={tr("Number, company or request")} className="sm:max-w-xs" />
           <Chips
             label={tr("Filter quotations by status")}
             value={status}
             options={STATUS_CHIPS.map((c) => ({ value: c.value, label: tr(c.label) }))}
-            onChange={(v) => {
-              setStatus(v);
-              setPage(0);
-            }}
+            onChange={(v) => find.set("status", v)}
           />
           {shownTotals && <CurrencyPicker value={shownTotals.currency} options={totals.map((t) => t.currency)} onChange={setCurrency} />}
         </div>
@@ -185,18 +184,12 @@ function QuotationsList() {
       emptyFiltered={{
         title: tr("No quotations match"),
         action: (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setStatus("");
-              setQ("");
-            }}
-          >
+          <Button variant="outline" onClick={find.clear}>
             {tr("Clear Filters")}
           </Button>
         ),
       }}
-      filtered={filtered}
+      filtered={find.narrowed}
       pagination={data ? { page, pageSize: PAGE, total: data.total, hasMore: (page + 1) * PAGE < data.total, onPageChange: setPage } : undefined}
     >
       <NewQuotationDialog open={creating} onClose={() => setCreating(false)} />
