@@ -20,6 +20,12 @@
 import { test, expect, type Page } from "@playwright/test";
 import { seedSession, fakeApi } from "./fixtures";
 
+// The whole browser, not the "headless shell" Playwright runs by default: that
+// one cannot search. `window.find` answers no in it on a page of one sentence,
+// so the search below said that no word could be found (01/01/2027). Both come
+// with `playwright install chromium`.
+test.use({ channel: "chromium" });
+
 const PAGES = 6;
 const LINES = 30;
 const ACROSS = 10;
@@ -104,8 +110,9 @@ test.describe("the words of a document on screen", () => {
     const last = wordsOn(page, 1).getByText(word(1, 3, 4), { exact: true });
     await expect(last).toBeAttached();
 
-    // Ctrl+F is the browser's own; this is the same search.
+    // Ctrl+F is the browser's own; this is the same search. A word that is on no page says that it can answer no.
     const find = (what: string) => page.evaluate((w) => (window as unknown as { find: (s: string) => boolean }).find(w), what);
+    expect(await find("no such word")).toBe(false);
     expect(await find(word(1, 7, 2))).toBe(true);
     expect(await page.evaluate(() => String(getSelection()))).toBe(word(1, 7, 2));
 
