@@ -122,16 +122,40 @@ describe("G1 — the phone first, on a computer without fingerprint or face", ()
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("on a computer WITH fingerprint, a cancel is a no — no code is sent", async () => {
+  const cancelHere = async () => {
     platform = true;
     assertion.mockRejectedValueOnce(Object.assign(new Error("cancelled"), { name: "NotAllowedError" }));
     const user = userEvent.setup();
     const onResult = vi.fn();
     render(<Harness onResult={onResult} />);
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(onResult).toHaveBeenCalledWith(null));
+    expect(await screen.findByRole("dialog", { name: "Not Signed Yet" })).toBeInTheDocument();
     expect(assertion).toHaveBeenCalledWith(expect.anything(), { preferPhone: false });
+    return { user, onResult };
+  };
+
+  it("on a computer WITH fingerprint, a cancel signs nothing and sends no code: closing is the no", async () => {
+    const { user, onResult } = await cancelHere();
+    expect(onResult).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(null));
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("after a cancel, the fingerprint can be tried again", async () => {
+    const { user, onResult } = await cancelHere();
+    await user.click(screen.getByRole("button", { name: "Try Again" }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith({ passkey: PASSKEY }));
+  });
+
+  it("after a cancel, the password signs, and the emailed code is one press further", async () => {
+    const { user, onResult } = await cancelHere();
+    await user.click(screen.getByRole("button", { name: "Use My Password" }));
+    expect(await screen.findByRole("dialog", { name: "Confirm With Your Password" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Email me a code" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Password"), "a-password");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith({ password: "a-password" }));
   });
 });
 
