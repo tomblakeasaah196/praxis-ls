@@ -90,7 +90,7 @@ export const setMark = (
   onProgress?: (p: number) => void,
   signal?: AbortSignal,
 ) =>
-  uploadFile<{ data: Mark }>(`/tenant/my-signature/marks/${kind}`, file, {
+  uploadFile<Mark>(`/tenant/my-signature/marks/${kind}`, file, {
     fields: kind === "signature" ? { proof, source } : { proof },
     onProgress,
     signal,
@@ -117,7 +117,7 @@ export const setSeal = (
   onProgress?: (p: number) => void,
   signal?: AbortSignal,
 ) =>
-  uploadFile<{ data: unknown }>(`/tenant/my-signature/seals/${entityId}`, file, {
+  uploadFile<unknown>(`/tenant/my-signature/seals/${entityId}`, file, {
     fields: { proof },
     onProgress,
     signal,
@@ -130,12 +130,11 @@ export type SealPreview = { image: string; background_removed: boolean };
  * The seal as it will be saved, without saving it: the server runs the same
  * background removal it runs on Save and returns the result. No proof, nothing
  * stored. Sent through the upload path like the save, so the bytes previewed
- * are the bytes that will be sent.
+ * are the bytes that will be sent. `uploadFile` has already opened the server's
+ * `{ data }`, as `tenant` does.
  */
 export const previewSeal = (entityId: string, file: File, signal?: AbortSignal) =>
-  uploadFile<{ data: SealPreview }>(`/tenant/my-signature/seals/${entityId}/preview`, file, { signal }).then(
-    (r) => r.data,
-  );
+  uploadFile<SealPreview>(`/tenant/my-signature/seals/${entityId}/preview`, file, { signal });
 
 /**
  * Seal rules (`signature_policy.stamp_defaults`): per document type, whether it
