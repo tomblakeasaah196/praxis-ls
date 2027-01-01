@@ -137,6 +137,7 @@ const COPY = {
     declineReason: "Motif du refus",
     declineNote: "Précision (facultatif)",
     declineConfirm: "Confirmer le refus",
+    declineCheck: "Pour refuser, nous vérifions que c'est bien vous, comme pour une signature.",
     cancel: "Annuler",
     done: "Signé. Merci.",
     doneNote:
@@ -192,6 +193,7 @@ const COPY = {
     declineReason: "Reason",
     declineNote: "Anything to add (optional)",
     declineConfirm: "Confirm decline",
+    declineCheck: "To refuse, we check it is you, as for a signature.",
     cancel: "Cancel",
     done: "Signed. Thank you.",
     doneNote:
@@ -274,6 +276,9 @@ export function SignPage() {
   const [declining, setDeclining] = React.useState(false);
   const [declineReason, setDeclineReason] = React.useState("");
   const [declineNote, setDeclineNote] = React.useState("");
+  /** Where the code that refuses went (SIG-30), and that code: never the one that signs. */
+  const [declineSentTo, setDeclineSentTo] = React.useState("");
+  const [declineCode, setDeclineCode] = React.useState("");
 
   const brand = useBranding();
   // Only what the reader chose. With no choice the API answers in the signer's
@@ -381,11 +386,20 @@ export function SignPage() {
       setOutcome("SIGNED");
     });
 
+  const sendDeclineCode = () =>
+    act(async () => {
+      const out = await tenant<{ sent_to: string }>(`/public/sign/${encodeURIComponent(token)}/otp`, {
+        method: "POST", body: { lang, full_name: name.trim(), purpose: "decline" }, auth: false,
+      });
+      setDeclineCode("");
+      setDeclineSentTo(out.sent_to);
+    });
+
   const decline = () =>
     act(async () => {
       await tenant(`/public/sign/${encodeURIComponent(token)}/decline`, {
         method: "POST",
-        body: { reason_code: declineReason, note: declineNote || undefined, lang },
+        body: { reason_code: declineReason, note: declineNote || undefined, full_name: name.trim(), code: declineCode, lang },
         auth: false,
       });
       setOutcome("DECLINED");
@@ -614,9 +628,35 @@ export function SignPage() {
           <Field label={c.declineNote}>
             <Input value={declineNote} onChange={(e) => setDeclineNote(e.target.value)} maxLength={400} />
           </Field>
-          <div className="flex gap-3">
-            <Button variant="destructive" onClick={decline} loading={busy} disabled={!declineReason || busy}>
-              {c.declineConfirm}
+          {/* The link is in every mailbox in copy too: refusing is proved as signing is (SIG-30). */}
+          <Field label={c.nameLabel} hint={c.declineCheck}>
+            <Input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setDeclineSentTo("");
+              }}
+              maxLength={200}
+            />
+          </Field>
+          {declineSentTo ? (
+            <>
+              <p className="text-sm">
+                {c.codeSent} <span className="font-mono">{declineSentTo}</span>
+              </p>
+              <Field label={c.codeLabel}>
+                <OtpInput value={declineCode} onChange={setDeclineCode} />
+              </Field>
+            </>
+          ) : null}
+          <div className="flex flex-wrap gap-3">
+            {declineSentTo ? (
+              <Button variant="destructive" onClick={decline} loading={busy} disabled={!declineReason || declineCode.length !== 6 || busy}>
+                {c.declineConfirm}
+              </Button>
+            ) : null}
+            <Button variant={declineSentTo ? "outline" : "default"} onClick={sendDeclineCode} loading={busy} disabled={!declineReason || name.trim().length < 2 || busy}>
+              {declineSentTo ? c.resend : c.sendCode}
             </Button>
             <Button variant="ghost" onClick={() => setDeclining(false)}>{c.cancel}</Button>
           </div>

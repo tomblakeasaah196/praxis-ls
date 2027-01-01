@@ -313,6 +313,24 @@ describe("Approval Chains", () => {
       await screen.findByText(/From now on, Cash request raised goes through with nobody checking it/),
     ).toBeInTheDocument();
   });
+
+  it("asks the same when the chain is switched off in its own window, and keeps it on when the answer is no", async () => {
+    afterwards("ASKED");
+    const user = userEvent.setup();
+    view();
+    await user.click((await screen.findAllByText("Payment request"))[0]);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("switch", { name: "Chain On" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    const asked = (await screen.findByText("Use no chain for Payment request?")).closest<HTMLElement>("[role=dialog]")!;
+    expect(within(asked).getByText(/Whoever may approve the record in its register is asked instead/)).toBeInTheDocument();
+    await user.click(within(asked).getByRole("button", { name: "Keep It" }));
+    expect(tenant).not.toHaveBeenCalledWith("/workflows/w1", expect.anything());
+
+    await user.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    await user.click(await screen.findByRole("button", { name: "Use No Chain" }));
+    await waitFor(() => expect(tenant).toHaveBeenCalledWith("/workflows/w1", expect.objectContaining({ body: { is_active: false } })));
+  });
 });
 
 /** A role Praxis ships, and one this company gave the same name: only one of them has the people. */

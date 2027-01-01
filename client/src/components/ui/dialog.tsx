@@ -45,6 +45,7 @@
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { guardBack } from "@/lib/back-guard";
 import { fromNotice } from "@/lib/overlay";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
@@ -184,9 +185,37 @@ export function Dialog({
   // A save that was under way may close the window behind the question.
   React.useEffect(() => { if (!open) setAsking(false); }, [open]);
   // The three ways out that are easy to take by accident all come through here.
+  const unsaved = () => dirty ?? isTyped();
   const leave = () => {
-    if (dirty ?? isTyped()) setAsking(true);
+    if (unsaved()) setAsking(true);
     else onClose();
+  };
+  // And the fourth, which takes the page behind the window too: the Back arrow.
+  const unsavedRef = React.useRef(unsaved);
+  unsavedRef.current = unsaved;
+  const answerBack = React.useRef<((leave: boolean) => void) | null>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const release = guardBack({
+      unsaved: () => unsavedRef.current(),
+      ask: () =>
+        new Promise((answer) => {
+          answerBack.current = answer;
+          setAsking(true);
+        }),
+    });
+    return () => {
+      release();
+      answerBack.current?.(false);
+      answerBack.current = null;
+    };
+  }, [open]);
+  const answer = (yes: boolean) => {
+    const back = answerBack.current;
+    answerBack.current = null;
+    setAsking(false);
+    if (back) back(yes);
+    else if (yes) onClose();
   };
 
   return (
@@ -336,11 +365,8 @@ export function Dialog({
         body={tr("What you have entered in this window is not saved yet.")}
         confirmLabel={tr("Close Without Saving")}
         cancelLabel={tr("Keep Editing")}
-        onClose={() => setAsking(false)}
-        onConfirm={() => {
-          setAsking(false);
-          onClose();
-        }}
+        onClose={() => answer(false)}
+        onConfirm={() => answer(true)}
       />
     )}
     </TypedWindowProvider>

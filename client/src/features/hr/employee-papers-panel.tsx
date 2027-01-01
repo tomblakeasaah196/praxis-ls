@@ -500,7 +500,7 @@ function RequestForm({ employeeId, papers, options, onClose, onSent }: RequestPr
         <Field label={tr("Send By")}>
           <DateField value={dueOn} onChange={setDueOn} min={new Date().toISOString().slice(0, 10)} />
         </Field>
-        <EmailWindowFields email={email} refs={`employee:${employeeId}`} to={options.to ? true : "optional"} disabled={busy} />
+        <EmailWindowFields email={email} refs={`employee:${employeeId}`} to={options.to ? true : "optional"} disabled={busy} copiesHint={tr("People in copy open the same link and can send papers too.")} />
         <Field label={tr("Message")}>
           <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={tr("Optional")} />
         </Field>

@@ -251,11 +251,11 @@ async function download(c, { token, language = null, ip = null, ua = "" }) {
   return { buffer: out.buffer, filename: out.name };
 }
 
-/** The person accepting, as the signature programme sees them: their name, the address it was sent to. */
+/** The person answering, as the signature programme sees them: their name, the address it was sent to. */
 async function signerOf(c, row, { fullName }) {
   const email = await recipientOf(c, row);
-  if (!email) throw new AppError("ESIGN_UNAVAILABLE", "This quotation cannot be accepted online. Reply to the email it came with.", 409);
-  return { email, full_name: String(fullName).trim().slice(0, 200), portal_user_id: null };
+  if (!email) throw new AppError("ESIGN_UNAVAILABLE", "This quotation cannot be answered online. Reply to the email it came with.", 409);
+  return { email, full_name: String(fullName || "").trim().slice(0, 200), portal_user_id: null };
 }
 
 /** Accept, step 1: name and role, and the code emailed to that person's own address, when they may sign (SIG-23). */
@@ -341,19 +341,37 @@ async function shipment(c, { token, answers }) {
   return { saved: out.saved };
 }
 
-/** Decline with a reason from the controlled list; an open signing request is declined with it. */
-async function decline(c, { token, reasonCode, note = null, lang = "en" }) {
+/**
+ * Decline, step 1: who refuses, and the code emailed to them (SIG-30). The link
+ * is also in the mailbox of everybody in copy, and one of them refused a paper
+ * in the client's name: the code goes to somebody on the list, or to the
+ * address the quotation was sent to.
+ */
+async function startDecline(c, { token, fullName, lang = "en", tenantName = "" }) {
+  const row = await resolve(c, token);
+  assertAnswerable(row);
+  const me = await signerOf(c, row, { fullName });
+  const out = await kit().startDecline(c, {
+    row, id: row.quotation_id, me, lang: langOf(lang), tenantName, sourceRef: `quotation_sent_to:${row.quotation_id}`,
+  });
+  await audit(c, { actorUserId: null, action: "quotation.decline_started", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id), after: { by_name: me.full_name } });
+  return out;
+}
+
+/** Decline, step 2: the code, with a reason from the controlled list. The signing request is declined with it. */
+async function decline(c, { token, reasonCode, note = null, fullName = null, code = null, ip = null, userAgent = null, lang = "en" }) {
   const row = await resolve(c, token);
   assertAnswerable(row);
   const chosen = await chosenReason(c, reasonCode);
-  const email = await recipientOf(c, row);
-  if (email) await kit().declineOpen(c, { id: row.quotation_id, me: { email }, reasonCode, note, lang: langOf(lang) });
+  const by = await kit().decline(c, {
+    row, id: row.quotation_id, me: await signerOf(c, row, { fullName }), code, reasonCode, note, ip, userAgent, lang: langOf(lang),
+  });
   const reason = `${langOf(lang) === "fr" ? chosen.label_fr : chosen.label_en}${note ? `: ${String(note).slice(0, 400)}` : ""}`;
-  await quotationService.decline(c, { id: row.quotation_id, reasonCode, reason, by: { name: null, email }, via: "LINK" });
+  await quotationService.decline(c, { id: row.quotation_id, reasonCode, reason, by, via: "LINK" });
   return { declined: true };
 }
 
 module.exports = {
-  resolve, peek, open, sheet, download, startAccept, resendCode, completeAccept, confirmAccept, decline, shipment,
+  resolve, peek, open, sheet, download, startAccept, resendCode, completeAccept, confirmAccept, startDecline, decline, shipment,
   recipientOf, visitorHash, shownStatus,
 };

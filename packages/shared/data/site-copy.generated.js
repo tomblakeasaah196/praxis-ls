@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1331 keys in 41 sections.
+ * 1328 keys in 41 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -837,10 +837,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.declined","quotation","Declined","Declined. The team will be in touch.","Refusé. L’équipe va vous recontacter."],
   ["site.quotation.expired","quotation","Expired","This quotation is no longer valid. Ask your contact for an updated one.","Ce devis n’est plus valable. Demandez-en un nouveau à votre contact."],
   ["site.quotation.goToAnswer","quotation","Go To Answer","Go to Your Answer","Aller à votre réponse"],
-  ["site.quotation.pages.failed","quotation","Pages · Failed","The quotation cannot be shown here right now. Try again, or download the PDF.","Le devis ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF."],
-  ["site.quotation.pages.loading","quotation","Pages · Loading","Preparing the quotation.","Préparation du devis."],
-  ["site.quotation.pages.more","quotation","Pages · More","The rest of this quotation is in the PDF.","La suite de ce devis est dans le PDF."],
-  ["site.quotation.pages.page","quotation","Pages · Page","Quotation, page {{n}} of {{total}}","Devis, page {{n}} sur {{total}}"],
   ["site.quotation.ship.body","quotation","Ship · Body","Optional. Tell us what you know now and your file starts with it. You can skip this.","Facultatif. Indiquez ce que vous savez déjà et votre dossier démarre avec. Vous pouvez passer cette étape."],
   ["site.quotation.ship.bodyAsked","quotation","Ship · Body Asked","We still need to know where your goods leave from. If you do not know it yet, say so. The rest is optional.","Il nous manque le lieu de départ de votre marchandise. Si vous ne le connaissez pas encore, dites-le. Le reste est facultatif."],
   ["site.quotation.ship.calendar","quotation","Ship · Calendar","Open Calendar","Ouvrir le calendrier"],
@@ -855,7 +851,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.ship.skip","quotation","Ship · Skip","Skip","Passer"],
   ["site.quotation.ship.title","quotation","Ship · Title","Start Your Shipment","Lancer votre expédition"],
   ["site.quotation.sign","quotation","Sign","Sign and Accept","Signer et accepter"],
-  ["site.quotation.signingUnavailable","quotation","Signing Unavailable","Online signing is not available right now. To accept this quotation, reply to the email it came with and the team will help you.","La signature en ligne n’est pas disponible pour le moment. Pour accepter ce devis, répondez à l’e-mail qui l’accompagnait et l’équipe vous aidera."],
+  ["site.quotation.signingUnavailable","quotation","Signing Unavailable","Online signing is not available right now. To answer this quotation, reply to the email it came with and the team will help you.","La signature en ligne n’est pas disponible pour le moment. Pour répondre à ce devis, répondez à l’e-mail qui l’accompagnait et l’équipe vous aidera."],
   ["site.quotation.status.ACCEPTED","quotation","Status · ACCEPTED","Accepted","Accepté"],
   ["site.quotation.status.CONVERTED","quotation","Status · CONVERTED","Accepted","Accepté"],
   ["site.quotation.status.EXPIRED","quotation","Status · EXPIRED","No longer valid","Plus valable"],
@@ -1134,10 +1130,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.noWay","sign","No Way","This document cannot be signed online right now. Reply to the email this link came in and the team will help you.","Ce document ne peut pas être signé en ligne pour le moment. Répondez à l’e-mail qui contenait ce lien et l’équipe vous aidera."],
   ["site.sign.padFailed","sign","Pad Failed","Your code is accepted, but the signature area did not open. Check your connection, then try again. You will not need a new code.","Votre code est accepté, mais la zone de signature ne s’est pas ouverte. Vérifiez votre connexion, puis réessayez. Un nouveau code ne sera pas nécessaire."],
   ["site.sign.padWait","sign","Pad Wait","Your code is accepted. The signature area is opening.","Votre code est accepté. La zone de signature s’ouvre."],
-  ["site.sign.pages.failed","sign","Pages · Failed","The document cannot be shown here right now. Try again, or download the PDF.","Le document ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF."],
-  ["site.sign.pages.loading","sign","Pages · Loading","Preparing the document.","Préparation du document."],
-  ["site.sign.pages.more","sign","Pages · More","The rest of this document is in the PDF.","La suite de ce document est dans le PDF."],
-  ["site.sign.pages.page","sign","Pages · Page","Document to sign, page {{n}} of {{total}}","Document à signer, page {{n}} sur {{total}}"],
   ["site.sign.paperBody","sign","Paper Body","Print the document and sign it by hand. Then send a scan or a photo of every page from here.","Imprimez le document et signez-le à la main. Envoyez ensuite d’ici un scan ou une photo de chaque page."],
   ["site.sign.paperChosen","sign","Paper Chosen","You chose to sign on paper.","Vous avez choisi de signer sur papier."],
   ["site.sign.paperGet","sign","Paper Get","Get the Copy to Print","Obtenir l’exemplaire à imprimer"],
@@ -1160,7 +1152,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.unavailableHint","sign","Unavailable Hint","It may have expired. Ask the person who sent it for a new one.","Il a peut-être expiré. Demandez-en un nouveau à la personne qui vous l’a envoyé."],
   ["site.signing.cancel","signing","Cancel","Cancel","Annuler"],
   ["site.signing.clear","signing","Clear","Clear","Effacer"],
-  ["site.signing.codeLabel","signing","Code Label","Signing code","Code de signature"],
+  ["site.signing.codeLabel","signing","Code Label","Your code","Votre code"],
   ["site.signing.codeSent","signing","Code Sent","We sent a 6-digit code to {{email}}.","Nous avons envoyé un code à 6 chiffres à {{email}}."],
   ["site.signing.decline","signing","Decline","Decline","Refuser"],
   ["site.signing.declineNote","signing","Decline Note","Anything to add? (optional)","Autre chose à ajouter ? (facultatif)"],
@@ -1170,6 +1162,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.signing.draw","signing","Draw","Sign here","Signez ici"],
   ["site.signing.failed","signing","Failed","That did not go through. Try again in a moment.","Cela n’a pas abouti. Réessayez dans un instant."],
   ["site.signing.how","signing","How","How do you want to sign?","Comment voulez-vous signer ?"],
+  ["site.signing.isYou","signing","Is You","First we check it is you, as for a signature.","Nous vérifions d’abord que c’est bien vous, comme pour une signature."],
   ["site.signing.langSwitch","signing","Lang Switch","Language","Langue"],
   ["site.signing.name","signing","Name","Your name","Votre nom"],
   ["site.signing.nameFirst","signing","Name First","Enter your full name first.","Saisissez d’abord votre nom complet."],
@@ -1181,6 +1174,10 @@ exports.SITE_COPY_ENTRIES = [
   ["site.signing.otp.OTP_INVALID","signing","Otp · OTP INVALID","That code isn’t right. Check the email and try again.","Ce code est incorrect. Vérifiez l’e-mail et réessayez."],
   ["site.signing.otp.OTP_NOT_ISSUED","signing","Otp · OTP NOT ISSUED","Ask for a code first.","Demandez d’abord un code."],
   ["site.signing.otp.OTP_REQUIRED","signing","Otp · OTP REQUIRED","Enter the code we emailed you first.","Saisissez d’abord le code reçu par e-mail."],
+  ["site.signing.pages.failed","signing","Pages · Failed","The document cannot be shown here right now. Try again, or download the PDF.","Le document ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF."],
+  ["site.signing.pages.loading","signing","Pages · Loading","Preparing the document.","Préparation du document."],
+  ["site.signing.pages.more","signing","Pages · More","The rest of this document is in the PDF.","La suite de ce document est dans le PDF."],
+  ["site.signing.pages.page","signing","Pages · Page","Document, page {{n}} of {{total}}","Document, page {{n}} sur {{total}}"],
   ["site.signing.resend","signing","Resend","Send a New Code","Renvoyer un code"],
   ["site.signing.resent","signing","Resent","A new code is on its way.","Un nouveau code est en route."],
   ["site.signing.role","signing","Role","Your role (optional)","Votre fonction (facultatif)"],

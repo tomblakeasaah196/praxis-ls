@@ -37,7 +37,9 @@ export type PendingApproval = {
 };
 
 /** Whose turn it is, in one sentence. A page says it while its record waits: nobody is left to wonder. */
-export const approvalTurn = (a: Pick<PendingApproval, "waits_for" | "may_decide">): string => {
+export const approvalTurn = (a: Pick<PendingApproval, "waits_for" | "may_decide" | "decision">): string => {
+  // In the word of the button under it: a step that validates has no Approve.
+  if (a.may_decide && a.decision === "validate") return tr("It waits for you to validate it. Read it, then validate or reject it.");
   if (a.may_decide) return tr("It waits for your approval. Read it, then approve or reject it.");
   return a.waits_for
     ? tv("Waiting for approval: {{who}}. It is locked while they decide.", { who: a.waits_for })

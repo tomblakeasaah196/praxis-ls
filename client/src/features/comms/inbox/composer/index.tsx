@@ -127,6 +127,8 @@ export type ComposerProps = {
   onReopened?: (from: api.ContinuedDraft) => void;
   initialTo?: string[];
   initialCc?: string[];
+  /** Said beside Cc: what people in copy can do with this email that the writer may not expect (MAI-43). */
+  copiesHint?: string;
   initialBcc?: string[];
   initialSubject?: string | null;
   /**
@@ -207,6 +209,7 @@ export function Composer({
   onReopened,
   initialTo = [],
   initialCc = [],
+  copiesHint,
   initialBcc = [],
   initialSubject = null,
   subjectPrefix = "",
@@ -1137,9 +1140,11 @@ export function Composer({
               value={cc}
               onChange={(v) => setField("cc_address", splitAddresses(v), (() => setCc(v)) as never)}
               extra={recipientExtras}
+              aria-describedby={copiesHint ? "composer-copies" : undefined}
             />
           </div>
         )}
+        {copiesHint && (showCc || hidden) ? <p id="composer-copies" className="text-xs text-muted-foreground sm:pl-12">{copiesHint}</p> : null}
         {hidden && (
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
             <label htmlFor="composer-bcc" className="text-xs text-muted-foreground sm:w-10 sm:shrink-0">{tr("Bcc")}</label>

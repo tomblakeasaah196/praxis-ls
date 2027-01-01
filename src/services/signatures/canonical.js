@@ -752,14 +752,23 @@ const SIGNABLE = Object.freeze([...BUILDERS.keys()]);
 const isSignable = (docType) => typeof docType === "string" && BUILDERS.has(docType);
 
 /**
- * A paper gets its number when it is approved (owner, 31/12/2026), so whoever
- * signed on the way there signed it without one, and it had this in its place:
- * `unnumbered`, from the loader. Being given its number is not a change to what
- * they signed, and it is the only difference this looks past.
+ * The paper as it was signed, past the two things its own life writes on it
+ * afterwards. Nothing else is looked past.
+ *
+ * Its number: a paper gets one when it is approved (owner, 31/12/2026), so
+ * whoever signed on the way there signed it without, and it had this in its
+ * place: `unnumbered`, from the loader.
+ *
+ * A blank that the event it was signed for fills in (`filled_in`, the names,
+ * from the loader): a delivery note with no day planned takes the day the goods
+ * were received (SIG-31). Only where it was blank on the page they signed.
  */
-const asSigned = (doc, signed) =>
-  (doc && doc.unnumbered && signed && signed.number && signed.number === doc.unnumbered.number
-    ? { ...doc, ...doc.unnumbered } : doc);
+function asSigned(doc, signed) {
+  if (!doc || !signed) return doc;
+  const given = doc.unnumbered && signed.number && signed.number === doc.unnumbered.number ? doc.unnumbered : {};
+  const blank = (doc.filled_in || []).filter((name) => printedFields.wasBlank(signed, name)).map((name) => [name, null]);
+  return { ...doc, ...given, ...Object.fromEntries(blank) };
+}
 
 /**
  * Build the canonical payload for a doc type.

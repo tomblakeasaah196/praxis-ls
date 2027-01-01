@@ -20,6 +20,12 @@ const TRANSITIONS = {
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "outbound", events });
 
+/** Nothing is packed, or leaves, with no goods on it: it would take a number for nothing. */
+async function assertHasGoods(client, id, status) {
+  if (!["PACKED", "DISPATCHED"].includes(status) || (await repo.hasLines(client, id))) return;
+  throw new AppError("ORDER_EMPTY", "This order has no goods yet. Add at least one line first.", 422);
+}
+
 /**
  * What releasing an order writes: its date, and its number, which it takes then
  * and never before (D1, owner, 31/12/2026). The same whichever way it is
@@ -42,6 +48,7 @@ module.exports = {
     atomically(client, async () => {
       const before = await repo.lock(client, id);
       if (!before) return null;
+      if (patch.status !== before.status) await assertHasGoods(client, id, patch.status);
       return base.update(client, { id, patch: await released(client, { data: patch, before, actor }), actor });
     }),
   /** As its page shows it: every id by its name. */
@@ -55,6 +62,7 @@ module.exports = {
     if (!allowed.includes(status)) {
       throw new AppError("INVALID_TRANSITION", `Cannot move outbound order ${before.status} → ${status}`, 422);
     }
+    await assertHasGoods(client, id, status);
     const row = await repo.update(client, id, await released(client, { data: { status }, before, actor }));
     const entityRef = `outbound:${id}`;
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });

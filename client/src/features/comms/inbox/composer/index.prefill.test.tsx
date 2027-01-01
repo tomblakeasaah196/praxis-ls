@@ -135,6 +135,15 @@ describe("a prefilled email", () => {
     expect(kept.commands.setContent).toHaveBeenCalledTimes(1);
   });
 
+  it("says beside Cc, once Cc is open, what people in copy can do with a link that is not theirs (MAI-43)", () => {
+    editors.current = editor(false);
+    const hint = "People in copy open the same link and can send papers too.";
+    render(<Composer connectionId="conn-1" initialTo={["ada@client.example"]} copiesHint={hint} />);
+    expect(screen.queryByText(hint)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cc" }));
+    expect(screen.getByText(hint)).toBeVisible();
+  });
+
   it("keeps the recipients the app filled in when it is saved as a draft", async () => {
     // A reply closed and reopened from Drafts was addressed to nobody: only
     // what somebody typed was saved, and a filled-in recipient never was.

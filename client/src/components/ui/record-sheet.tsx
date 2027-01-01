@@ -42,6 +42,7 @@ import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { keepOpenForNotices } from "@/lib/overlay";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { agreeToLeave } from "@/lib/back-guard";
 import { XIcon } from "@/components/ui/icons";
 import { PinnedRecordContext } from "@/components/ui/pinned-record";
 import { historyIndex } from "@/lib/history-index";
@@ -78,6 +79,7 @@ function useSheetStep(open: boolean, onClose: () => void, enabled: boolean) {
    *  each is a step above ours, and ✕ closes in one press from any of them. */
   const stepOut = React.useCallback(() => {
     const now = historyIndex();
+    agreeToLeave();
     navigate(own.current === null || now === null ? -1 : Math.min(own.current - 1 - now, -1));
   }, [navigate]);
   const onCloseRef = React.useRef(onClose);
@@ -236,7 +238,7 @@ export function RecordSheet({
                   {eyebrow}
                 </p>
               )}
-              <RadixDialog.Title className="truncate text-base font-semibold text-foreground">
+              <RadixDialog.Title className="break-words text-base font-semibold text-foreground">
                 {title}
               </RadixDialog.Title>
             </div>

@@ -63,6 +63,11 @@ describe("the Smart Comms hub, tab by tab", () => {
     }
   });
 
+  it("says that an address it does not have is no page, rather than opening Chat", async () => {
+    as(["MOD-00A", "MOD-72"], "/comms/wrong");
+    expect(await screen.findByRole("heading", { name: "Page Not Found" })).toBeInTheDocument();
+  });
+
   it("moves someone off a tab they lost, to one they still hold", async () => {
     as(["MOD-00A", "MOD-72"], "/comms/calls");
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/comms/mail"));

@@ -202,6 +202,7 @@ const SPECIALS_FR: Record<string, string> = {
   "qes.envelope_declined": "Refus d'une enveloppe de signature qualifiée",
   "qes.envelope_failed": "Échec d'une enveloppe de signature qualifiée",
   "quotation.accept_started": "Début de l'acceptation d'un devis par le client",
+  "quotation.decline_started": "Début du refus d'un devis par le client",
   "quotation.mail_failed": "Échec de l'envoi d'un devis",
   "quote_request.lost": "Demande de devis perdue",
   "quote_request.won": "Demande de devis gagnée",

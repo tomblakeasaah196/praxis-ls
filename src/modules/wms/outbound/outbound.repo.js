@@ -73,6 +73,7 @@ module.exports = {
   },
 
   insertLine: (client, data) => appendLine(client, "outbound_line", "outbound_order_id", data),
+  hasLines: async (client, id) => (await client.query("SELECT 1 FROM outbound_line WHERE outbound_order_id = $1 LIMIT 1", [id])).rowCount > 0,
   getLine: (client, lineId) => getById(client, "outbound_line", "outbound_line_id", lineId),
   updateLine: (client, lineId, patch) => updateOne(client, "outbound_line", "outbound_line_id", lineId, patch),
   /** Each with the stock it takes: the screen named it from its own list, which holds the first 50. */

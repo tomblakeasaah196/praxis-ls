@@ -540,6 +540,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "qes.envelope_declined": { text: "A qualified signature envelope was declined", kind: "reject" },
   "qes.envelope_failed": { text: "A qualified signature envelope failed", kind: "generic" },
   "quotation.accept_started": { text: "A client started accepting a quotation", kind: "update" },
+  "quotation.decline_started": { text: "A client started declining a quotation", kind: "update" },
   "quotation.mail_failed": { text: "A quotation email could not be sent", kind: "generic" },
   "reconciliation.proof_owed": { text: "A proof is owed for a reconciliation", kind: "generic" },
   "reconciliation.unaccounted_mapped": { text: "You matched unaccounted spend to a costing line", kind: "update" },

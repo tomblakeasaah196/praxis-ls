@@ -359,6 +359,37 @@ describe("ContractPage", () => {
     await waitFor(() => expect(screen.getByRole("textbox", { name: /Job Title/ })).toHaveFocus());
   });
 
+  it("says everything you still need to sign for the company before you press it, all at once (SIG-32)", async () => {
+    const issued = at({ status: "ISSUED", entity_id: "e-1" });
+    const options = (over: Record<string, unknown>) => ({
+      "/contracts/c1/workspace": issued,
+      "/contracts/c1/send-to-sign": { external_signing: false, addresses: [] },
+      "/my-signature/apply-options": { has_signature: true, has_name_stamp: false, seals: [{ entity_id: "e-1", legal_name: "Example Company" }], defaults: {}, ...over },
+    });
+    const noSignature = "Set up your signature.";
+    const noSeal = "Ask an administrator to give you the company seal: this contract carries it.";
+
+    const nothing = open(options({ has_signature: false, seals: [{ entity_id: "e-2", legal_name: "Another Company" }] }));
+    expect(await screen.findByText(noSignature)).toBeInTheDocument();
+    expect(screen.getByText(noSeal)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open My Signature" })).toBeInTheDocument();
+    // Not the main button any more: it waits behind the three dots, as Send for Signature does before its turn.
+    expect(screen.queryByRole("button", { name: "Sign for the Company" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Contract actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Sign for the Company" })).toHaveAttribute("data-disabled");
+    nothing.unmount();
+
+    const ready = open(options({}));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sign for the Company" })).toBeEnabled());
+    expect(screen.queryByText(noSignature)).toBeNull();
+    expect(screen.queryByText(noSeal)).toBeNull();
+    ready.unmount();
+
+    // Not read, nothing said: the press still asks, and the server still answers.
+    open({ ...options({}), "/my-signature/apply-options": undefined as never });
+    expect(await screen.findByRole("button", { name: "Sign for the Company" })).toBeEnabled();
+  });
+
   it("does not offer the emailed link where the company has it switched off (PEO-13)", async () => {
     open({
       "/contracts/c1/workspace": at({ status: "ISSUED" }),

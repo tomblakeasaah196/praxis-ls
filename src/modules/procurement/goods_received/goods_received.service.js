@@ -173,7 +173,7 @@ async function list(client, q) {
 async function linkDeliveryNote(client, { id, deliveryNoteId = null, actor = {} }) {
   await atomically(client, async () => {
     const before = await repo.lockGRN(client, id);
-    if (!before) throw new AppError("NOT_FOUND", "GRN not found", 404);
+    if (!before) throw new AppError("NOT_FOUND", "Goods received note not found", 404);
     if (deliveryNoteId) {
       if (before.wms_inbound_id) {
         throw new AppError("ALREADY_SENT", "These goods were sent to our warehouse, so they were not delivered straight to the client.", 409);
@@ -198,7 +198,7 @@ const listLines = (client, id) => repo.listLines(client, id);
  */
 async function sendToWarehouse(client, { id, actor = {} }) {
   const grn = await repo.getGRN(client, id);
-  if (!grn) throw new AppError("NOT_FOUND", "GRN not found", 404);
+  if (!grn) throw new AppError("NOT_FOUND", "Goods received note not found", 404);
   if (grn.wms_inbound_id) throw new AppError("ALREADY_SENT", "This GRN has already been sent to the warehouse", 409);
   if (grn.delivery_note_id) {
     throw new AppError("DELIVERED_TO_CLIENT", "These goods were delivered straight to the client, so there is nothing to put in the warehouse.", 409);

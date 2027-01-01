@@ -46,6 +46,7 @@ import { useListAsLeft } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { BACK } from "@/lib/page-place";
 import { errMsg, useRefresh, useResource } from "@/lib/use-resource";
 import { ExtraChargeEstimate } from "./extra-charge-estimate";
 import { UseTheCharges } from "./extra-charge-papers";
@@ -411,7 +412,7 @@ export function ExtraChargeSimulationPage() {
   return (
     <PageContainer className="space-y-4">
       <div className="micro">
-        <Link to={list} className="text-muted-foreground hover:text-foreground">
+        <Link to={list} state={BACK} className="text-muted-foreground hover:text-foreground">
           ← {tr("Extra-charge Simulation")}
         </Link>
       </div>

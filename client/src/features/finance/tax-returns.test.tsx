@@ -55,12 +55,12 @@ const FIGURES = { all: 4, computed: 1, approved: 1, filed: 1, paid: 1 };
 
 /** The address an alert about a return opens. */
 const HERE = "/accounting/tax?tab=declarations";
-const open = async (grants: GrantAction[] | "ceo" = "ceo", path = HERE, returns: object[] = RETURNS) => {
+const open = async (grants: GrantAction[] | "ceo" = "ceo", path = HERE, returns: object[] = RETURNS, modules = ["MOD-07", "MOD-49"]) => {
   const screenOf = renderScreen(
     <ShellContext.Provider
       value={{
         access: {
-          modules: ["MOD-07", "MOD-49"], groups: [], byGroup: {}, isCeo: grants === "ceo", version: "v",
+          modules, groups: [], byGroup: {}, isCeo: grants === "ceo", version: "v",
           actions: grants === "ceo" ? {} : { "MOD-07": grants },
         },
         ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {},
@@ -111,7 +111,7 @@ describe("the returns filed", () => {
   it("offer one step a row, and the payment behind the dots", async () => {
     await open();
     expect((await rowOffers("2026-12")).buttons).toEqual(["Approve"]);
-    expect((await rowOffers("2026-11")).buttons).toEqual(["Submit", "Tax return actions"]);
+    expect((await rowOffers("2026-11")).buttons).toEqual(["Mark as Filed", "Tax return actions"]);
     expect((await rowOffers("2026-10")).buttons).toEqual(["Tax return actions"]);
   });
 
@@ -119,11 +119,11 @@ describe("the returns filed", () => {
     const { unmount } = await open(["approve"]);
     expect((await rowOffers("2026-12")).buttons).toEqual(["Approve"]);
     expect((await rowOffers("2026-11")).buttons).toEqual([]);
-    expect(screen.queryByRole("button", { name: "File a Return" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New Return" })).toBeNull();
     unmount();
     await open(["edit"]);
     expect((await rowOffers("2026-12")).buttons).toEqual([]);
-    expect((await rowOffers("2026-11")).buttons).toEqual(["Submit", "Tax return actions"]);
+    expect((await rowOffers("2026-11")).buttons).toEqual(["Mark as Filed", "Tax return actions"]);
   });
 
   it("are searched, and narrowed by their totals", async () => {
@@ -144,7 +144,7 @@ describe("the returns filed", () => {
 
   it("are marked filed with their own id", async () => {
     const { user, row } = await open();
-    await user.click((await row("2026-11")).getByRole("button", { name: "Submit" }));
+    await user.click((await row("2026-11")).getByRole("button", { name: "Mark as Filed" }));
     const box = await dialog();
     await user.type(box.getByLabelText("Filing Reference"), "DGI-88");
     await user.click(box.getByRole("button", { name: "Mark as Filed" }));
@@ -187,12 +187,12 @@ describe("the returns filed", () => {
 
 describe("working out a return that was made already", () => {
   /** The window filled in for TVA 2026-11, and File pressed. */
-  async function workOut() {
-    const screenOf = await open(["create"]);
-    await screenOf.user.click(await screen.findByRole("button", { name: "File a Return" }));
+  async function workOut(modules?: string[]) {
+    const screenOf = await open(["create"], HERE, RETURNS, modules);
+    await screenOf.user.click(await screen.findByRole("button", { name: "New Return" }));
     const box = await dialog();
     await screenOf.user.type(box.getByLabelText(/^Period/), "2026-11");
-    await screenOf.user.click(box.getByRole("button", { name: "File the Return" }));
+    await screenOf.user.click(box.getByRole("button", { name: "Work Out the Return" }));
     return { ...screenOf, box };
   }
   const APPROVED: (typeof refusals)[number] = ["APPROVAL_LOST", "This return is already approved.", { kind: "TVA", period_code: "2026-11", amount_due: "980000.00" }];
@@ -216,7 +216,7 @@ describe("working out a return that was made already", () => {
     await user.click(await screen.findByRole("button", { name: "Keep the Approved One" }));
     const box = await dialog();
     expect(box.getByLabelText(/^Period/)).toHaveValue("2026-11");
-    expect(box.getByRole("button", { name: "File the Return" })).toBeEnabled();
+    expect(box.getByRole("button", { name: "Work Out the Return" })).toBeEnabled();
     expect(posts).toHaveLength(1);
   });
 
@@ -225,5 +225,30 @@ describe("working out a return that was made already", () => {
     const { box } = await workOut();
     expect(await box.findByText("This return is already filed. It cannot be worked out again.")).toBeInTheDocument();
     expect(posts).toHaveLength(1);
+  });
+
+  const BEING_PAID = "This return is being paid with payment request DEMO-CR-2026-0012. Reject that request first.";
+  const PAYING: (typeof refusals)[number] = ["RETURN_BEING_PAID", BEING_PAID, { cash_request_id: "cr-9" }];
+
+  it("names the payment request that stops it, and opens it", async () => {
+    refusals.push(PAYING);
+    const { user, box } = await workOut();
+    expect(await box.findByText(BEING_PAID)).toBeInTheDocument();
+    // What was typed stays, and nothing is asked: its approval is not what stops it.
+    expect(box.getByLabelText(/^Period/)).toHaveValue("2026-11");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await user.click(box.getByRole("button", { name: "Open the Payment Request" }));
+    expect(where()).toBe("/payments/requests/cr-9");
+  });
+
+  it("names it without the way to it, for somebody who may not open it", async () => {
+    refusals.push(PAYING);
+    const { user, box } = await workOut(["MOD-07"]);
+    expect(await box.findByText(BEING_PAID)).toBeInTheDocument();
+    expect(box.queryByRole("button", { name: "Open the Payment Request" })).toBeNull();
+    // Tried again once the request was stopped: the note is gone with the window.
+    await user.click(box.getByRole("button", { name: "Work Out the Return" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posts).toHaveLength(2);
   });
 });

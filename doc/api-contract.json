@@ -12671,6 +12671,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/portal/client/quotations/:id/decline/start": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/portal/client/quotations/:id/shipment": {
       "auth": true,
       "rbac": true,
@@ -12984,6 +12990,12 @@
       "tier": "public"
     },
     "POST /api/tenant/public/quotations/:token/decline": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/public/quotations/:token/decline/start": {
       "auth": false,
       "rbac": false,
       "validated": false,

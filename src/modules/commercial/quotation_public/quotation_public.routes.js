@@ -90,8 +90,18 @@ router.post("/:token/shipment", answerLimit, body(shipmentStart.answers), asyncH
   res.json({ data: await live(req, (c) => s.shipment(c, { token: req.params.token, answers: req.body })) });
 }));
 
-router.post("/:token/decline", answerLimit, body(shared.decline), asyncHandler(async (req, res) => {
-  res.json({ data: await live(req, (c) => s.decline(c, { token: req.params.token, reasonCode: req.body.reason_code, note: req.body.note || null, lang: lang(req) || "EN" })) });
+// Refusing takes a name and a code, as accepting does (SIG-30). Asked again, the code is sent again.
+router.post("/:token/decline/start", answerLimit, body(shared.linkDeclineStart), asyncHandler(async (req, res) => {
+  res.json({ data: await live(req, (c) => s.startDecline(c, { token: req.params.token, fullName: req.body.full_name, lang: lang(req) || "EN", tenantName: tenantName(req) })) });
+}));
+
+/** A refusal, as `s.decline` takes it. */
+const refusal = (req) => ({
+  token: req.params.token, reasonCode: req.body.reason_code, note: req.body.note || null, fullName: req.body.full_name || null, code: req.body.code || null,
+  ip: req.ip, userAgent: req.get("user-agent") || null, lang: lang(req) || "EN",
+});
+router.post("/:token/decline", answerLimit, body(shared.clientDecline), asyncHandler(async (req, res) => {
+  res.json({ data: await live(req, (c) => s.decline(c, refusal(req))) });
 }));
 
 module.exports = { basePath: "/public/quotations", feature: null, idParam: "text", router };

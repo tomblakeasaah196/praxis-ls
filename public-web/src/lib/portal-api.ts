@@ -973,11 +973,11 @@ export const portalQuotations = (lang: string) => portalApi<QuotationCard[]>(`/c
 export const portalQuotation = (id: string, lang: string) => portalApi<QuotationDetail>(`/client/quotations/${pid(id)}?${langQ(lang)}`);
 export const portalQuotationPdf = (id: string, filename: string, lang: string) =>
   portalDownload(`/client/quotations/${pid(id)}/pdf?${langQ(lang)}`, filename);
-export const portalQuotationDecline = (id: string, reasonCode: string, note?: string) =>
-  portalApi<{ declined: boolean }>(`/client/quotations/${pid(id)}/decline`, {
-    method: "POST",
-    body: note ? { reason_code: reasonCode, note } : { reason_code: reasonCode },
-  });
+/** Where accepting is signing, declining takes the name and a code too (SIG-30). Asked again, it is sent again. */
+export const portalQuotationDeclineStart = (id: string, lang: string, who: { full_name: string }) =>
+  portalApi<{ sent_to: string }>(`/client/quotations/${pid(id)}/decline/start?${langQ(lang)}`, { method: "POST", body: who });
+export const portalQuotationDecline = (id: string, lang: string, body: { reason_code: string; note?: string; full_name?: string; code?: string }) =>
+  portalApi<{ declined: boolean }>(`/client/quotations/${pid(id)}/decline?${langQ(lang)}`, { method: "POST", body });
 /** Only where the tenant offers no e-signature — elsewhere accepting IS signing. */
 export const portalQuotationAccept = (id: string) =>
   portalApi<{ accepted: boolean; signature: OfferSignature | null }>(`/client/quotations/${pid(id)}/accept`, { method: "POST", body: {} });

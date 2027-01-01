@@ -45,6 +45,7 @@ import { pageShell } from "@/lib/layout";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
+import { BACK } from "@/lib/page-place";
 import { insideRecord, recordSheetPath, useListAsLeft } from "@/lib/record-360";
 import { useCanOpenRoute } from "@/lib/route-access";
 
@@ -82,14 +83,6 @@ export function Record360Page({
   const { search } = useLocation();
   const list = useListAsLeft(listPath);
 
-  // A record opens at its top. The shell scrolls one box for every page, so one
-  // opened from far down another page opened in its middle. Before paint and
-  // before a link to one field scrolls to it (`?field=`).
-  React.useLayoutEffect(() => {
-    const main = document.getElementById("main-content");
-    if (main) main.scrollTop = 0;
-  }, [id]);
-
   if (!isDesktop)
     return <Navigate to={recordSheetPath(basePath, id, insideRecord(search))} replace />;
 
@@ -98,6 +91,7 @@ export function Record360Page({
       <div className="micro">
         <Link
           to={list}
+          state={BACK}
           className="text-muted-foreground hover:text-foreground"
         >
           ← {backLabel}
@@ -149,7 +143,8 @@ export function Record360Header({
           <div className="flex flex-wrap items-center gap-2">
             <Heading
               className={cn(
-                "truncate text-lg font-semibold text-foreground",
+                // On a phone it wraps: one line holds twenty letters, and the end of a name is often its amount.
+                "min-w-0 break-words text-lg font-semibold text-foreground sm:truncate",
                 titleClassName,
               )}
             >

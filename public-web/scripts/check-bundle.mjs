@@ -426,8 +426,21 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * of. About 0.4 kB in the portal's own chunk, with no library: only somebody at
  * the portal downloads it, and first paint is untouched. Measured 282.1; two
  * tenths over it.
+ *
+ * ── 282.3 → 283.1, FOR AN ANSWER THAT IS PROVED (01/01/2027) ─────────────────
+ *
+ * Refusing a paper, and sending back the copy signed by hand, now take a name
+ * and an emailed code, as signing does (SIG-30, SIG-33): the link is in the
+ * mailbox of everybody in copy. The step is one component for both, and room for
+ * it was made by sharing what the signing page and the quotation page each had
+ * of their own, so the total was still under the old limit. The quotation page
+ * was not: it went to 18.0 kB, over what one route may add. What it asks after
+ * the client has accepted, with its calendar and its ports, is a file of its own
+ * now (`quotation/shipment-step.tsx`), fetched once they have. Whoever opens a
+ * quotation waits for 14.8 kB in place of 18.0; the cut itself, and words that
+ * compress less well apart, cost 0.8 kB here. Measured 282.9; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 282.3;
+const DEFERRED_BUDGET_KB = 283.1;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

@@ -411,6 +411,37 @@ describe("the footer and the three grades (Q17)", () => {
     expect(grades.accountability.amount).toBe(8000);
   });
 
+  test("what was spent above the cash somebody took is given apart, not lost in 'fully accounted for'", () => {
+    const line = (over) => rules.lineView(row({ line_id: "x", actual_source: "TALLY", disbursed: 400000, advanced: 400000, actual_ttc: 401500, ...over }));
+    const above = (...ls) => rules.summarise(ls).totals.spent_above_cash;
+    expect(above(line())).toBe(1500);
+    expect(rules.summarise([line()]).grades.accountability.key).toBe("ACCOUNTED");
+    expect(above(line({ actual_ttc: 400000 }))).toBe(0);
+    // One purse: what is left of the cash of another line paid for it.
+    expect(above(line(), line({ actual_ttc: 398000 }))).toBe(0);
+    // Paid straight from an account, or by a supplier's invoice: nobody took cash.
+    expect(above(line({ advanced: 0 }))).toBe(0);
+    expect(above(line({ recorded_ttc: 1500 }))).toBe(0);
+  });
+
+  test("what no payment request covers is given apart, with or without cash on the file", () => {
+    const line = (over) => rules.lineView(row({ line_id: "x", actual_source: "TALLY", disbursed: 400000, advanced: 400000, actual_ttc: 400000, ...over }));
+    const typed = line({ disbursed: 0, advanced: 0, actual_ttc: 401500 });
+    const said = (...ls) => { const t = rules.summarise(ls).totals; return [t.spent_above_cash, t.spent_unpaid]; };
+    expect(said(line(), typed)).toEqual([0, 401500]);
+    expect(said(typed)).toEqual([0, 401500]);
+    expect(said(line({ actual_ttc: 401500 }), typed)).toEqual([1500, 401500]);
+    // More than the transfer that paid the line: nobody's purse, and no entry either.
+    expect(said(line({ advanced: 0, actual_ttc: 401500 }))).toEqual([0, 1500]);
+    // Cash left on another line pays for it, and its settlement takes it to the books.
+    expect(said(line({ actual_ttc: 100000 }), typed)).toEqual([0, 101500]);
+    expect(said(line({ actual_ttc: 100000, returned_amount: 300000 }), typed)).toEqual([0, 401500]);
+    // A supplier's bill put it in the books.
+    expect(said(line({ disbursed: 0, advanced: 0, actual_ttc: 401500, recorded_ttc: 401500 }))).toEqual([0, 0]);
+    // What a transfer paid and nobody spent is no cash in anybody's hands.
+    expect(said(line({ advanced: 0, actual_ttc: 300000 }), typed)).toEqual([0, 401500]);
+  });
+
   test("a percentage of nothing is null, never 0%", () => {
     expect(rules.pct(5, 0)).toBeNull();
     expect(rules.pct(5, 100)).toBe(5);

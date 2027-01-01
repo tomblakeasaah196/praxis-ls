@@ -11,6 +11,7 @@ export function EmailWindowFields({
   extra,
   to = true,
   copiesAbout,
+  copiesHint,
   disabled,
 }: {
   email: EmailWindowOf;
@@ -20,6 +21,7 @@ export function EmailWindowFields({
   /** False where the window says itself whom it writes to; "optional" where it may write to nobody. */
   to?: boolean | "optional";
   copiesAbout?: string;
+  copiesHint?: string;
   disabled?: boolean;
 }) {
   const { people, sender, errors } = email;
@@ -37,6 +39,7 @@ export function EmailWindowFields({
         errors={errors}
         to={to}
         copiesAbout={copiesAbout}
+        copiesHint={copiesHint}
       />
     </>
   );

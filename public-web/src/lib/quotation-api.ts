@@ -97,7 +97,11 @@ export const completeAccept = (
 export const confirmAccept = (token: string, lang: QuotationLang, body: { full_name: string; role: string | null }) =>
   publicApi<{ accepted: boolean }>(`${base(token)}/accept`, { method: "POST", body, ...q(lang) });
 
-export const declineQuotation = (token: string, lang: QuotationLang, body: { reason_code: string; note: string | null }) =>
+/** Decline, step 1 (SIG-30): a code to whoever refuses, and where it went. Asked again, it is sent again. */
+export const startDecline = (token: string, lang: QuotationLang, full_name: string) =>
+  publicApi<{ sent_to: string }>(`${base(token)}/decline/start`, { method: "POST", body: { full_name }, ...q(lang) });
+
+export const declineQuotation = (token: string, lang: QuotationLang, body: { reason_code: string; note?: string; full_name: string; code?: string }) =>
   publicApi<{ declined: boolean }>(`${base(token)}/decline`, { method: "POST", body, ...q(lang) });
 
 /** The client's optional shipment answers after accepting (E2E-37): every field may be left out. */

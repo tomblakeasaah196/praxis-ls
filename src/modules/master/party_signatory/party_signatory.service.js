@@ -200,6 +200,12 @@ async function name(client, { docType, entityRef, person, actor = {} }) {
   return forSending(client, { docType, entityRef });
 }
 
+/** The person on the list this name is, or null. Nobody is refused and nobody told: see `assertListed` for signing. */
+async function listed(client, { docType, entityRef, fullName }) {
+  const who = await forPaper(client, { docType, entityRef });
+  return (who && findByName(who.people, fullName)) || null;
+}
+
 /**
  * The person signing is on the list. Returns them, or null when the paper is for
  * nobody a list is kept for; refuses anybody else, and tells the salesperson.
@@ -251,5 +257,5 @@ const tellRefused = acrossTheWall(async (client, { docType, entityRef, party, fu
 });
 
 module.exports = {
-  list, add, change, remove, forPaper, forSending, ensure, name, assertListed, moveToClient: repo.moveToClient, maySign, addLink,
+  list, add, change, remove, forPaper, forSending, ensure, name, listed, assertListed, moveToClient: repo.moveToClient, maySign, addLink,
 };

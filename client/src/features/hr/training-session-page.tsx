@@ -52,6 +52,7 @@ import { transitionActions } from "@praxis/shared";
 import { MeetingRecorder, ScheduleForm } from "./trainings";
 import { useTrainingsAsLeft } from "./section-views";
 import { STATUS_TONE, MODE_LABEL, durationLabel } from "./training-shared";
+import { BACK } from "@/lib/page-place";
 import { serverWords } from "@/lib/server-words";
 
 /* ── 1. What the session is ─────────────────────────────────────────────── */
@@ -685,7 +686,7 @@ export function TrainingSessionPage() {
 
   const back = (
     <div className="text-sm">
-      <Link to={list} className="text-muted-foreground hover:text-foreground">
+      <Link to={list} state={BACK} className="text-muted-foreground hover:text-foreground">
         ‹ {tr("Training & SOPs")}
       </Link>
     </div>

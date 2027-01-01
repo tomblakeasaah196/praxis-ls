@@ -207,7 +207,8 @@ router.get("/client/quote-requests/:id/documents/:attachmentId", portalAuth("CLI
 router.get("/client/quotations", portalAuth("CLIENT"), OPS, pc.quotations);
 router.get("/client/quotations/:id", portalAuth("CLIENT"), OPS, pc.quotation);
 router.get("/client/quotations/:id/pdf", portalAuth("CLIENT"), OPS, pc.quotationPdf);
-router.post("/client/quotations/:id/decline", portalAuth("CLIENT"), OPS, v.quotationDecline, pc.quotationDecline);
+router.post("/client/quotations/:id/decline/start", portalAuth("CLIENT"), OPS, signLimiter, v.quotationAccept, pc.quotationDeclineStart);
+router.post("/client/quotations/:id/decline", portalAuth("CLIENT"), OPS, signLimiter, v.quotationDecline, pc.quotationDecline);
 router.post("/client/quotations/:id/accept", portalAuth("CLIENT"), OPS, signLimiter, v.quotationAccept, pc.quotationAccept);
 router.post("/client/quotations/:id/shipment", portalAuth("CLIENT"), OPS, v.quotationShipment, pc.quotationShipment);
 router.post("/client/quotations/:id/sign", portalAuth("CLIENT"), OPS, signLimiter, v.quotationAccept, pc.quotationSignStart);

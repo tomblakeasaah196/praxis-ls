@@ -24,7 +24,27 @@ import * as fin from "@/lib/finance-api";
 import type { Period } from "@/lib/finance-api";
 import { useOptions, optionLabel } from "./shared";
 
+/** The figures of the Tax Center, by the name a person gives them, in both languages. */
+const TAX_FIGURES: Record<string, () => string> = {
+  output_vat: () => tr("VAT Collected"),
+  input_vat: () => tr("VAT to Recover"),
+  net: () => tr("Difference"),
+  vat_due: () => tr("VAT to Pay"),
+  vat_credit: () => tr("VAT Credit"),
+  taxable_profit: () => tr("Taxable Profit"),
+  turnover: () => tr("Turnover"),
+  is_on_profit: () => tr("Tax on the Profit"),
+  minimum_tax: () => tr("Minimum Tax"),
+  tax_due: () => tr("Tax to Pay"),
+  basis: () => tr("Worked Out On"),
+};
+
+/** Which of the two taxes is owed: the higher one. */
+const TAX_BASIS: Record<string, () => string> = { IS: () => tr("Tax on the Profit"), MINIMUM_TAX: () => tr("Minimum Tax") };
+
 const keyLabel = (k: string): string => {
+  const named = TAX_FIGURES[k];
+  if (named) return named();
   // single-digit keys in statements are SYSCOHADA account classes
   if (/^[1-9]$/.test(k)) return `Class ${k}`;
   const s = k.replace(/_/g, " ");
@@ -81,7 +101,7 @@ function KVCard({
           className="flex items-center justify-between gap-4 px-5 py-3"
         >
           <span className="text-sm text-muted-foreground">{keyLabel(k)}</span>
-          <span className="num text-sm font-medium">{smartCell(v)}</span>
+          <span className="num text-sm font-medium">{(k === "basis" && TAX_BASIS[String(v)]?.()) || smartCell(v)}</span>
         </div>
       ))}
     </div>
