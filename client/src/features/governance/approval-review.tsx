@@ -38,9 +38,11 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { Corrected } from "@/features/costing/costing-changes";
 import { LeaveRequestFacts } from "@/features/hr/leave-request-facts";
 import { tenant } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
+import type { CostingCorrection } from "@/lib/costing-api";
 import * as documents from "@/lib/document-api";
 import { dateFmt, enumLabel, money } from "@/lib/format";
 import { leaveForApproval, type LeaveRequest } from "@/lib/hr-api";
@@ -86,6 +88,8 @@ export type ReviewedApproval = ApprovalRecord & {
   may_decide: boolean;
   changes: ApprovalChanges | null;
   refused: { by?: string | null; at?: string | null; note?: string | null } | null;
+  /** What its author changed since that refusal: a costing sent again (CST-39). */
+  corrected?: CostingCorrection | null;
   signature: { missing: boolean } | null;
 };
 
@@ -446,6 +450,14 @@ export function ApprovalReview({
                   </p>
                   {task.refused.note && <p className="mt-1 break-words">{task.refused.note}</p>}
                 </Callout>
+              )}
+              {task.corrected && (
+                <Block
+                  title={tr("Changed Since It Was Refused")}
+                  about={tr("Compared with the costing as it was refused. The total is its planned cost. The amount of a line is before VAT.")}
+                >
+                  <Corrected since={task.corrected} />
+                </Block>
               )}
               {task.changes && <Changes changes={task.changes} />}
               {paper ? <PaperFacts paper={paper} /> : isLeaveRequest(task) ? <LeaveBlock taskId={id} /> : <RecordBlock task={task} />}

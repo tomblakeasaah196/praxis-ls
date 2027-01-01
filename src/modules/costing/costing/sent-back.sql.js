@@ -15,12 +15,13 @@ const { UNLOCK_DECISION } = require("./costing.events");
 
 /**
  * An approval asked for a next version of the costing that was then refused
- * (15872). The approved sheet went on as it was, so nobody sent it back.
+ * (15872). The approved sheet went on as it was, so nobody sent it back. The
+ * costing itself as it was refused is kept beside them (16643) and is none.
  * `t` is the approval_task, `costingId` the costing it was asked on.
  */
 const ofRejectedVersionSql = (t, costingId) => `EXISTS (
   SELECT 1 FROM costing_version rv
-   WHERE rv.costing_id = ${costingId} AND rv.status = 'REJECTED'
+   WHERE rv.costing_id = ${costingId} AND rv.status = 'REJECTED' AND NOT rv.sent_back
      AND ${t}.created_at BETWEEN rv.requested_at AND rv.decided_at)`;
 
 /** In its author's hands: it can be corrected. `c` is the caller's alias for the costing row, here and below. */

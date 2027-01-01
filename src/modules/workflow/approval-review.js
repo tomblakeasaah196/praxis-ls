@@ -14,6 +14,8 @@
  *   changes        what is new since the last version (approval-changes.js).
  *                  Amounts of the paper, so only for whoever may open it
  *   refused        the last refusal of the same record: { by, at, note }
+ *   corrected      what its author changed since that refusal, for a costing
+ *                  sent again (CST-39). Amounts too, so the same readers
  *   signature      approving signs the paper. `missing`: with no image of
  *                  their signature, only their name goes on it (SIG-26)
  *
@@ -32,7 +34,7 @@ const approverSigns = require("../vault/document_signature/approver-signs");
 const { paperSignature } = require("../operations/_shared/paper-signature");
 const { moduleKeyForDocType, alsoReadDocType } = require("../vault/document_vault/document_vault.types");
 const { guarded } = require("../../shared/notifications/record-label");
-const { changesOf } = require("./approval-changes");
+const { changesOf, correctedOf } = require("./approval-changes");
 const { mayDecide } = require("./approval-permission");
 const { viewerOf } = require("./pending-approval");
 const repo = require("./workflow.repo");
@@ -123,6 +125,7 @@ async function review(req, id, decorate) {
   const more = await req.tenantDb(async (c) => ({
     changes: opens || !paper ? await part(c, "what changed", found, () => changesOf(c, found.entity_ref, paper && paper.doc_type)) : null,
     refused: await part(c, "the last refusal", found, () => lastRefusal(c, found)),
+    corrected: opens ? await part(c, "what was corrected", found, () => correctedOf(c, found.entity_ref)) : null,
     signs: found.status === "PENDING" && Boolean(await part(c, "who signs", found, () => signsNow(c, found, paper))),
   }));
   return {
@@ -133,6 +136,7 @@ async function review(req, id, decorate) {
     may_decide: found.status === "PENDING" && !found.decided_on_record && (!own || viewer.isCeo) && (await mayDecide(req, id)),
     changes: more.changes || null,
     refused: more.refused || null,
+    corrected: more.corrected || null,
     signature: more.signs ? { missing: !(await hasSignature(req)) } : null,
   };
 }

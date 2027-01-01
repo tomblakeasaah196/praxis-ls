@@ -173,6 +173,9 @@ export type Costing = {
   /** 15872: the version that waits for approval beside an approved sheet, and
    *  what it changes. The sheet stays in force until it is decided. */
   next_version?: CostingNextVersion | null;
+  /** CST-39: what its author corrected since an approver refused it. Present only
+   *  while the costing they sent again waits, and never for a refusal older than this. */
+  since_refusal?: CostingCorrection | null;
   /** The operations file this sheet is costing. The worksheet renders from the
    *  RESPONSE (FRONTEND_GUIDE §3.11), because a sheet opened from a pasted link
    *  has a uuid and nothing else. Present on GET /costings/:id. */
@@ -273,7 +276,28 @@ export type CostingNextVersion = Omit<CostingAmendment, "since_revision" | "appr
 /** What the approver of a new version is told on a line: it is new, or what it was. */
 export type CostingLineChange =
   | { kind: "ADDED" }
-  | { kind: "CHANGED"; was: { qty: number; unit_cost: number; amount: number; supplier_vat: number; is_disbursement: boolean } };
+  | { kind: "CHANGED"; was: CostingLineFigures };
+/** The figures of a line that a comparison weighs; its name and family too, since a refusal (CST-39). */
+export type CostingLineFigures = {
+  qty: number;
+  unit_cost: number;
+  amount: number;
+  supplier_vat: number;
+  is_disbursement: boolean;
+  label?: string;
+  family?: string | null;
+};
+/** What the author of a costing changed since an approver refused it, and why
+ *  they did. The totals are its planned cost. */
+export type CostingCorrection = CostingReturn & Pick<CostingAmendment, "added" | "removed" | "unchanged_count" | "has_changes"> & {
+  total: { from: number; to: number };
+  currency: string;
+  /** The one it was refused in, when it is no longer the same: the lines are then not compared. */
+  was_currency: string | null;
+  rate: { from: number; to: number } | null;
+  remarks: boolean;
+  changed: (CostingAmendmentLine & { was: CostingLineFigures; is: CostingLineFigures })[];
+};
 
 export type CostingInput = {
   dossier_id: string;

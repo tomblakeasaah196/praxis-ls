@@ -14,7 +14,8 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({
   getDecisionGrants: async () => [],
 }));
 const mockChanges = jest.fn();
-jest.mock("../../src/modules/workflow/approval-changes", () => ({ changesOf: (...a) => mockChanges(...a) }));
+const mockCorrected = jest.fn();
+jest.mock("../../src/modules/workflow/approval-changes", () => ({ changesOf: (...a) => mockChanges(...a), correctedOf: (...a) => mockCorrected(...a) }));
 const mockSteps = jest.fn();
 jest.mock("../../src/services/workflow/executor", () => ({
   ...jest.requireActual("../../src/services/workflow/executor"),
@@ -60,6 +61,7 @@ beforeEach(() => {
   db.query.mockResolvedValue({ rows: [] });
   mockGrants.mockResolvedValue([{ can_read: true }]);
   mockChanges.mockResolvedValue(null);
+  mockCorrected.mockResolvedValue(null);
   mockSteps.mockResolvedValue([{ step_seq: 1, step_kind: "APPROVE" }]);
   mockUsed.mockResolvedValue(true);
   mockMarks.mockResolvedValue({ has_signature: true });
@@ -92,6 +94,19 @@ describe("the paper", () => {
     const r = await open();
     expect(r).toMatchObject({ paper: null, paper_hidden: true, changes: null, may_decide: true });
     expect(mockChanges).not.toHaveBeenCalled();
+  });
+  test("sent again after a refusal, it says what was corrected, to the same readers (CST-39)", async () => {
+    const costing = { entity_ref: "costing:c1", module_key: "MOD-46" };
+    mockCorrected.mockResolvedValue({ has_changes: false });
+    expect((await open(costing)).corrected).toEqual({ has_changes: false });
+    expect(mockCorrected).toHaveBeenCalledWith(db, "costing:c1");
+    // The window opens without it when it cannot be read.
+    mockCorrected.mockRejectedValue(new Error("gone"));
+    expect((await open(costing)).corrected).toBeNull();
+    mockCorrected.mockClear();
+    mockGrants.mockResolvedValue([{ can_read: false }]);
+    expect((await open(costing)).corrected).toBeNull();
+    expect(mockCorrected).not.toHaveBeenCalled();
   });
   test("a record with no paper says nothing is hidden", async () => {
     const r = await open({ entity_ref: "payroll_run:1", module_key: "MOD-17" });

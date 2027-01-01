@@ -23,7 +23,7 @@
 import { rounding } from "@shared";
 import { boxName } from "@/lib/container-types";
 import { dictLabel, lineName } from "@/lib/dict-label";
-import { tr, currentLocale } from "@/lib/i18n";
+import { tr, tv, currentLocale } from "@/lib/i18n";
 import { amount } from "@/lib/format";
 import { STD_RATE } from "@/lib/supplier-vat";
 import { rateOf, rateText, type VatCode } from "@/lib/vat";
@@ -74,6 +74,20 @@ export const qtyText = (v: unknown, maxDecimals = 4): string => {
   const n = rateOf(v);
   return n === null ? "" : n.toLocaleString(currentLocale(), { maximumFractionDigits: maxDecimals });
 };
+
+/** What the line was, for each of its figures that moved. */
+export function figureWords(was: api.CostingLineFigures, is: Omit<api.CostingLineFigures, "amount">, currency: string): string[] {
+  return [
+    was.qty !== is.qty && tv("Quantity was {{n}}", { n: qtyText(was.qty) }),
+    was.unit_cost !== is.unit_cost && tv("Unit cost was {{amount}}", { amount: amount(was.unit_cost, currency) }),
+    was.supplier_vat !== is.supplier_vat && tv("Supplier's VAT was {{amount}}", { amount: amount(was.supplier_vat, currency) }),
+    was.is_disbursement !== is.is_disbursement && (was.is_disbursement ? tr("It was paid for the client") : tr("It was a cost of our own")),
+    was.label !== is.label && tv("It was called {{name}}", { name: was.label || tr("line") }),
+    was.family !== is.family && tr("It moved to another family"),
+  ].filter((s): s is string => Boolean(s));
+}
+
+export const unchangedWords = (n: number) => (n === 1 ? tr("1 line unchanged") : tv("{{n}} lines unchanged", { n }));
 
 /**
  * What a person typed, as a number. Spaces and thousands separators are

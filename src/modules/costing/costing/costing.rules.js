@@ -220,6 +220,12 @@ function planLineWrites(prior = [], lines = []) {
   return { writes, keptIds, dropped: [...pool.values()].flat() };
 }
 
+/** The figures of a line that a comparison weighs. */
+const figuresOf = (l, decimals) => {
+  const { net, vat } = lineAmounts(l, decimals);
+  return { qty: num(l.qty), unit_cost: num(l.unit_cost), amount: net, supplier_vat: vat, is_disbursement: l.is_disbursement === true };
+};
+
 /**
  * The lines of a version, each beside the approved line it replaces (CST-18).
  *
@@ -231,20 +237,72 @@ function planLineWrites(prior = [], lines = []) {
  * @returns {{lines: object[], dropped: object[]}} each line with `change`: null,
  *   `{kind: "ADDED"}` or `{kind: "CHANGED", was}`; and the approved lines that go
  */
-function markLines(now = [], next = [], decimals) {
+function markLines(now = [], next = [], decimals, read = figuresOf) {
   const { writes, dropped } = planLineWrites(now, next);
   const byId = new Map(now.map((l) => [l.costing_line_id, l]));
-  const figures = (l) => {
-    const { net, vat } = lineAmounts(l, decimals);
-    return { qty: num(l.qty), unit_cost: num(l.unit_cost), amount: net, supplier_vat: vat, is_disbursement: l.is_disbursement === true };
-  };
   const lines = next.map((l, i) => {
     if (!writes[i].id) return { ...l, change: { kind: "ADDED" } };
-    const was = figures(byId.get(writes[i].id));
-    const is = figures(l);
+    const was = read(byId.get(writes[i].id), decimals);
+    const is = read(l, decimals);
     return { ...l, change: Object.keys(was).some((k) => was[k] !== is[k]) ? { kind: "CHANGED", was } : null };
   });
   return { lines, dropped };
+}
+
+/** What `markLines` found, as the short lists a reader is shown: the lines that did not move are counted. */
+function listChanges({ lines, dropped }, decimals) {
+  const kind = (k) => lines.filter((l) => l.change && l.change.kind === k);
+  const brief = (l) => snapshotLines([l], decimals)[0];
+  return {
+    added: kind("ADDED").map((l) => ({ ...brief(l), delta: brief(l).amount })),
+    changed: kind("CHANGED").map((l) => ({
+      ...brief(l), was_qty: l.change.was.qty, was_unit_cost: l.change.was.unit_cost, was_amount: l.change.was.amount,
+      delta: round(brief(l).amount - l.change.was.amount, decimals),
+    })),
+    removed: dropped.map((l) => ({ ...brief(l), delta: -brief(l).amount })),
+    unchanged_count: lines.filter((l) => !l.change).length,
+  };
+}
+
+/**
+ * What the author corrected in a costing since its approver refused it (CST-39).
+ * The approver is told "nothing" only when it is so: a line's name and family
+ * count beside its figures, and so do the currency, the rate and the remarks.
+ *
+ * `before` is the sheet as it was refused and `now` as it stands, each
+ * `{lines, currency, exchange_rate_to_xaf, remarks, total_ttc}`. The totals are
+ * the planned cost, the one the approver reads. Two currencies are not subtracted
+ * from each other: the lines are then not compared. Pure.
+ *
+ * @returns {{total, currency, was_currency, rate, remarks, added, changed, removed, unchanged_count, has_changes}}
+ *   `was_currency` is null when it is still the same, and `rate` is `{from, to}`
+ *   only when it moved. Each line of `changed` says in `was` and `is` every figure
+ *   it had and has.
+ */
+function sinceRefused(before, now, decimals) {
+  const words = (v) => String(v || "").trim();
+  const read = (l, d) => ({ ...figuresOf(l, d), label: words(l.label), family: words(l.client_heading) || null });
+  const wasCurrency = before.currency === now.currency ? null : before.currency;
+  const rate = { from: num(before.exchange_rate_to_xaf), to: num(now.exchange_rate_to_xaf) };
+  // The refused lines are kept without the id they had: their place says which is which.
+  const kept = (before.lines || []).map((l, i) => ({ ...l, costing_line_id: `refused-${i}` }));
+  const marked = wasCurrency ? { lines: [], dropped: [] } : markLines(kept, now.lines || [], decimals, read);
+  const list = listChanges(marked, decimals);
+  const changed = marked.lines.filter((l) => l.change && l.change.kind === "CHANGED");
+  const facts = {
+    total: { from: num(before.total_ttc), to: num(now.total_ttc) },
+    currency: now.currency,
+    was_currency: wasCurrency,
+    rate: wasCurrency || rate.from === rate.to ? null : rate,
+    remarks: words(before.remarks) !== words(now.remarks),
+    ...list,
+    changed: list.changed.map((l, i) => ({ ...l, was: changed[i].change.was, is: read(changed[i], decimals) })),
+  };
+  return {
+    ...facts,
+    has_changes: Boolean(wasCurrency || facts.rate || facts.remarks || facts.total.from !== facts.total.to
+      || facts.added.length || facts.changed.length || facts.removed.length),
+  };
 }
 
 function diffLines(before = [], after = [], decimals) {
@@ -528,6 +586,6 @@ function approvedBy(tasks = []) {
 module.exports = {
   approvalBoxes, lastRun, returnsOf, versionsRejected, sentBack, approvedBy,
   computeCosting, cashBudget, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
-  snapshotLines, diffLines, markLines, lineKey, planLineWrites, statusWords,
+  snapshotLines, diffLines, markLines, listChanges, sinceRefused, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 };
