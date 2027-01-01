@@ -1,6 +1,7 @@
 "use strict";
 
 const signingProof = require("../../vault/document_signature/signing-proof.service");
+const { withApproval } = require("../../workflow/pending-approval");
 const service = require("./costing.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
@@ -21,7 +22,14 @@ module.exports = {
   suggest: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.suggestLines(c, q(req))) })),
   fxRate: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.fxRate(c, q(req))) })),
   priceLine: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.priceLine(c, q(req))) })),
-  get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id, { lang: lang(req) })); if (!r) throw new AppError("NOT_FOUND", "Costing not found", 404); res.json({ data: r }); }),
+  // With whose answer it waits for: the sheet itself, the version that would take
+  // its place (15872), or a request to open it again.
+  get: asyncHandler(async (req, res) => {
+    const r = await req.tenantDb((c) => service.get(c, req.params.id, { lang: lang(req) }));
+    if (!r) throw new AppError("NOT_FOUND", "Costing not found", 404);
+    const waiting = Boolean(r.next_version) || ["SUBMITTED_FOR_APPROVAL", "UNLOCK_REQUESTED"].includes(r.status);
+    res.json({ data: await withApproval(req, r, `costing:${r.costing_id}`, waiting) });
+  }),
   // The budget ledger for one sheet — per line, what is approved, committed and
   // left. Read-only; the service throws 404 for an unknown sheet.
   budget: asyncHandler(async (req, res) => res.json({

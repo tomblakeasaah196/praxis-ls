@@ -108,9 +108,9 @@ describe("validating a payroll", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Validate and Post" }));
   };
 
-  it("says which payment request it raised, waiting for approval (BIL-09)", async () => {
-    await validated({ cash_request_id: "cr-1", doc_number: "CR-0007", status: "SUBMITTED", error: null });
-    expect(await screen.findByText("Payment request CR-0007 is waiting for approval")).toBeInTheDocument();
+  it("says the payment request it raised is sent for approval (BIL-09)", async () => {
+    await validated({ cash_request_id: "cr-1", doc_number: null, status: "SUBMITTED", error: null });
+    expect(await screen.findByText("The payment request is sent for approval.")).toBeInTheDocument();
   });
 
   it("says why when it could not be raised", async () => {

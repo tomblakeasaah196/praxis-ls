@@ -15,7 +15,7 @@ import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { CashRequest } from "@/lib/costing-api";
 import { CashRequestActions } from "./cash-request-actions";
 
-function buttons(status: string, actions: string[] | "ceo" | "unknown") {
+function buttons(status: string, actions: string[] | "ceo" | "unknown", barred: CashRequest["barred"] = null) {
   const { unmount } = render(
     <ShellContext.Provider
       value={{
@@ -36,7 +36,7 @@ function buttons(status: string, actions: string[] | "ceo" | "unknown") {
       }}
     >
       <CashRequestActions
-        request={{ cash_request_id: "cr-1", status } as unknown as CashRequest}
+        request={{ cash_request_id: "cr-1", status, barred } as unknown as CashRequest}
         busy={false}
         onTransition={() => {}}
         onDecide={() => {}}
@@ -46,11 +46,25 @@ function buttons(status: string, actions: string[] | "ceo" | "unknown") {
     </ShellContext.Provider>,
   );
   const names = screen.queryAllByRole("button").map((b) => b.textContent?.trim() || "");
+  if (screen.queryByText("You approved it, so someone else pays it.")) names.push("(someone else pays)");
   unmount();
   return names;
 }
 
 describe("Cash request actions follow the grant each step needs", () => {
+  it("whoever approved it last is not offered to pay it, and reads why", () => {
+    expect(buttons("APPROVED", ["disburse"])).toEqual(["Disburse"]);
+    expect(buttons("APPROVED", ["disburse"], "PAY")).toEqual(["(someone else pays)"]);
+    expect(buttons("PARTIALLY_DISBURSED", ["disburse"], "PAY")).toEqual(["(someone else pays)"]);
+    // Whoever cannot pay at all has nothing to read about it.
+    expect(buttons("APPROVED", ["edit"], "PAY")).toEqual([]);
+  });
+
+  it("whoever asked for the money is not offered to approve it", () => {
+    expect(buttons("VALIDATED", ["approve"])).toContain("Approve");
+    expect(buttons("VALIDATED", ["approve"], "APPROVE")).not.toContain("Approve");
+  });
+
   it("the requester (`edit`) submits and justifies, and decides nothing", () => {
     expect(buttons("DRAFT", ["edit"])).toEqual(["Submit"]);
     expect(buttons("DISBURSED", ["edit"])).toEqual(["Justify"]);

@@ -138,6 +138,11 @@ const FEATURE_DICTS = [
     mount: "site.sign",
   },
   {
+    // What the two links above both say, one copy.
+    file: path.join(SRC, "components/signing/signing-copy.ts"),
+    mount: "site.signing",
+  },
+  {
     // The brand layer's shared furniture (PR 4): lazy routes only.
     file: path.join(SRC, "components/site/brand-copy.ts"),
     mount: "site.brand",

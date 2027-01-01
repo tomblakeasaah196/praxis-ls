@@ -43,7 +43,6 @@ import { localName, tr, tv } from "@/lib/i18n";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { ContainerBox } from "./container-box";
 import {
@@ -107,7 +106,7 @@ function EditorWindow({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const [close, closeDialog] = useCloseGuard(JSON.stringify(linesToSend(rows)) !== started && !busy, onClose);
+  const dirty = JSON.stringify(linesToSend(rows)) !== started && !busy;
   const wrong = errorsOf(rows, lines);
   const errors = tried ? wrong : new Map<string, string>();
 
@@ -167,7 +166,8 @@ function EditorWindow({
     <>
       <Dialog
         open
-        onClose={close}
+        onClose={onClose}
+        dirty={dirty}
         size="lg"
         title={tr("Containers on This File")}
         description={tr("What is moving, by type and quantity. The container numbers can follow later, when the Bill of Lading arrives.")}
@@ -176,7 +176,7 @@ function EditorWindow({
             <p className="num mr-auto basis-full text-sm text-foreground sm:basis-auto" aria-live="polite">
               {[tv("Boxes: {{n}}", { n: num(boxes) }), tv("TEU: {{n}}", { n: num(Math.round(teu * 100) / 100) })].join(" · ")}
             </p>
-            <Button type="button" variant="outline" onClick={close} disabled={busy}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {tr("Cancel")}
             </Button>
             <Button type="submit" form={formId} loading={busy}>
@@ -331,7 +331,6 @@ function EditorWindow({
           {error ? <Callout tone="bad">{error}</Callout> : null}
         </form>
       </Dialog>
-      {closeDialog}
     </>
   );
 }

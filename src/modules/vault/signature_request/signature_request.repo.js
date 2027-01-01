@@ -62,6 +62,13 @@ async function requestPayload(client, id) {
   return (rows[0] && rows[0].content_payload) || null;
 }
 
+/**
+ * A copy signed by hand that this party sent back from the signing page, and
+ * nobody of ours has answered (SIG-27). `p` is the party in the query around it.
+ */
+const COPY_WAITS = `FROM signature_ingest i JOIN document_vault v ON v.doc_id = i.document_vault_id
+              WHERE i.match_status = 'REVIEW' AND i.source_ref = 'signature_party:' || p.party_id`;
+
 async function listRequests(client, { entityRef = null, status = null, limit = 200 }) {
   const where = [];
   const params = [];
@@ -80,7 +87,17 @@ async function listRequests(client, { entityRef = null, status = null, limit = 2
             (SELECT jsonb_build_object('full_name', p.full_name, 'party_kind', p.party_kind, 'status', p.status)
                FROM signature_party p
               WHERE p.request_id = signature_request.request_id AND p.status IN ('PENDING','SENT','VIEWED')
-              ORDER BY p.sequence_no LIMIT 1) AS waiting_for
+              ORDER BY p.sequence_no LIMIT 1) AS waiting_for,
+            (SELECT jsonb_build_object('name', p.full_name, 'ingest_id', c.ingest_id, 'files', c.files)
+               FROM signature_party p
+               CROSS JOIN LATERAL (
+                 SELECT (array_agg(i.ingest_id ORDER BY i.created_at, i.ingest_id))[1] AS ingest_id,
+                        jsonb_agg(jsonb_build_object('doc_id', v.doc_id, 'name', v.original_name, 'at', i.created_at)
+                                  ORDER BY i.created_at, i.ingest_id) AS files
+                   ${COPY_WAITS}) c
+              WHERE p.request_id = signature_request.request_id AND p.status IN ('SENT','VIEWED') AND c.files IS NOT NULL
+                AND signature_request.status IN ('SENT','PARTIALLY_SIGNED')
+              ORDER BY p.sequence_no LIMIT 1) AS returned_copy
        FROM signature_request
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY created_at DESC LIMIT $${params.length}`,
@@ -215,6 +232,8 @@ async function partiesDueReminder(client, days) {
         AND p.sent_at < now() - ($1::int * interval '1 day')
         AND r.reminder_count < 2
         AND (r.last_reminder_at IS NULL OR r.last_reminder_at < now() - interval '1 day')
+        -- They sent it back: it is our turn, not theirs.
+        AND NOT EXISTS (SELECT 1 ${COPY_WAITS})
       ORDER BY p.sent_at
       LIMIT 500`,
     [days],
@@ -370,5 +389,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, outsideSignature, signerNotes, awaitedFromUs, ourSignatures, ledgerForRequest,
+  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, ourSignatures, ledgerForRequest,
 };

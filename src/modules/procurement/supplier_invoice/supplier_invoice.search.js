@@ -19,5 +19,5 @@ module.exports = recordProvider({
   // One that waits holds a total of 0 until it is posted: its lines say what it comes to.
   select: "si.supplier_invoice_id AS id, COALESCE(si.doc_number, si.supplier_ref) AS ref, COALESCE(si.doc_number, si.supplier_ref, s.name) AS title, NULLIF(concat_ws(' · ', s.name, si.supplier_ref), '') AS sub, si.status AS status, " + billTotalSql("si") + " AS amount, si.currency AS currency, si.due_on AS date",
   order: "si.created_at DESC",
-  url: (r) => `/payments/payables?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/payments/payables/${encodeURIComponent(r.id)}`,
 });

@@ -9,5 +9,5 @@
 import type { LabelKeys } from "@/lib/label-case";
 
 export const LABEL_KEYS: LabelKeys = {
-  "site.sign": "back cancel checkCode clear codeLabel comments decline declineNote declineSend declineTitle digit download draw drawInstead goToSign haveCode heading how langSwitch messageFrom name next paperGet paperOnline paperOpen paperTitle picture pictureLabel pictureOther requestedBy resend role sendCode sign signBefore signedBy title verify",
+  "site.sign": "checkCode comments copyChoose copyMore copyTitle declineSend drawInstead goToSign haveCode heading messageFrom paperGet paperOnline paperOpen paperTitle picture pictureLabel pictureOther requestedBy sign signBefore title",
 };

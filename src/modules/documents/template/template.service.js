@@ -1387,8 +1387,8 @@ async function readRecord(client, docType, recordId, opts) {
       // An overhead request has no file and falls back to the tenant default.
       entity_id: cr.entity_id || null,
       data: {
-        // Numbered when it is submitted: until then the page says Draft, not a piece of its id.
-        number: cr.doc_number || idSlice(cr.cash_request_id), draft: !cr.doc_number && cr.status === "DRAFT", date: cr.created_at, status: cr.status,
+        // Numbered when it is approved: until then the page says Draft, not the piece of its id its first signature was made on.
+        number: cr.doc_number || idSlice(cr.cash_request_id), draft: !cr.doc_number && !cr.approved_at, unnumbered: { number: idSlice(cr.cash_request_id) }, date: cr.created_at, status: cr.status,
         // A PAIR, never a pre-joined bilingual string — the costing's lesson:
         // a projection that joins the two halves leaves `cfg.language` nothing
         // to decide, and an enum must never reach a person.
@@ -1521,12 +1521,14 @@ async function readRecord(client, docType, recordId, opts) {
         // Derived from the request's own reference so the two documents read as
         // one file: DF-2026-0007 / R2. There is no separate counter to keep in
         // step, and a receipt can always be traced back by eye.
-        number: `${p.request_number || String(p.cash_request_id).slice(0, 8)} / R${instalmentNo || 1}`,
+        number: `${p.request_number || idSlice(p.cash_request_id)} / R${instalmentNo || 1}`,
+        // Paid before its request had a number, as this could happen until 31/12/2026.
+        unnumbered: { number: `${idSlice(p.cash_request_id)} / R${instalmentNo || 1}`, request_number: idSlice(p.cash_request_id) },
         instalment_no: instalmentNo || 1,
         instalment_count: siblings.length,
         date: p.paid_on || p.created_at,
         request_id: p.cash_request_id,
-        request_number: p.request_number || String(p.cash_request_id).slice(0, 8),
+        request_number: p.request_number || idSlice(p.cash_request_id),
         request_approved_at: p.request_approved_at || null,
         dossier_ref: p.dossier_ref || null,
         amount: Number(p.amount || 0),
@@ -1685,7 +1687,7 @@ async function readRecord(client, docType, recordId, opts) {
         vat_total: Number(said.total_vat || 0),
         total_ttc: Number(said.total_ttc || 0),
         disbursement_total: lines.reduce((a, l) => a + (l.is_disbursement ? Number(l.qty) * Number(l.unit_cost) : 0), 0),
-        upstream_vat_total: lines.reduce((a, l) => a + (l.is_disbursement ? Number(l.upstream_vat_amount || 0) : 0), 0),
+        upstream_vat_total: lines.reduce((a, l) => a + (l.is_disbursement || l.vat_not_recovered ? Number(l.upstream_vat_amount || 0) : 0), 0),
       }
       : {
         total_ht: computed.total_ht,
@@ -1721,9 +1723,10 @@ async function readRecord(client, docType, recordId, opts) {
     return {
       entity_id: c.entity_id || null,
       data: {
-        number: c.doc_number || String(c.costing_id).slice(0, 8),
-        // `number` is what a seal covers. Before a costing is numbered that is a
-        // piece of its id, which no reader should see: the page says Draft.
+        // Numbered at its approval (D1, 31/12/2026): until then the page says
+        // Draft, and the seal of whoever submitted it covers no number. One that
+        // was approved without a number keeps the piece of its id its seals cover.
+        number: c.doc_number || (["APPROVED_LOCKED", "UNLOCK_REQUESTED"].includes(c.status) ? String(c.costing_id).slice(0, 8) : null),
         draft: !c.doc_number,
         date: c.created_at,
         status: c.status,
@@ -1801,8 +1804,10 @@ async function readRecord(client, docType, recordId, opts) {
           tax: l.is_disbursement ? null : (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined ? Number(l.tax_rate_percent) : null),
           is_disbursement: l.is_disbursement === true,
           // The VAT its supplier charges us, as an amount. What it does to the
-          // cost is the line's nature (costing.rules `lineAmounts`). A sheet signed
-          // before had it on a débours alone.
+          // cost is the line's nature (costing.rules `lineAmounts`), but for a
+          // company that recovers no VAT, whose lines say so (16642). A sheet
+          // signed before had it on a débours alone.
+          ...(l.vat_not_recovered && Number(l.upstream_vat_amount) > 0 ? { vat_in_cost: true } : {}),
           upstream_vat: (l.is_disbursement || !before) && l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined
             ? Number(l.upstream_vat_amount)
             : null,

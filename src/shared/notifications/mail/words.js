@@ -83,7 +83,7 @@ const WORDS = {
   },
   "costing.nudged": {
     head: [["A costing is waiting for your approval", "Un chiffrage attend votre accord"]],
-    lead: [["{actor} is asking for your decision. No cash request on this file can be paid until it is approved.", "{actor} vous relance. Aucune demande de décaissement de ce dossier ne peut être payée avant votre accord."], ["No cash request on this file can be paid until it is approved.", "Aucune demande de décaissement de ce dossier ne peut être payée avant votre accord."]],
+    lead: [["{actor} is asking for your decision. No payment request on this file can be paid until it is approved.", "{actor} vous relance. Aucune demande de décaissement de ce dossier ne peut être payée avant votre accord."], ["No payment request on this file can be paid until it is approved.", "Aucune demande de décaissement de ce dossier ne peut être payée avant votre accord."]],
     go: ["Review the Costing", "Examiner le chiffrage"],
     variants: {
       VALIDATION: { head: [["A costing is waiting for your validation", "Un chiffrage attend votre validation"]] },
@@ -145,6 +145,7 @@ const WORDS = {
     go: ["Open the Quotation", "Ouvrir le devis"],
     variants: {
       PORTAL: { lead: [["{by} signed it in the client portal. It can be turned into an invoice.", "Signé par {by} dans le portail client. Le devis peut devenir une facture."], ["It was signed in the client portal. It can be turned into an invoice.", "Signé dans le portail client. Le devis peut devenir une facture."]] },
+      LINK: { lead: [["{by} accepted it from the link we sent. It can be turned into an invoice.", "Accepté par {by} depuis le lien envoyé. Le devis peut devenir une facture."], ["It was accepted from the link we sent. It can be turned into an invoice.", "Accepté depuis le lien envoyé. Le devis peut devenir une facture."]] },
     },
   },
   "quotation.declined_by_client": {
@@ -523,27 +524,27 @@ const WORDS = {
     lead: [["{actor} approved it. Cash can now be asked for on this file.", "Décision {de actor}. Des fonds peuvent maintenant être demandés sur ce dossier."], ["Cash can now be asked for on this file.", "Des fonds peuvent maintenant être demandés sur ce dossier."]],
   },
   "cash_request.approved": {
-    head: [["A cash request of {amount} is approved", "Une demande de décaissement de {amount} est approuvée"], ["A cash request is approved", "Une demande de décaissement est approuvée"]],
+    head: [["A payment request of {amount} is approved", "Une demande de décaissement de {amount} est approuvée"], ["A payment request is approved", "Une demande de décaissement est approuvée"]],
     lead: [["{actor} approved it. It can now be paid.", "Décision {de actor}. Elle peut maintenant être payée."], ["It can now be paid.", "Elle peut maintenant être payée."]],
   },
   "cash_request.partially_disbursed": {
-    head: [["A cash request was paid in part", "Une demande de décaissement est payée en partie"]],
+    head: [["A payment request was paid in part", "Une demande de décaissement est payée en partie"]],
     lead: [["{actor} paid a part of it. The rest is still owed.", "Paiement partiel par {actor}. Le reste est encore dû."], ["The rest is still owed.", "Le reste est encore dû."]],
   },
   "cash_request.disbursed": {
-    head: [["{amount} was paid out", "{amount} ont été décaissés"], ["A cash request was paid", "Une demande de décaissement est payée"]],
+    head: [["{amount} was paid out", "{amount} ont été décaissés"], ["A payment request was paid", "Une demande de décaissement est payée"]],
     lead: [["Paid by {actor}. The receipts are now expected.", "Payé par {actor}. Les justificatifs sont maintenant attendus."], ["The receipts are now expected.", "Les justificatifs sont maintenant attendus."]],
   },
   "cash_request.closed_short": {
-    head: [["A cash request was settled for less", "Une demande de décaissement est soldée à moindre montant"]],
+    head: [["A payment request was settled for less", "Une demande de décaissement est soldée à moindre montant"]],
     lead: [["{actor} closed it below the amount asked for.", "Soldée par {actor} en dessous du montant demandé."], ["It was closed below the amount asked for.", "Elle est soldée en dessous du montant demandé."]],
   },
   "cash_request.justified": {
-    head: [["The receipts of a cash request are in", "Une demande de décaissement est justifiée"]],
+    head: [["The receipts of a payment request are in", "Une demande de décaissement est justifiée"]],
     lead: [["{actor} sent them.", "Justificatifs envoyés par {actor}."], ["The money is accounted for.", "Les fonds sont justifiés."]],
   },
   "cash_request.rejected": {
-    head: [["A cash request of {amount} was refused", "Une demande de décaissement de {amount} est refusée"], ["A cash request was refused", "Une demande de décaissement est refusée"]],
+    head: [["A payment request of {amount} was refused", "Une demande de décaissement de {amount} est refusée"], ["A payment request was refused", "Une demande de décaissement est refusée"]],
     lead: [["{actor} gave this reason.", "{actor} en donne la raison.", "reason"], ["Refused by {actor}.", "Refusée par {actor}."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
   },
   /* ── loans: what is due, to the people picked for each one ──────────────── */
@@ -1183,6 +1184,12 @@ const WORDS = {
     head: [["{actor} signed your {noun}", "{actor} a signé votre {noun}"], ["Your {noun} is signed on our side", "Votre {noun} est signé{e} de notre côté"], ["A document is signed on our side", "Un document est signé de notre côté"]],
     lead: [["{person} signs next. Send them their link with Send Next Link.", "La signature suivante est celle {de person}. Envoyez-lui son lien avec Envoyer le lien suivant."], ["The next link is not sent yet. Send it with Send Next Link.", "Le lien suivant n'est pas encore envoyé. Envoyez-le avec Envoyer le lien suivant."]],
     go: ["Send the Link", "Envoyer le lien"],
+  },
+  "document_signature.scanned_returned": {
+    contact: true,
+    head: [["{person} sent back your {noun}, signed by hand", "{person} vous renvoie votre {noun}, signé{e} à la main"], ["A copy signed by hand is back", "Un exemplaire signé à la main est de retour"]],
+    lead: [["Check the signature and the stamp, then confirm it. The document is signed once you have.", "Vérifiez la signature et le cachet, puis confirmez. Le document est signé une fois que c'est fait."]],
+    go: ["Check the Signed Copy", "Vérifier la copie signée"],
   },
   "document_signature.scanned_new_ip": {
     head: [["{A} was verified from a new place", "{A} a été vérifié{e} depuis un nouvel endroit"], ["A document was verified from a new place", "Un document a été vérifié depuis un nouvel endroit"]],

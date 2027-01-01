@@ -54,6 +54,26 @@ describe("Disburse: the paying account", () => {
     expect(screen.getByRole("button", { name: "Disburse" })).toBeDisabled();
   });
 
+  it("opens with what is left to pay typed in, and sends less when less is typed", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    renderScreen(<DisburseForm request={{ ...REQUEST, status: "PARTIALLY_DISBURSED", disbursed_amount: 100000 }} onClose={() => {}} onSaved={() => {}} />, { routes });
+    await untilOffered(screen.getByLabelText(/^pay from/i), /Main bank/);
+    choose(screen.getByLabelText(/^pay from/i), "bank-1");
+    const amount = screen.getByRole("textbox", { name: /^amount/i }) as HTMLInputElement;
+    expect(amount.value.replace(/\D/g, "")).toBe("200000");
+    // Nothing typed is nothing to pay.
+    await user.clear(amount);
+    expect(screen.getByRole("button", { name: "Disburse" })).toBeDisabled();
+    await user.type(amount, "50000");
+    await user.click(screen.getByRole("button", { name: "Disburse" }));
+    await waitFor(() => {
+      const call = spy.mock.calls.find(([p, o]) => String(p).includes("/cash-requests/cr-1/disburse") && (o as { method?: string })?.method === "POST");
+      expect(call?.[1]).toMatchObject({ body: { amount: 50000 } });
+    });
+    spy.mockRestore();
+  });
+
   it("refuses an amount above the account's balance", async () => {
     open();
     await untilOffered(screen.getByLabelText(/^pay from/i), /Petty cash/);

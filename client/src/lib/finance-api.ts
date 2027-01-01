@@ -407,6 +407,7 @@ export type Ageing = {
   d31_60: number;
   d61_90: number;
   d90_plus: number;
+  total: number;
   open_count: number;
 };
 export type Receipt = {
@@ -480,6 +481,8 @@ export type ReminderPlan = {
 };
 
 export const getAgeing = () => tenant<Ageing>("/receivables/ageing");
+/** What one client still owes on their invoices, in francs. */
+export const getClientOwes = (clientId: string) => tenant<Ageing>(`/receivables/ageing?client_id=${clientId}`).then((a) => Number(a?.total || 0));
 export const getReminders = () =>
   tenant<ReminderPlan>("/receivables/reminders");
 /** Its approver is asked at once. Nothing is sent to the client. */

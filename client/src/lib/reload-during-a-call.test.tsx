@@ -200,6 +200,6 @@ describe("a page that is nobody's", () => {
     expect(anyAddress).toHaveLength(1);
     expect(app.indexOf("<CommsLive />")).toBeLessThan(anyAddress[0]);
     // After it the frame's own route closes, and only then the list of routes.
-    expect(app.slice(anyAddress[0])).toMatch(/^<Route path="\*" element=\{<Navigate to="\/" replace \/>\} \/>\s*<\/Route>\s*<\/Routes>/);
+    expect(app.slice(anyAddress[0])).toMatch(/^<Route path="\*" element=\{<PageNotFound \/>\} \/>\s*<\/Route>\s*<\/Routes>/);
   });
 });

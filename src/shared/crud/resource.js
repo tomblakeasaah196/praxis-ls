@@ -316,4 +316,4 @@ function makeRouter({ controller, validator = {}, softDeletable = true, module =
   return r;
 }
 
-module.exports = { makeRepo, makeService, makeController, makeRouter };
+module.exports = { makeRepo, makeService, makeController, makeRouter, assertKnownFilters };

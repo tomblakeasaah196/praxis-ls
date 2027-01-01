@@ -318,7 +318,8 @@ export type Quotation = QuotationListRow & {
   lines: QuotationLine[];
   sections: QuotationSection[];
   quote_request: { quote_request_id: string; public_ref: string | null; stage: string; title: string | null; lead_id: string | null } | null;
-  costing: { costing_id: string; doc_number: string | null; status: string } | null;
+  /** `notes` is what our own people wrote on it: for the team, never printed. */
+  costing: { costing_id: string; doc_number: string | null; status: string; notes?: string | null } | null;
   lead: { lead_id: string; company_name: string | null; client_id: string | null } | null;
   views: QuotationView[];
   open_revision_id: string | null;
@@ -391,6 +392,8 @@ export type QuotationSendDefaults = {
   contacts: { name: string; email: string }[];
   /** Who may accept it for the client; when nobody, the window asks for one (SIG-23). */
   signatories?: WhoMaySign;
+  /** What the email says when nobody changes it, in each language. */
+  message?: { EN: string; FR: string };
   from: FromChoices;
   /** Null for a sender with no mailbox; `suggested` is the one about its operations file. */
   conversation: { suggested: MailConversation | null } | null;

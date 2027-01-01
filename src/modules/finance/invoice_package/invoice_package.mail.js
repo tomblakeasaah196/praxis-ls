@@ -9,6 +9,7 @@
  */
 "use strict";
 
+const { typedText } = require("../../../services/mail-layout");
 const { moneyText, langOf } = require("../../../shared/text/figures");
 const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
 const { dateFmt } = require("../../../services/documents/templates/kit");
@@ -16,10 +17,25 @@ const { paperSubject, numberedSubject } = require("@praxis/shared").paperSubject
 
 const TITLE = Object.freeze({ en: "Invoice", fr: "Facture" });
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
-const paragraphs = (v) => String(v || "").split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
 
 const subjectFor = ({ number, language, style = null }) => paperSubject({ paper: TITLE[langOf(language)], number, language: langOf(language), style });
 const numbered = (subject, number) => numberedSubject(subject, number, Object.values(TITLE));
+
+/** What is attached, or what the button downloads when the file is too heavy for an email. */
+function openingOf({ lang, bills, link = null }) {
+  const fr = lang === "fr";
+  return link
+    ? (fr ? `Veuillez trouver notre facture${bills ? ", accompagnée de ses justificatifs," : ""} dans un seul fichier PDF, à télécharger avec le bouton ci-dessous.`
+      : `Please find our invoice${bills ? " and its supporting bills" : ""} in a single PDF file, to download with the button below.`)
+    : (fr ? `Veuillez trouver ci-joint notre facture${bills ? ", accompagnée de ses justificatifs, dans un seul fichier PDF" : ""}.`
+      : `Please find attached our invoice${bills ? " and its supporting bills, in a single PDF file" : ""}.`);
+}
+
+/** What the message box opens on (DEL-14): the words the email would open with, for the sender to change. */
+function openingFor({ documents, language }) {
+  const lang = langOf(language);
+  return `${formalGreeting(lang)}\n\n${openingOf({ lang, bills: documents > 0 })}`;
+}
 
 /**
  * @param {object} mail
@@ -32,13 +48,9 @@ const numbered = (subject, number) => numberedSubject(subject, number, Object.va
 function covering({ invoice, documents, language, message = null, link = null, portal = null }) {
   const lang = langOf(language);
   const fr = lang === "fr";
-  const typed = paragraphs(message);
+  const typed = typedText(message);
   const bills = documents > 0;
-  const opening = link
-    ? (fr ? `Veuillez trouver notre facture${bills ? ", accompagnée de ses justificatifs," : ""} dans un seul fichier PDF, à télécharger avec le bouton ci-dessous.`
-      : `Please find our invoice${bills ? " and its supporting bills" : ""} in a single PDF file, to download with the button below.`)
-    : (fr ? `Veuillez trouver ci-joint notre facture${bills ? ", accompagnée de ses justificatifs, dans un seul fichier PDF" : ""}.`
-      : `Please find attached our invoice${bills ? " and its supporting bills, in a single PDF file" : ""}.`);
+  const opening = openingOf({ lang, bills, link });
   const how = !bills ? "" : fr
     ? "Après la facture, une page indique pour chaque débours le montant facturé, ses justificatifs et la page où les trouver."
     : "After the invoice, one page shows for each charge we paid for you the amount invoiced, its bills, and the page they are on.";
@@ -49,10 +61,10 @@ function covering({ invoice, documents, language, message = null, link = null, p
     heading: has(invoice.number) ? `${TITLE[lang]} ${invoice.number}` : TITLE[lang],
     preheader: moneyText(invoice.total, invoice.currency, lang),
     lead: [
-      ...(typed.length && opensWithGreeting(typed[0]) ? [] : [formalGreeting(lang)]),
-      ...(typed.length ? typed : [opening]),
+      typed && opensWithGreeting(typed) ? "" : formalGreeting(lang),
+      typed || opening,
       // The button is never left without its sentence.
-      ...(typed.length && link ? [opening] : []),
+      typed && link ? opening : "",
       how,
     ].filter(has),
     facts: [
@@ -71,4 +83,4 @@ function covering({ invoice, documents, language, message = null, link = null, p
   };
 }
 
-module.exports = { covering, subjectFor, numbered, TITLE };
+module.exports = { covering, openingFor, subjectFor, numbered, TITLE };

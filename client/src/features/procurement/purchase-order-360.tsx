@@ -13,6 +13,7 @@ import { entityRoute } from "@shared";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import { Record360Card, Record360Page, Record360Rail } from "@/components/record-360";
 import { RecordDetails } from "@/components/record-details";
+import { RefusalCallout } from "@/components/refusal-callout";
 import { WorksheetHeader } from "@/components/worksheet";
 import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
@@ -26,7 +27,7 @@ import { StepBar } from "@/components/ui/workflow";
 import { Fact } from "@/features/operations/components";
 import { approvalTurn } from "@/lib/approval-state";
 import { dateFmt, money, num, percentFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/procurement-api";
 import { useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
 import { useList, useResource } from "@/lib/use-resource";
@@ -63,7 +64,7 @@ function hint(po: api.PurchaseOrder, { approval, myTurn }: ReturnType<typeof use
   const who = approval?.waits_for;
   switch (po.status) {
     case "DRAFT":
-      return tr("A draft: it can still be changed. Issue it to give it its number and send it for approval.");
+      return tr("A draft: it can still be changed. Issue it to send it for approval. It takes its number once it is approved.");
     case "ISSUED_LOCKED":
       return approval ? approvalTurn(approval) : tr("Waiting for approval.");
     case "UNLOCK_REQUESTED":
@@ -83,7 +84,6 @@ function hint(po: api.PurchaseOrder, { approval, myTurn }: ReturnType<typeof use
 
 function Standing({ po }: { po: api.PurchaseOrder }) {
   const step = stepOf(po);
-  const { refusal } = po;
   const moves = useOrderMoves(po);
   return (
     <div className="space-y-4">
@@ -101,14 +101,7 @@ function Standing({ po }: { po: api.PurchaseOrder }) {
         ) : null}
         <p className="text-sm text-foreground">{hint(po, moves)}</p>
       </div>
-      {refusal ? (
-        <Callout tone="bad" title={tr("It was not approved.")}>
-          {refusal.note ? <span className="block">{refusal.note}</span> : null}
-          {refusal.by || refusal.at ? (
-            <span className="micro block">{[refusal.by, refusal.at && dateFmt(refusal.at)].filter(Boolean).join(", ")}</span>
-          ) : null}
-        </Callout>
-      ) : null}
+      <RefusalCallout refusal={po.refusal} />
       {po.status === "UNLOCK_REQUESTED" && po.unlock_reason ? (
         <Callout tone="warn" title={tr("Why it should be unlocked")}>
           {po.unlock_reason}
@@ -136,8 +129,8 @@ function Lines({ po }: { po: api.PurchaseOrder }) {
         <THead>
           <TR>
             <TH>{tr("Item")}</TH>
-            <TH className="text-right">{tr("Quantity")}</TH>
-            <TH className="text-right">{tr("Unit Price")}</TH>
+            <TH className="hidden text-right sm:table-cell">{tr("Quantity")}</TH>
+            <TH className="hidden text-right sm:table-cell">{tr("Unit Price")}</TH>
             <TH className="text-right">{tr("Amount")}</TH>
           </TR>
         </THead>
@@ -146,8 +139,10 @@ function Lines({ po }: { po: api.PurchaseOrder }) {
             const got = came.find((c) => c.dictionary_item_id && c.dictionary_item_id === it.dictionary_item_id);
             return (
               <TR key={i}>
-                <TD className="min-w-[12rem]">
+                {/* On a phone the quantity and the price go under the item, so that the amount stays in view. */}
+                <TD className="sm:min-w-[12rem]">
                   {it.label}
+                  <span className="micro block sm:hidden">{tv("{{qty}} at {{price}}", { qty: num(Number(it.qty)), price: money(it.unit_price, ccy) })}</span>
                   {got ? (
                     <span className="micro block">
                       {got.to_come > 0
@@ -156,9 +151,9 @@ function Lines({ po }: { po: api.PurchaseOrder }) {
                     </span>
                   ) : null}
                 </TD>
-                <TD className="num text-right">{num(Number(it.qty))}</TD>
-                <TD className="num text-right">{money(it.unit_price, ccy)}</TD>
-                <TD className="num text-right">{money(Number(it.qty) * Number(it.unit_price), ccy)}</TD>
+                <TD className="num hidden text-right sm:table-cell">{num(Number(it.qty))}</TD>
+                <TD className="num hidden text-right sm:table-cell">{money(it.unit_price, ccy)}</TD>
+                <TD className="num whitespace-nowrap text-right">{money(Number(it.qty) * Number(it.unit_price), ccy)}</TD>
               </TR>
             );
           })}
@@ -253,7 +248,7 @@ function Related({ po }: { po: api.PurchaseOrder }) {
   return (
     <Record360Rail>
       {po.supplier ? <Record360Card label={tr("Supplier")} value={po.supplier.name} to={at(`supplier:${po.supplier.supplier_id}`)} /> : null}
-      {po.dossier_id ? <Record360Card label={tr("Operations File")} value={po.dossier_ref || tr("Open the File")} to={at(`dossier:${po.dossier_id}`)} /> : null}
+      {po.dossier_id ? <Record360Card label={tr("Operations File")} value={po.dossier_ref || trc("Open the File", "operations")} to={at(`dossier:${po.dossier_id}`)} /> : null}
       {po.pr_id ? (
         <Record360Card label={tr("Purchase Request")} value={po.request_ref || tr("Open the Request")} to={at(`purchase_request:${po.pr_id}`)} />
       ) : null}
@@ -263,7 +258,7 @@ function Related({ po }: { po: api.PurchaseOrder }) {
           label={tr("Goods Received")}
           value={g.ref || tr("Receipt")}
           hint={g.received_on ? dateFmt(g.received_on) : undefined}
-          to={at(`goods_received:${g.grn_id}`)}
+          to={at(`goods_received_note:${g.grn_id}`)}
         />
       ))}
     </Record360Rail>

@@ -1,14 +1,17 @@
 "use strict";
 const service = require("./supplier_invoice.service");
+const page = require("./supplier_invoice.page");
+const { withApproval } = require("../../workflow/pending-approval");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendList } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
   list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
   get: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.get(c, req.params.id));
+    const row = await req.tenantDb((c) => page.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Supplier invoice not found", 404);
-    res.json({ data: row });
+    // Whose turn it is while it waits, and whether that is the reader.
+    res.json({ data: await withApproval(req, row, `supplier_invoice:${req.params.id}`, Boolean(row.standing && row.standing.waiting)) });
   }),
   chargeBooking: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.chargeBooking(c, req.params.id)) })),
   ordersToBill: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.ordersToBill(c, req.query)) })),
@@ -27,6 +30,8 @@ module.exports = {
   }),
   submit: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.submit(c, { supplierInvoiceId: req.params.id, entryDate: req.body.entry_date, actor: actor(req) })) })),
+  refuse: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => page.refuse(c, { supplierInvoiceId: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
   match: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.match(c, { supplierInvoiceId: req.params.id, actor: actor(req) })) })),
   post: asyncHandler(async (req, res) => {
     const b = req.body;

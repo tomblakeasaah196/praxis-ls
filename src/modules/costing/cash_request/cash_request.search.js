@@ -15,7 +15,7 @@ module.exports = recordProvider({
   route: "/payments/requests",
   from: "cash_request cr LEFT JOIN dossier_visible d ON d.dossier_id = cr.dossier_id",
   columns: ["cr.doc_number", "cr.beneficiary", "d.ref"],
-  select: "cr.cash_request_id AS id, cr.doc_number AS ref, COALESCE(cr.doc_number, cr.beneficiary) AS title, NULLIF(concat_ws(' · ', cr.beneficiary, d.ref), '') AS sub, cr.status AS status, cr.amount AS amount, cr.currency AS currency",
+  select: "cr.cash_request_id AS id, cr.doc_number AS ref, COALESCE(cr.doc_number, 'Payment request for ' || COALESCE(d.ref, NULLIF(cr.beneficiary, ''), NULLIF(left(cr.overhead_justification, 60), '')), 'Payment request') AS title, NULLIF(concat_ws(' · ', cr.beneficiary, d.ref), '') AS sub, cr.status AS status, cr.amount AS amount, cr.currency AS currency",
   order: "cr.created_at DESC",
   url: (r) => `/payments/requests/${encodeURIComponent(r.id)}`,
 });

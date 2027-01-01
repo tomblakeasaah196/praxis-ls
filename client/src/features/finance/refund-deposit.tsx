@@ -43,8 +43,8 @@ function RefundWindow({ row, onClose, onAsked }: Props & { row: DepositRow }) {
     setBusy(true);
     setError(null);
     try {
-      const made = await requestPayment({ source_kind: "DEPOSIT_REFUND", source_id: advanceId, amount });
-      toast.success(tv("Payment request {{number}} sent to Finance", { number: made.doc_number || made.ref || "" }));
+      await requestPayment({ source_kind: "DEPOSIT_REFUND", source_id: advanceId, amount });
+      toast.success(tr("The payment request is sent for approval."));
       onAsked();
       onClose();
     } catch (e) {

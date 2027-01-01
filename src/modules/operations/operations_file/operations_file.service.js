@@ -76,6 +76,8 @@ async function seedMilestones(client, dossier, actor) {
       actor,
     });
   } catch (err) {
+    // The worker heard of the file first and gave it its steps: they are there.
+    if (err && err.code === "ALREADY_INSTANTIATED") return;
     logger.warn(
       { dossier: dossier.ref, err },
       "[operations] milestone chain not seeded (dossier created regardless)",
@@ -258,6 +260,11 @@ async function createDraft(client, { data, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+function assertDraft(file) {
+  if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+  if (file.status !== "DRAFT") throw new AppError("NOT_A_DRAFT", "This file has already been opened", 422);
+}
+
 /**
  * DRAFT → OPEN. This is where a draft becomes a file.
  *
@@ -268,8 +275,7 @@ async function createDraft(client, { data, actor = {} }) {
  */
 async function promote(client, { id, data = {}, actor = {} }) {
   const before = await repo.get(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  if (before.status !== "DRAFT") throw new AppError("NOT_A_DRAFT", "This file has already been opened", 422);
+  assertDraft(before);
 
   // Enforced HERE, not at draft creation: the wizard's whole shape is that the
   // details arrive after the file exists.
@@ -278,6 +284,9 @@ async function promote(client, { id, data = {}, actor = {} }) {
   await client.query("BEGIN");
   let row;
   try {
+    // Opened twice at once, the second waits here and finds it open: it would
+    // otherwise give the file another reference and announce it again.
+    assertDraft(await repo.getForUpdate(client, id));
     const entityId = write.entity_id || before.entity_id;
     if (!entityId) throw new AppError("REF_REQUIRED", "entity_id is required to allocate a file reference", 422);
     // The allocator owns generate → write → retry as one step, so the reference
@@ -351,8 +360,7 @@ async function saveDraft(client, { id, data, actor = {} }) {
   if (data.client_id) await assertClientMayHaveFile(client, data.client_id);
   return atomically(client, async () => {
     const before = await repo.getForUpdate(client, id);
-    if (!before) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-    if (before.status !== "DRAFT") throw new AppError("NOT_A_DRAFT", "This file has already been opened", 422);
+    assertDraft(before);
     const rest = { ...data };
     delete rest.ref;
     delete rest.status;

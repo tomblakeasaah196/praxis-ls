@@ -1,247 +1,39 @@
 /**
- * Inventory — stock ledger (replaces the CRUD table). On-hand by item with its
- * state, plus the real actions: Move (receive / issue / adjust / transfer),
- * state transitions (QA hold, damaged…), and the append-only movement journal.
+ * Inventory: the stock, item by item. The row opens the item on its own page
+ * (`inventory-360.tsx`), where it is moved, held, allocated and released
+ * (APP-51, owner 31/12/2026).
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Modal, Field } from "@/components/ui/modal";
+import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { RecordDetails } from "@/components/record-details";
 import { LocationSelect } from "@/components/record-select";
-import { LoadMore } from "@/components/ui/load-more";
-import { pageUrl, useMorePages } from "@/lib/use-more-pages";
-import { useList, errMsg } from "@/lib/use-resource";
+import { RecordSheet } from "@/components/record-sheet";
+import { RegisterSearch } from "@/components/register-search";
+import { StatusTotals } from "@/components/status-totals";
+import { errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
-import { num, dateFmt } from "@/lib/format";
+import { useNarrowed } from "@/lib/use-narrowed";
+import { useRecordOpener } from "@/lib/record-360";
+import { num } from "@/lib/format";
 import * as api from "@/lib/wms-api";
-import { useFocusOpen } from "@/lib/use-focus-row";
 import { useCan } from "@/lib/route-access";
 import type { Picked } from "@/lib/picked";
-
-const shell = pageShell.wide;
-const STATE_TONE: Record<string, Tone> = {
-  AVAILABLE: "ok",
-  QA_HOLD: "warn",
-  ALLOCATED: "blue",
-  DISPATCHED: "mute",
-  DAMAGED: "bad",
-};
-const TRANSITIONS: Record<string, string[]> = {
-  AVAILABLE: ["QA_HOLD", "ALLOCATED", "DAMAGED"],
-  QA_HOLD: ["AVAILABLE", "DAMAGED"],
-  ALLOCATED: ["AVAILABLE", "DISPATCHED"],
-  DISPATCHED: [],
-  DAMAGED: ["AVAILABLE"],
-};
-const MOVE_TYPES = [
-  { key: "receive", label: "Receive (+)", kind: "INBOUND" },
-  { key: "issue", label: "Issue (−)", kind: "ADJUST" },
-  { key: "adjust", label: "Adjust (±)", kind: "ADJUST" },
-  { key: "transfer", label: "Transfer", kind: "PUTAWAY" },
-] as const;
-
-function ItemDetail({
-  item: initial,
-  onClose,
-  onChanged,
-}: {
-  item: api.InventoryItem;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  const [item, setItem] = React.useState(initial);
-  const movesUrl = pageUrl(api.movementsPath(item.inventory_item_id));
-  const moves = useList<api.StockMovement>(movesUrl);
-  const pages = useMorePages(movesUrl, moves.rows, { keyOf: (m) => m.stock_movement_id });
-  const [type, setType] =
-    React.useState<(typeof MOVE_TYPES)[number]["key"]>("receive");
-  const [qty, setQty] = React.useState("");
-  const [toLoc, setToLoc] = React.useState<Picked>(null);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const isTransfer = type === "transfer";
-
-  async function applyMove(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy("move");
-    setError(null);
-    try {
-      const def = MOVE_TYPES.find((m) => m.key === type)!;
-      let q = 0;
-      if (type === "receive") q = Math.abs(Number(qty));
-      else if (type === "issue") q = -Math.abs(Number(qty));
-      else if (type === "adjust") q = Number(qty);
-      const row = await api.moveStock(item.inventory_item_id, {
-        movement_kind: def.kind,
-        qty: q,
-        to_location: isTransfer ? toLoc?.id : undefined,
-      });
-      setItem(row);
-      setQty("");
-      setToLoc(null);
-      moves.reload();
-      onChanged();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function toState(s: string) {
-    setBusy(s);
-    setError(null);
-    try {
-      const row = await api.setStockState(item.inventory_item_id, s);
-      setItem(row);
-      moves.reload();
-      onChanged();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const mvCols: Column<api.StockMovement>[] = [
-    {
-      key: "when",
-      label: "When",
-      render: (m) => <span className="num">{dateFmt(m.moved_at)}</span>,
-    },
-    {
-      key: "kind",
-      label: "Kind",
-      render: (m) => <Pill tone="mute">{m.movement_kind}</Pill>,
-    },
-    {
-      key: "qty",
-      label: "Qty",
-      className: "num text-right",
-      render: (m) => (
-        <span className={Number(m.qty) < 0 ? "text-[rgb(var(--bad))]" : ""}>
-          {num(m.qty)}
-        </span>
-      ),
-    },
-    {
-      key: "loc",
-      label: "From → To",
-      render: (m) => (
-        <span className="text-muted-foreground">
-          {api.slotLabel({ zone: m.from_zone, aisle: m.from_aisle, rack: m.from_rack, bin: m.from_bin, yard: m.from_yard }) || "—"} →{" "}
-          {api.slotLabel({ zone: m.to_zone, aisle: m.to_aisle, rack: m.to_rack, bin: m.to_bin, yard: m.to_yard }) || "—"}
-        </span>
-      ),
-    },
-  ];
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="xl"
-      title={item.sku ? `${item.sku} · ${item.description}` : item.description}
-      description={`On hand ${num(item.qty_on_hand)} ${item.uom || "unit"} · ${api.slotLabel(item) || "no location"}`}
-    >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Pill tone={STATE_TONE[item.state] || "mute"}>{item.state}</Pill>
-          <div className="flex flex-wrap gap-2">
-            {(TRANSITIONS[item.state] || []).map((s) => (
-              <Button
-                key={s}
-                size="sm"
-                variant="outline"
-                loading={busy === s}
-                onClick={() => toState(s)}
-              >
-                → {s.replace("_", " ")}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <form
-          onSubmit={applyMove}
-          className="rounded-lg border bg-muted/30 p-4"
-        >
-          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <Field label={tr("Movement")}>
-              <Select
-                value={type}
-                onChange={(e) => setType(e.target.value as typeof type)}
-              >
-                {MOVE_TYPES.map((m) => (
-                  <option key={m.key} value={m.key}>
-                    {m.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {isTransfer ? (
-              <Field label="To Location">
-                <LocationSelect label={tr("To Location")} value={toLoc} onChange={setToLoc} />
-              </Field>
-            ) : (
-              <Field label={tr("Quantity")}>
-                <Input
-                  type="number"
-                  className="num text-right"
-                  value={qty}
-                  onChange={(e) => setQty(e.target.value)}
-                  placeholder={type === "adjust" ? "± qty" : "qty"}
-                />
-              </Field>
-            )}
-            <Button
-              type="submit"
-              loading={busy === "move"}
-              disabled={isTransfer ? !toLoc : qty === ""}
-            >
-              Apply
-            </Button>
-          </div>
-        </form>
-
-        {error && <ErrorState message={error} />}
-
-        <div>
-          <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
-            Movement history
-          </h3>
-          <DataList
-            columns={mvCols}
-            rows={moves.rows && pages.rows}
-            error={moves.error}
-            loading={moves.loading}
-            rowKey={(m) => m.stock_movement_id}
-            empty={{
-              title: "No movements",
-              hint: "Receive or adjust stock to log a movement.",
-            }}
-          />
-          <LoadMore pages={pages} />
-        </div>
-
-        <RecordDetails kind="inventory" id={item.inventory_item_id} readWith={[item, moves.rows]} />
-      </div>
-    </Modal>
-  );
-}
+import { Inventory360 } from "./inventory-360";
+import { INVENTORY_LIST, STOCK_TONE, stockState, stockTitle } from "./inventory-words";
 
 function NewItemForm({
   onClose,
-  onSaved,
+  onCreated,
 }: {
   onClose: () => void;
-  onSaved: () => void;
+  onCreated: (item: api.InventoryItem) => void;
 }) {
   const [location, setLocation] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
@@ -258,15 +50,15 @@ function NewItemForm({
     setBusy(true);
     setError(null);
     try {
-      await api.createInventory({
-        description: f.description,
-        sku: f.sku || undefined,
-        qty_on_hand: f.qty_on_hand === "" ? undefined : Number(f.qty_on_hand),
-        uom: f.uom || undefined,
-        location_id: location?.id,
-      });
-      onSaved();
-      onClose();
+      onCreated(
+        await api.createInventory({
+          description: f.description,
+          sku: f.sku || undefined,
+          qty_on_hand: f.qty_on_hand === "" ? undefined : Number(f.qty_on_hand),
+          uom: f.uom || undefined,
+          location_id: location?.id,
+        }),
+      );
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -277,15 +69,15 @@ function NewItemForm({
     <Modal
       open
       onClose={onClose}
-      title="New Stock Item"
-      description="Add an item to inventory. On-hand can start at zero and be received via a movement."
+      title={tr("New Stock Item")}
+      description={tr("The quantity can start at zero and be received afterwards.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Description")} required>
           <Input
             value={f.description}
             onChange={(e) => set("description", e.target.value)}
-            placeholder="Palettes malt (client)"
+            placeholder={tr("Pallets of malt")}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -293,19 +85,19 @@ function NewItemForm({
             <Input
               value={f.sku}
               onChange={(e) => set("sku", e.target.value)}
-              placeholder="CLI-BRAS-001"
+              placeholder="MALT-001"
             />
           </Field>
-          <Field label="Unit of Measure">
+          <Field label={tr("Unit of Measure")}>
             <Input
               value={f.uom}
               onChange={(e) => set("uom", e.target.value)}
-              placeholder="pallet / bag"
+              placeholder={tr("Pallet, bag, box")}
             />
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Opening Qty">
+          <Field label={tr("Opening Quantity")}>
             <Input
               type="number"
               className="num text-right"
@@ -314,7 +106,7 @@ function NewItemForm({
               placeholder="0"
             />
           </Field>
-          <Field label={tr("Location")}>
+          <Field label={trc("Location", "warehouse")}>
             <LocationSelect value={location} onChange={setLocation} clearable />
           </Field>
         </div>
@@ -326,14 +118,14 @@ function NewItemForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"
             loading={busy}
             disabled={!f.description || busy}
           >
-            Add item
+            {tr("Add the Item")}
           </Button>
         </div>
       </form>
@@ -343,11 +135,10 @@ function NewItemForm({
 
 export function InventoryPage() {
   const can = useCan("MOD-35");
-  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH, {}, { opensBy: "-created_at" });
-  const [view, setView] = React.useState<api.InventoryItem | null>(null);
+  const by = useNarrowed();
+  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH, { q: by.q, state: by.status }, { opensBy: "-created_at" });
+  const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(INVENTORY_LIST, items.rows, (i) => i.inventory_item_id);
   const [creating, setCreating] = React.useState(false);
-  // `?focus=<inventory_item_id>` — a location 360's drill-in opens the item.
-  useFocusOpen(items.rows, (i) => i.inventory_item_id, setView);
 
   const cols: Column<api.InventoryItem>[] = [
     {
@@ -355,26 +146,10 @@ export function InventoryPage() {
       label: tr("SKU"),
       sort: "sku",
       sortAs: "name",
-      render: (i) => (
-        <span className="num text-muted-foreground">{i.sku || "—"}</span>
-      ),
+      render: (i) => <span className="num text-muted-foreground">{i.sku || ""}</span>,
     },
-    {
-      key: "desc",
-      label: "Item",
-      render: (i) => (
-        <span className="font-medium text-foreground">{i.description}</span>
-      ),
-    },
-    {
-      key: "loc",
-      label: "Location",
-      render: (i) => (
-        <span className="text-muted-foreground">
-          {api.slotLabel(i) || "—"}
-        </span>
-      ),
-    },
+    { key: "desc", label: tr("Item"), render: (i) => <span className="font-medium text-foreground">{i.description}</span> },
+    { key: "loc", label: trc("Location", "warehouse"), render: (i) => <span className="text-muted-foreground">{api.slotLabel(i)}</span> },
     {
       key: "qty",
       label: tr("On Hand"),
@@ -383,54 +158,54 @@ export function InventoryPage() {
       className: "num text-right",
       render: (i) => `${num(i.qty_on_hand)} ${i.uom || ""}`,
     },
-    {
-      key: "state",
-      label: "State",
-      render: (i) => (
-        <Pill tone={STATE_TONE[i.state] || "mute"}>{i.state}</Pill>
-      ),
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (i) => (
-        <div className="flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => setView(i)}>
-            Manage
-          </Button>
-        </div>
-      ),
-    },
+    { key: "state", label: tr("State"), render: (i) => <Pill tone={STOCK_TONE[i.state] || "mute"}>{stockState(i.state)}</Pill> },
   ];
 
   return (
-    <section className={shell}>
+    <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
         title={tr("Inventory")}
-        description="Stock on hand by item and state — receive, issue, adjust, transfer, and the movement journal."
-        action={can("create") && <Button onClick={() => setCreating(true)}>New item</Button>}
+        description={tr("What the warehouse holds, where it lies and the state it is in.")}
+        action={can("create") && <Button onClick={() => setCreating(true)}>{trc("New Item", "stock")}</Button>}
       />
       <HubTabs />
+      <StatusTotals
+        of={items}
+        value={by.status}
+        onChange={by.setStatus}
+        totals={[
+          ["", tr("Stock Items")],
+          ["AVAILABLE", stockState("AVAILABLE"), "ok"],
+          ["QA_HOLD", stockState("QA_HOLD"), "warn"],
+          ["ALLOCATED", stockState("ALLOCATED"), "info"],
+          ["DISPATCHED", stockState("DISPATCHED")],
+          ["DAMAGED", stockState("DAMAGED"), "bad"],
+        ]}
+      />
+      <RegisterSearch by={by} label={tr("Search the stock")} />
       <DataList
         {...items.table}
         columns={cols}
         rowKey={(i) => i.inventory_item_id}
-        empty={{ title: "No stock", hint: "Add a stock item to get started." }}
+        onRowClick={openRecord}
+        empty={by.on ? { title: tr("No stock item matches that") } : { title: tr("No stock"), hint: tr("Add a stock item to get started.") }}
       />
-      {view && (
-        <ItemDetail
-          item={view}
-          onClose={() => setView(null)}
-          onChanged={items.reload}
-        />
-      )}
       {creating && (
         <NewItemForm
           onClose={() => setCreating(false)}
-          onSaved={items.reload}
+          onCreated={(item) => {
+            setCreating(false);
+            items.reload();
+            openRecord(item);
+          }}
         />
       )}
+      {sheetId ? (
+        <RecordSheet title={sheetRecord ? stockTitle(sheetRecord) : tr("Stock Item")} onClose={closeSheet}>
+          {(named) => <Inventory360 id={sheetId} variant="modal" onNamed={named} onChanged={items.reload} />}
+        </RecordSheet>
+      ) : null}
     </section>
   );
 }

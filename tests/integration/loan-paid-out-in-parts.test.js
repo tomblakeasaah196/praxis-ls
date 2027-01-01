@@ -26,7 +26,7 @@ d("a loan granted, paid out in parts (real DB)", () => {
   };
   const get = (id) => t.loans.get(t.c, id);
   const advance = async (id) => (await t.requests.stateForSource(t.c, { sourceKind: "LOAN_ADVANCE", sourceId: id })).requests[0].cash_request_id;
-  const part = (request, amount, entryDate) => t.requests.disburse(t.c, { id: request, amount, entryDate, treasuryAccountId: t.bank.treasury_account_id, actor: t.boss });
+  const part = (request, amount, entryDate) => t.requests.disburse(t.c, { id: request, amount, entryDate, treasuryAccountId: t.bank.treasury_account_id, actor: t.payer });
   const interest = (loan) => loan.charges.filter((c) => c.kind !== "FEE" && c.owed).map((c) => [c.charged_on, Number(c.amount)]);
   /** Approved, and its payment request approved too: { id, request }. */
   async function granted(over = {}) {

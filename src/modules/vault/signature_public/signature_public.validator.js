@@ -70,7 +70,10 @@ const declineBody = z
   })
   .strict();
 
-const schemas = { token, query, otpBody, verifyBody, completeBody, declineBody };
+/** A file, and nothing said with it: who sends it is the link, and what it is, is the copy they were given. */
+const scanBody = z.object({}).strict();
+
+const schemas = { token, query, otpBody, verifyBody, completeBody, declineBody, scanBody };
 
 /** A malformed token leaves by the same door as an unknown one — one 404. */
 const params = (req, _res, next) => {
@@ -84,7 +87,7 @@ const params = (req, _res, next) => {
 };
 
 const body = (k) => (req, _res, next) => {
-  const p = schemas[k].safeParse(req.body);
+  const p = schemas[k].safeParse(req.body || {});
   if (!p.success) {
     const unknown = p.error.issues.find((i) => i.code === "unrecognized_keys");
     if (unknown) {
@@ -109,5 +112,6 @@ module.exports = {
   verifyBody: body("verifyBody"),
   completeBody: body("completeBody"),
   declineBody: body("declineBody"),
+  scanBody: body("scanBody"),
   schemas,
 };

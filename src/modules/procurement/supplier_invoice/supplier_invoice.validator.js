@@ -39,6 +39,8 @@ const schemas = {
   // `entry_date`: the day it goes into the books once approved; left out, the date on it.
   submit: z.object({ entry_date: day.optional() }),
   aiSubmit: z.object({ supplier_invoice_id: z.string().guid(), entry_date: day.optional() }),
+  // Why it goes back to whoever entered it.
+  refuse: z.object({ reason: z.string().trim().min(1, "Say why this invoice is refused.").max(500) }),
   match: z.object({}).strict(),
   // AI-facing: the invoice is in the URL for HTTP, in the payload for the copilot.
   aiMatch: z.object({ supplier_invoice_id: z.string().guid() }),
@@ -48,4 +50,4 @@ const mw = (k) => (req, _res, next) => {
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data; return next();
 };
-module.exports = { create: mw("create"), update: mw("update"), submit: mw("submit"), post: mw("post"), match: mw("match"), reverse: mw("reverse"), schemas };
+module.exports = { create: mw("create"), update: mw("update"), submit: mw("submit"), refuse: mw("refuse"), post: mw("post"), match: mw("match"), reverse: mw("reverse"), schemas };

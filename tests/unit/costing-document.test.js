@@ -189,6 +189,17 @@ describe("the VAT column is an amount and nothing else", () => {
     expect(paper.text(render())).not.toMatch(/Cash budget|we recover/);
   });
 
+  test("a company that recovers no VAT has it in the cost, and nothing to recover (16642)", () => {
+    const lines = TPL.sampleData.lines.map((l) => (l.is_disbursement ? l : { ...l, upstream_vat: 192500, vat_in_cost: true }));
+    const totals = { ...TPL.sampleData.totals, vat_total: 211750, upstream_vat_total: 211750, total_ttc: 1631750 };
+    for (const [language, said] of [["en", "Supplier VAT in the Cost 211 750"], ["fr", "TVA fournisseur dans le coût 211 750"]]) {
+      const text = paper.text(render({ lines, totals, amount_in_words: 1631750 }, language));
+      expect(text).toContain(said);
+      expect(text).toContain("1 192 500");
+      expect(text).not.toMatch(/we recover|récupér|Cash budget|Budget de trésorerie/);
+    }
+  });
+
   test.each(["en", "fr"])("a débours shows its supplier VAT as a figure, no word in brackets (CST-07, %s)", (language) => {
     // 45'HC surestaries: 100,000 net, 19,250 supplier VAT, re-billed at cost.
     const html = render({}, language);

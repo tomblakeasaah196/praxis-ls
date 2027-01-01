@@ -357,6 +357,36 @@ describe("My Requests: purchase", () => {
     spy.mockRestore();
   });
 
+  it("one that was refused says why, and is corrected by whoever asked for it", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "tenant");
+    const mine = {
+      pr_id: "pr-1", status: "DRAFT", sent_back: true, asked_by: "Paul Eko", justification: "New printer toner", line_count: 1, total: 30000,
+      refusal: { by: "Grace Mbarga", at: "2026-12-30T10:00:00Z", note: "One is enough" },
+      lines: [{ dictionary_item_id: "i-1", label: "Toner", qty: "2.000", unit_price: "15000.00" }],
+    };
+    renderScreen(<MyRequestsPage />, {
+      path: "/workspace/my-requests?tab=purchase",
+      routes: { "/purchase-requests/mine/pr-1": mine, "/purchase-requests/mine": [mine] },
+    });
+    expect((await screen.findAllByText("Sent Back")).length).toBeGreaterThan(0);
+    await user.click((await screen.findAllByText("New printer toner"))[0]);
+    const dialog = await screen.findByRole("dialog", { name: "Purchase Request by Paul Eko, New printer toner" });
+    expect(await within(dialog).findByText("One is enough")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Edit" }));
+    const form = (await screen.findByText("Edit Purchase Request")).closest("[role=dialog]") as HTMLElement;
+    const qty = within(form).getByLabelText("Quantity, line 1");
+    expect(qty).toHaveValue(2);
+    await user.clear(qty);
+    await user.type(qty, "1");
+    await user.click(within(form).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => {
+      const sent = spy.mock.calls.find(([path, o]) => path === "/purchase-requests/mine/pr-1" && (o as { method?: string })?.method === "PATCH");
+      expect((sent?.[1] as { body: unknown }).body).toMatchObject({ justification: "New printer toner", lines: [{ dictionary_item_id: "i-1", qty: 1, unit_price: 15000 }] });
+    });
+    spy.mockRestore();
+  });
+
   it("asks for the item and the reason, and saves nothing until it has them", async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");

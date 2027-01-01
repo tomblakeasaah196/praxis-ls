@@ -38,6 +38,7 @@ const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
 const { moneyText } = require("../../../shared/text/figures");
+const recordLabel = require("../../../shared/notifications/record-label");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
 
@@ -228,7 +229,7 @@ function lineFields(l, lineNo, decimals) {
     price_missing: unpriced(l),
     is_disbursement: l.is_disbursement === true,
     // The VAT this service is SOLD at, kept for the quotation. It adds nothing
-    // to the costing (`withSaleVat`). Never on a disbursement: a tax code there
+    // to the costing (`withCompanyVat`). Never on a disbursement: a tax code there
     // would post output tax we do not owe, so one arriving is dropped.
     tax_code_id: l.is_disbursement === true ? null : (l.tax_code_id || null),
     // Which box this charge was priced for (0663). NULL for anything with no
@@ -238,6 +239,8 @@ function lineFields(l, lineNo, decimals) {
     // catalogue's. Carried to the quotation and invoice.
     client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null,
     ...supplierVat(l, decimals),
+    // 16642: said by `withCompanyVat`, never by a payload.
+    vat_not_recovered: l.is_disbursement !== true && l.vat_not_recovered === true,
   };
 }
 
@@ -262,7 +265,8 @@ async function assertNoClaims(client, dropping) {
   const byId = new Map(dropping.map((l) => [l.costing_line_id, l]));
   const named = claimed.map((c) => {
     const line = byId.get(c.costing_line_id);
-    return `${(line && line.label) || "line"} (${(c.doc_numbers || []).join(", ")})`;
+    const asked = (c.doc_numbers || []).join(", ");
+    return `${(line && line.label) || "line"}${asked ? ` (${asked})` : ""}`;
   });
   throw new AppError(
     "LINE_HAS_CLAIMS",
@@ -272,8 +276,15 @@ async function assertNoClaims(client, dropping) {
   );
 }
 
+/** Does its supplier charge VAT on this line? */
+const billsVat = (l) => Number(l.upstream_vat_rate_percent) > 0 || Number(l.upstream_vat_amount) > 0;
+
 /**
- * The lines, each service with the VAT code it is sold at.
+ * The lines as this company's VAT registration reads them: each service with the
+ * VAT code it is sold at, and whether the VAT its supplier charges is recovered.
+ *
+ * A company that charges no VAT recovers none (16642), so what its suppliers
+ * charge on its own services is part of its cost.
  *
  * Nobody chooses our VAT on a costing any more (owner, 31/12/2026), and nothing
  * here adds it up. The quotation made from the costing still needs it, so a line
@@ -281,7 +292,7 @@ async function assertNoClaims(client, dropping) {
  * else the one its charge is sold at, else the company's rate. A caller that
  * names one is heard.
  */
-async function withSaleVat(client, { costing_id: costingId }, lines, prior) {
+async function withCompanyVat(client, { costing_id: costingId }, lines, prior) {
   const { writes } = planLineWrites(prior, lines);
   const before = new Map(prior.map((p) => [p.costing_line_id, p]));
   const read = writes.map(({ index, id }) => {
@@ -290,12 +301,19 @@ async function withSaleVat(client, { costing_id: costingId }, lines, prior) {
     const was = before.get(id);
     return was && was.is_disbursement !== true ? { ...line, tax_code_id: was.tax_code_id ?? null } : line;
   });
-  const unsaid = read.filter((l) => l.is_disbursement !== true && l.tax_code_id === undefined);
-  if (!unsaid.length) return read;
+  const ours = read.filter((l) => l.is_disbursement !== true);
+  const unsaid = ours.filter((l) => l.tax_code_id === undefined);
+  if (!unsaid.length && !ours.some(billsVat)) return read;
   const costing = await repo.get(client, costingId);
-  const vat = await vatOn(client, unsaid, { entityId: costing ? await entityForCosting(client, costing) : null });
-  const said = new Map(vat.said(unsaid).map((l, i) => [unsaid[i], l.tax_code_id || null]));
-  return read.map((l) => (said.has(l) ? { ...l, tax_code_id: said.get(l) } : l));
+  const entityId = costing ? await entityForCosting(client, costing) : null;
+  const vat = unsaid.length ? await vatOn(client, unsaid, { entityId }) : null;
+  const said = new Map(vat ? vat.said(unsaid).map((l, i) => [unsaid[i], l.tax_code_id || null]) : []);
+  const { charged } = await companySalesVat(client, { entityId });
+  return read.map((l) => (l.is_disbursement === true ? l : {
+    ...l,
+    ...(said.has(l) ? { tax_code_id: said.get(l) } : {}),
+    vat_not_recovered: !charged,
+  }));
 }
 
 /**
@@ -327,9 +345,10 @@ async function replaceLines(client, { costing_id: costingId, currency: code }, a
   // Before ANY write, so a refused amendment leaves the sheet exactly as it
   // was rather than half-applied and rolled back.
   await assertNoClaims(client, dropped);
-  // `checked`: a version was held to this when it was proposed (costing.version).
+  // `checked`: a version was held to this, and its VAT settled, when it was
+  // proposed (costing.version). It becomes the sheet as it was approved.
   if (!checked) await assertOffered(client, asked, { kept: prior });
-  const lines = await withSaleVat(client, { costing_id: costingId }, asked, prior);
+  const lines = checked ? asked : await withCompanyVat(client, { costing_id: costingId }, asked, prior);
 
   await repo.deleteLinesExcept(client, costingId, keptIds);
   for (const w of writes) {
@@ -627,7 +646,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
 async function entityForCosting(client, costing) {
   if (costing.dossier_id) {
     const { rows } = await client.query("SELECT entity_id FROM dossier_visible WHERE dossier_id = $1", [costing.dossier_id]);
-    return (rows[0] && rows[0].entity_id) || null;
+    if (rows[0] && rows[0].entity_id) return rows[0].entity_id;
   }
   const source = costing.quote_request_id ? await repo.requestForCosting(client, costing.quote_request_id) : null;
   if (source && source.entity_id) return source.entity_id;
@@ -635,29 +654,30 @@ async function entityForCosting(client, costing) {
 }
 
 /**
- * Mint the sheet's reference, once, when it first leaves the author's desk.
+ * Approve the sheet and give it its number, in one go (owner, 31/12/2026, D1:
+ * every paper is numbered at its approval). A costing refused and sent again is
+ * still without one, so no number is spent on a paper nobody approved; until
+ * then it is named by who it is for ("Draft costing for Acme"). A number once
+ * given is kept for life: a sheet unlocked and approved again keeps its own, as
+ * does one numbered at its submission, before this rule.
  *
- * At create would burn a sequence number on every abandoned draft; at approval
- * would be too late for the validator, who needs something to refer to. First
- * submit is the moment it becomes a document other people talk about.
+ * The row is held, so two people approving at once give it one number.
  *
- * A file with no corporate entity cannot be numbered (`numbering.allocate`
- * requires one to scope the sequence). That is a data gap on the file, not a
- * reason to block a submission, so it is skipped and retried on the next
- * transition — the same call is guarded on `doc_number` being null.
+ * With no company to number it under (`numbering.allocate` requires one) the
+ * approval stands without a number: a gap in the file's data, not a reason to
+ * refuse the decision. Its next approval tries again.
  */
-async function ensureDocNumber(client, costing) {
-  if (costing.doc_number) return costing.doc_number;
-  const entityId = await entityForCosting(client, costing);
-  if (!entityId) {
-    logger.warn({ costing_id: costing.costing_id }, "costing submitted on a file with no corporate entity; reference not allocated");
-    return null;
+const approveNumbered = (client, before, patch) => atomically(client, async () => {
+  const id = before.costing_id;
+  const held = await version.lock(client, id);
+  if (held.status !== before.status) throw new AppError("LOCKED", ONLY_WAITING, 422);
+  if (!held.doc_number) {
+    const entityId = await entityForCosting(client, held);
+    if (entityId) patch.doc_number = (await numbering.allocate(client, { moduleKey: events.MODULE, entityId })).number;
+    else logger.warn({ costing_id: id }, "costing approved with no corporate entity to number it under; it has no reference");
   }
-  const allocated = await numbering.allocate(client, {
-    moduleKey: events.MODULE, entityId, date: new Date().toISOString().slice(0, 10),
-  });
-  return allocated.number;
-}
+  return repo.update(client, id, patch);
+});
 
 /**
  * The seal each transition applies (Q22, Q27).
@@ -727,6 +747,7 @@ const NEEDS_PROOF = new Set(["APPROVE"]);
  */
 const SUBMIT = new Set(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL"]);
 const SUBMITTABLE = new Set(["DRAFT", "SUBMITTED_FOR_VALIDATION", "REJECTED"]);
+const ONLY_WAITING = "Only a costing waiting for approval can be approved or rejected.";
 /** The statuses a costing waits on somebody in, and so can be sent back from. */
 const AWAITING_STATUSES = new Set(["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"]);
 
@@ -743,8 +764,8 @@ function rejectionReason(reason, viaChain) {
 
 /**
  * An approver sends the costing back: it returns to Draft, in its author's
- * hands, with its number, its lines and the reason. They correct it and submit
- * it again. Until 26/12/2026 a rejection ended the costing: no screen could
+ * hands, with its lines and the reason. They correct it and submit it again. It
+ * still has no number, unless it was approved once before. Until 26/12/2026 a rejection ended the costing: no screen could
  * open it again, and on a request nothing said so.
  *
  * The reason is kept on the decision. A chain has already written it on its own
@@ -889,7 +910,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     // Decided only while it waits: one sent back is a draft again, and a draft
     // is submitted before anybody approves it.
     const waits = to === "APPROVE" ? before.status === "SUBMITTED_FOR_APPROVAL" : AWAITING_STATUSES.has(before.status);
-    if (!waits) throw new AppError("LOCKED", "Only a costing waiting for approval can be approved or rejected.", 422);
+    if (!waits) throw new AppError("LOCKED", ONLY_WAITING, 422);
     // Approving/rejecting directly while a chain is live would skip it (W4).
     await assertNoPendingChain(client, "costing:" + id, { viaChain, what: "costing" });
   }
@@ -928,10 +949,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   const patch = { status };
   const now = new Date().toISOString();
 
-  // The reference, minted once, on the way out of the author's hands.
   if (SUBMIT.has(to)) {
-    const number = await ensureDocNumber(client, before);
-    if (number && !before.doc_number) patch.doc_number = number;
     // Submitted again, it is a new paper, in the figures of today (16640).
     patch.paper_totals = null;
     // Its budget and its approval limits are in francs: a rate nobody had when
@@ -952,7 +970,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     patch.locked_at = now;
   }
 
-  const row = await repo.update(client, id, patch);
+  const row = to === "APPROVE" ? await approveNumbered(client, before, patch) : await repo.update(client, id, patch);
   // A costing the old flow left waiting for its validator: that task closes
   // here, before the chain opens, so the Approvals list does not keep asking
   // a validator for a step that no longer exists.
@@ -1031,28 +1049,6 @@ async function decided(client, costing) {
   } catch (err) {
     logger.warn({ err, costing_id: costing.costing_id }, "[costing] could not read the decisions taken on the sheet; it opens without its rejections");
     return { returns: [], sent_back: null, versions_rejected: [], approved_by_name: null };
-  }
-}
-
-/**
- * The open approval task on a costing, as the sheet names it: in a chain or
- * a decision taken on the sheet itself, and the role or person it waits on.
- * Null when nothing is open. A failure to read it must not fail the sheet, so
- * it is logged and the sheet falls back to "Waiting for approval".
- */
-async function pendingApproval(client, id) {
-  try {
-    const t = await repo.pendingApproval(client, id);
-    if (!t) return null;
-    return {
-      approval_task_id: t.approval_task_id,
-      in_chain: Boolean(t.workflow_id),
-      role_name: t.assigned_role_name || null,
-      user_name: t.assigned_user_name || null,
-    };
-  } catch (err) {
-    logger.warn({ err, costing_id: id }, "[costing] could not read the open approval task; the sheet says only that it waits for approval");
-    return null;
   }
 }
 
@@ -1150,14 +1146,10 @@ async function get(client, id, { lang = "en" } = {}) {
       ? await companySalesVat(client, { entityId: (costing.file || costing.request || {}).entity_id || null })
       : null,
   });
-  // E2E-02: who it is waiting on. The sheet says "Waiting for CEO approval"
-  // and links to Approvals rather than drawing an Approve button the chain
-  // would refuse (`assertNoPendingChain`).
-  // 15872: the approved sheet, and the version that would take its place.
+  // 15872: the approved sheet, and the version that would take its place. Whose
+  // answer either waits for is `approval`, which the controller adds: it depends
+  // on who is reading.
   Object.assign(costing, { next_version: await version.describe(client, costing, lines, decimals) });
-  costing.approval = AWAITING_STATUSES.has(costing.status) || costing.next_version
-    ? await pendingApproval(client, id)
-    : null;
   Object.assign(costing, await decided(client, costing));
   costing.containers = costing.dossier_id
     ? await repo.containerTypesOnFile(client, costing.dossier_id)
@@ -1406,6 +1398,13 @@ async function gate(client, { dossierId }) {
   };
 }
 
+/** What a reminder is headed with. It is numbered at its approval: one that waits for it goes by who it is for. */
+function nudgeTitle({ stage, number, who }) {
+  if (stage === "VALIDATION" && number) return `Costing ${number} is waiting for your validation`;
+  if (number) return `Costing ${number} is waiting for your approval`;
+  return who ? `Draft costing for ${who} is waiting for your approval` : "A costing is waiting for your approval";
+}
+
 /**
  * Chase whoever is holding this costing — three times a day, no more.
  *
@@ -1428,7 +1427,7 @@ async function nudge(client, { id, actor = {} }) {
   if (!stage) {
     throw new AppError(
       "NOT_PENDING",
-      `Costing ${costing.doc_number || ""} is ${costing.status}. There is nobody waiting to act on it.`.trim(),
+      `${costing.doc_number ? `Costing ${costing.doc_number}` : "This costing"} is ${costing.status}. There is nobody waiting to act on it.`,
       422,
       { status: costing.status },
     );
@@ -1462,15 +1461,14 @@ async function nudge(client, { id, actor = {} }) {
   }
 
   const ref = "costing:" + id;
-  const label = costing.doc_number || String(id).slice(0, 8);
+  const named = costing.doc_number ? null : await recordLabel.resolve(client, ref);
+  const who = named ? named.label.replace(/^for /, "") : "";
   await client.query("BEGIN");
   try {
     const notifications = require("../../notification/notification.service");
     await notifications.notifyMany(client, recipients, {
       eventTypeKey: events.NUDGED,
-      title: stage === "VALIDATION"
-        ? `Costing ${label} is waiting for your validation`
-        : `Costing ${label} is waiting for your approval`,
+      title: nudgeTitle({ stage, number: costing.doc_number, who }),
       // The AMOUNT is in the body deliberately: a recipient triaging a queue
       // decides what to open by what it costs, and a reminder that makes them
       // open the sheet to find out has spent its one chance at their attention.
@@ -1528,7 +1526,7 @@ module.exports = {
   createDraft, createForRequest, attachToFile, preparerForRequest, updateDraft, setStatus, unlockTransition, get, budget, signatories,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   /* The parts of a sheet its next version is written with (costing.version). */
-  lineFields, withSaleVat, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
+  lineFields, withCompanyVat, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */
   resolveRate,

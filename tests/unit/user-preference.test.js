@@ -35,7 +35,8 @@ function fakeClient(companyLanguage = "fr") {
         const out = [];
         for (const [k, value] of rows) {
           const [u, s, key] = k.split("|");
-          if (u === userId && s === section) out.push({ key, value });
+          // One person, or a list of them (language.js).
+          if ([userId].flat().includes(u) && s === section) out.push({ user_id: u, key, value });
         }
         return { rows: out };
       }

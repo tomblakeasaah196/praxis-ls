@@ -209,6 +209,8 @@ export type PaperSendDefaults = {
   language: PaperLanguage;
   languages: PaperLanguage[];
   subject: Record<PaperLanguage, string>;
+  /** What the message box opens on: the words the email would open with. */
+  message: Record<PaperLanguage, string>;
   /** Null once nothing is left to sign. */
   sign_online: { available: boolean; reason: "SETTLED" | "OFF" | "NOT_ALLOWED" | "UNDER_WAY" | null } | null;
   /** Who may sign it for the client, when it can be signed online (SIG-23). */

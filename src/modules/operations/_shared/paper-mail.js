@@ -23,7 +23,7 @@
  */
 "use strict";
 
-const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { systemMailHtml, systemMailText, typedText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
 const { moneyText, langOf } = require("../../../shared/text/figures");
 const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
@@ -32,7 +32,6 @@ const { deliveryProof, paperSubjects: { paperSubject, numberedSubject } } = requ
 
 const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
 const text = (v) => String(v ?? "").trim();
-const paragraphs = (v) => String(v || "").split(/\n\s*\n/).map(text).filter(Boolean);
 const facts = (rows) => rows.filter(([label, value]) => has(label) && has(value)).map(([label, value]) => ({ label, value: String(value) }));
 
 const TITLES = Object.freeze({
@@ -162,6 +161,18 @@ function deliveryWords(d, { lang, online }) {
   ];
 }
 
+const wordsOf = (docType, d, how) => (docType === "TRANSIT_ORDER" ? transitWords(d, how) : deliveryWords(d, how));
+
+/**
+ * What the message box opens on (DEL-14): the words the email would open with,
+ * so the sender reads them and changes what they want. What we ask of the client
+ * and the facts come after, by themselves.
+ */
+function openingFor({ docType, data, language }) {
+  const lang = langOf(language);
+  return `${formalGreeting(lang)}\n\n${wordsOf(docType, data || {}, { lang, online: false })[0]}`;
+}
+
 /**
  * The covering email. `sign` is `{ url, until }` when the client may sign from
  * here; `message` is what the sender typed, which introduces the paper in place
@@ -172,8 +183,8 @@ function covering({ docType, data, language, message = null, sign = null }) {
   const fr = lang === "fr";
   const d = data || {};
   const online = Boolean(sign && sign.url);
-  const [opening, ask] = docType === "TRANSIT_ORDER" ? transitWords(d, { lang, online }) : deliveryWords(d, { lang, online });
-  const typed = paragraphs(message);
+  const [opening, ask] = wordsOf(docType, d, { lang, online });
+  const typed = typedText(message);
   const own = docType === "TRANSIT_ORDER" ? transitFacts(d, lang) : deliveryFacts(d, lang);
   const route = own.find((f) => f.label === (fr ? "Trajet" : "Route"));
   const goods = own.find((f) => f.label === (fr ? "Marchandise" : "Goods"));
@@ -182,8 +193,8 @@ function covering({ docType, data, language, message = null, sign = null }) {
     heading: withNumber(titleOf(docType, lang), d.number),
     preheader: [route && route.value, goods && goods.value].filter(has).join(", "),
     lead: [
-      ...(typed.length && opensWithGreeting(typed[0]) ? [] : [formalGreeting(lang)]),
-      ...(typed.length ? typed : [opening]),
+      typed && opensWithGreeting(typed) ? "" : formalGreeting(lang),
+      typed || opening,
       ask,
     ].filter(has),
     facts: online && has(sign.until) ? [...own, { label: fr ? "À signer avant le" : "Sign before", value: dateFmt(sign.until) }] : own,
@@ -218,4 +229,4 @@ async function dressed(client, mail, { company = null } = {}) {
   };
 }
 
-module.exports = { covering, dressed, subjectFor, numbered, awaitsSignature, TITLES };
+module.exports = { covering, openingFor, dressed, subjectFor, numbered, awaitsSignature, TITLES };

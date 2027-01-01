@@ -7,15 +7,20 @@
  */
 "use strict";
 const { recordProvider } = require("../../../services/search/provider.js");
+const unnumbered = require("../../../shared/records/unnumbered-paper");
 
 module.exports = recordProvider({
   type: "purchase_order",
   module: "MOD-60",
   label: { en: "Purchase orders", fr: "Bons de commande" },
   route: "/procurement/purchase-orders",
-  from: "purchase_order po LEFT JOIN supplier_master s ON s.supplier_id = po.supplier_id",
-  columns: ["po.doc_number", "po.supplier_name", "s.name"],
-  select: "po.po_id AS id, po.doc_number AS ref, COALESCE(po.doc_number, s.name, po.supplier_name) AS title, COALESCE(s.name, po.supplier_name) AS sub, po.status AS status, po.total_ttc AS amount, po.currency AS currency",
-  order: "po.created_at DESC",
+  from: "purchase_order t LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id",
+  columns: ["t.doc_number", "t.supplier_name", "s.name"],
+  // One that waits has no number: it goes by its supplier (D1), said once.
+  select:
+    `t.po_id AS id, t.doc_number AS ref, COALESCE(t.doc_number, ${unnumbered.nameOf("purchase_order")}) AS title, ` +
+    `COALESCE(t.doc_number, ${unnumbered.nameOf("purchase_order", "fr")}) AS title_fr, ` +
+    "CASE WHEN t.doc_number IS NOT NULL THEN COALESCE(s.name, t.supplier_name) END AS sub, t.status AS status, t.total_ttc AS amount, t.currency AS currency",
+  order: "t.created_at DESC",
   url: (r) => `/procurement/purchase-orders/${encodeURIComponent(r.id)}`,
 });

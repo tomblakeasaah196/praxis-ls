@@ -182,6 +182,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     const language = (only && upper(only)) || (theirs && theirs.language) || upper(await languageFor(client, { docType, entityRef: ref(id) }));
     const { subjectStyle } = await mailBrand(client);
     const subject = (lang) => words.subjectFor({ docType, status: row.status, proof: deliveryProof.proofOf(row), number: numberOf(row), language: lang, style: subjectStyle });
+    const opening = (lang) => words.openingFor({ docType, data: { ...row, proof: deliveryProof.proofOf(row) }, language: lang });
     const offer = await signingOffer(client, { id, row, may });
     return {
       to,
@@ -191,6 +192,8 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       language,
       languages: only ? [language] : ["EN", "FR"],
       subject: { EN: subject("en"), FR: subject("fr") },
+      // What the message box opens on, in each language (DEL-14).
+      message: { EN: opening("en"), FR: opening("fr") },
       // Null once nothing is left to sign, so no screen offers it.
       sign_online: toSign(row) ? { available: offer.available, reason: offer.reason } : null,
       signatories: offer.available ? await signatories().forSending(client, { docType, entityRef: ref(id) }) : null,

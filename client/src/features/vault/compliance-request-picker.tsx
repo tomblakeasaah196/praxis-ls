@@ -48,6 +48,7 @@ export function DocumentPicker({ documents, asked, errors }: { documents: Reques
         <legend className="mb-1.5 text-sm font-medium text-foreground">{tr("Documents")}</legend>
         {documents.length > MANY ? (
           <Input
+            type="search"
             aria-label={tr("Find a Document Type")}
             value={q}
             onChange={(e) => setQ(e.target.value)}

@@ -23,4 +23,12 @@ router.post("/ingest/:id/decode", requirePermission(MODULE, "create"), validator
 router.post("/ingest/:id/bind", requirePermission(MODULE, "approve"), validator.bind, controller.bind);
 router.post("/ingest/:id/reject", requirePermission(MODULE, "approve"), validator.reject, controller.reject);
 
+/*
+ * The copy a signer sent back from the page we gave them (SIG-27). `create`, the
+ * right that asks for the signature: which copy it is was never in doubt, since
+ * their link says so. `approve` above is for deciding whose a found scan is.
+ */
+router.post("/copies/:id/confirm", requirePermission(MODULE, "create"), validator.confirmCopy, controller.confirmCopy);
+router.post("/copies/:id/refuse", requirePermission(MODULE, "create"), validator.refuseCopy, controller.refuseCopy);
+
 module.exports = { basePath: "/signatures", feature: "signatures.wet", router };

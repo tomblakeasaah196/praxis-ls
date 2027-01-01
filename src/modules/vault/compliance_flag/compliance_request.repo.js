@@ -247,16 +247,21 @@ async function requestById(client, id) {
   return rows[0] || null;
 }
 
-/** A chase or a reply went out: remember its Message-ID so the answer finds us. */
-async function addSent(client, id, { messageId, chase = false }) {
-  await client.query(
+/**
+ * A chase or a reply went out: remember its Message-ID so the answer finds us.
+ * With `after`, only while it has been chased that many times: false when
+ * somebody else chased it in between.
+ */
+async function addSent(client, id, { messageId, chase = false, after = null }) {
+  const { rowCount } = await client.query(
     `UPDATE compliance_doc_request
-        SET message_ids = array_append(message_ids, $2::text),
+        SET message_ids = CASE WHEN $2::text IS NULL THEN message_ids ELSE array_append(message_ids, $2::text) END,
             last_sent_at = now(),
             chase_count = chase_count + CASE WHEN $3 THEN 1 ELSE 0 END
-      WHERE request_id = $1`,
-    [id, messageId, chase],
+      WHERE request_id = $1 AND ($4::int IS NULL OR chase_count = $4)`,
+    [id, messageId, chase, after],
   );
+  return rowCount > 0;
 }
 
 async function closeRequest(client, id) {

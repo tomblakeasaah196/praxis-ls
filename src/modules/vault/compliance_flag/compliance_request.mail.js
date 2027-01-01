@@ -10,7 +10,8 @@
  */
 "use strict";
 
-const { formalGreeting } = require("../../../shared/text/greeting");
+const { typedHtml, typedText } = require("../../../services/mail-layout");
+const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
 const { kit } = require("../../../shared/notifications/mail/format");
 
 const WORDS = {
@@ -50,14 +51,11 @@ const escape = (s) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-/** Paragraphs from a typed intro: a blank line separates them. */
-const paragraphs = (text) => String(text || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-
 function render(blocks) {
   const html = blocks
     .map((b) => (Array.isArray(b)
       ? `<ul>${b.map((i) => `<li>${escape(i)}</li>`).join("")}</ul>`
-      : `<p>${escape(b).replace(/\n/g, "<br>")}</p>`))
+      : typedHtml(b, { after: 14 })))
     .join("\n");
   const text = blocks
     .map((b) => (Array.isArray(b) ? b.map((i) => `- ${i}`).join("\n") : b))
@@ -71,6 +69,12 @@ const defaultIntro = (language) => {
   return `${w.greeting}\n\n${w.intro}`;
 };
 
+/** What the Chase Again window opens on. */
+const defaultChase = (language) => {
+  const w = words(language);
+  return `${w.greeting}\n\n${w.chaseIntro}`;
+};
+
 /** "Please send them by 15 January 2027.", when a day was given. */
 const dueLine = (language, dueOn) => (dueOn ? [words(language).due(kit(lang(language)).day(dueOn, { year: "always" }))] : []);
 
@@ -80,7 +84,7 @@ const dueLine = (language, dueOn) => (dueOn ? [words(language).due(kit(lang(lang
  */
 function requestEmail({ partyName, documents, language, intro = null, subject = null, portal = false, dueOn = null }) {
   const w = words(language);
-  const blocks = [...paragraphs(intro || defaultIntro(language)), documents.slice(), ...dueLine(language, dueOn), w.reply];
+  const blocks = [typedText(intro) || defaultIntro(language), documents.slice(), ...dueLine(language, dueOn), w.reply];
   if (portal) blocks.push(w.portal);
   blocks.push(w.thanks);
   return { subject: subject || w.subject(partyName), ...render(blocks) };
@@ -89,7 +93,8 @@ function requestEmail({ partyName, documents, language, intro = null, subject = 
 /** A chase, in the same conversation: what is still outstanding. */
 function chaseEmail({ subject, documents, language, intro = null, portal = false }) {
   const w = words(language);
-  const blocks = [w.greeting, ...paragraphs(intro || w.chaseIntro), documents.slice(), w.reply];
+  const typed = typedText(intro);
+  const blocks = [...(opensWithGreeting(typed) ? [] : [w.greeting]), typed || w.chaseIntro, documents.slice(), w.reply];
   if (portal) blocks.push(w.portal);
   blocks.push(w.thanks);
   return { subject: reSubject(subject), ...render(blocks) };
@@ -135,4 +140,4 @@ function suggestType(filename, types) {
   return bestScore > 0 && !tie ? best : null;
 }
 
-module.exports = { WORDS, lang, defaultIntro, requestEmail, chaseEmail, sendBackEmail, suggestType, escape };
+module.exports = { WORDS, lang, defaultIntro, defaultChase, requestEmail, chaseEmail, sendBackEmail, suggestType, reSubject, escape };

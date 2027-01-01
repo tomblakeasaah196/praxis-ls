@@ -23,7 +23,7 @@ jest.mock("../../src/modules/vault/compliance_flag/compliance_request.repo", () 
   requestById: jest.fn(),
   documentGaps: jest.fn(async () => [{ document_type_id: "type-1", rule_key: "party.doc_missing", message: "" }]),
   settledSince: jest.fn(async () => new Set()),
-  addSent: jest.fn(),
+  addSent: jest.fn(async () => true),
   sentThread: jest.fn(async () => null),
 }));
 jest.mock("../../src/modules/vault/compliance_flag/compliance_flag.repo", () => ({
@@ -146,7 +146,7 @@ describe("Chase: a record that fails takes the queued chase back", () => {
   test("queued in the same conversation, then the Message-ID is kept", async () => {
     await requests.chase(db, { requestId: "req-1", actor: { user_id: "user-1" }, env: "live", slug: "trial" });
     expect(order[0][2]).toEqual(expect.objectContaining({ in_reply_to: "<m-0@example.test>", sendPoint: "compliance.chase" }));
-    expect(repo.addSent).toHaveBeenCalledWith(tenantClient, "req-1", { messageId: "<m-1@example.test>", chase: true });
+    expect(repo.addSent).toHaveBeenCalledWith(tenantClient, "req-1", { messageId: "<m-1@example.test>", chase: true, after: undefined });
     expect(outbox.cancel).not.toHaveBeenCalled();
   });
 

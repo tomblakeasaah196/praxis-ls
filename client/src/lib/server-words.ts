@@ -294,11 +294,16 @@ const why = (text: string): string | null => {
 
 /**
  * What a record goes by, after its kind: "FA-2026-0012, Acme". A draft has no number yet and goes by who it is
- * for ("for Acme"); leave or a contract ends with its state ("Estelle Manga, Annual leave, approved").
+ * for ("for Acme"), a purchase request by who asked and what for ("by Estelle Manga, paper"); leave or a contract
+ * ends with its state ("Estelle Manga, Annual leave, approved").
  */
 function named(text: string): string {
+  if (text.startsWith("by ")) return tv("by {{name}}", { name: text.slice(3) });
   const [, name = text, state] = /^([^]+), ([a-z][a-z_]+)$/.exec(text) ?? [];
-  const known = name.startsWith("for ") ? tv("for {{name}}", { name: containerWords(name.slice(4)) }) : name;
+  // A payment request says how much it is for as well: "for SLAS-OPS-2026-0001, 250,000 XAF".
+  const [, who = name.slice(4), sum] = /^for ([^]+), (-?[\d,.]+[ \u00a0][A-Z]{3})$/.exec(name) ?? [];
+  const known = name.startsWith("for ")
+    ? tv("for {{name}}", { name: [tr(containerWords(who)), sum && (figure(sum.replace("\u00a0", " ")) ?? sum)].filter(Boolean).join(", ") }) : name;
   return state ? `${known}, ${small(enumLabel(state.toUpperCase()))}` : known;
 }
 
@@ -363,9 +368,11 @@ function changeWords(kind: string, name: string, change: string): string | null 
 function recordWords(text: string): string | null {
   const [, party, who, change] = /^change ([^·]+) · ([^]+?) · ([^]+)$/i.exec(text) ?? [];
   if (change) return changeWords(party, who, change);
-  const [, decision, about] = /^([^:]+): ([^]+)$/.exec(text) ?? [];
-  const [label, record] = about ? [recordWords(decision), recordWords(about)] : [null, null];
-  if (label && record) return record.startsWith(label) ? record : `${label} (${record})`;
+  // What is decided may hold a colon of its own: "Payment request, step 1: check: Payment request CSH-2027-0001".
+  for (let at = text.indexOf(": "); at > 0; at = text.indexOf(": ", at + 2)) {
+    const [label, record] = [recordWords(text.slice(0, at)), recordWords(text.slice(at + 2))];
+    if (label && record) return record.startsWith(label) ? record : `${label} (${record})`;
+  }
   const [, spent, amount] = /^([^]+) \((-?[\d,.]+)\)$/.exec(text) ?? [];
   const costly = amount ? recordWords(spent) : null;
   if (costly) return `${costly} (${figure(amount) ?? amount})`;

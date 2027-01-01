@@ -44,6 +44,11 @@ module.exports = function loanCase() {
     const person = async (who) => one("INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', 'ACTIVE') RETURNING user_id", [`${who}.${tag}@example.test`, `${who} ${tag}`]);
     t.clerk = await person("clerk");
     t.boss = await person("boss");
+    // Who asks works for this company: an office payment request takes its number there.
+    const { employee_id: clerk } = await one("INSERT INTO employee (full_name, entity_id) VALUES ($1, $2) RETURNING employee_id", [`Clerk ${tag}`, t.ENTITY]);
+    await t.c.query("UPDATE app_user SET employee_id = $2 WHERE user_id = $1", [t.clerk.user_id, clerk]);
+    // Nobody pays what they approved (D4).
+    t.payer = await person("payer");
     t.reminded = await person("reminded");
     const category = async (code) => (await one("SELECT treasury_category_id FROM treasury_category WHERE code = $1", [code])).treasury_category_id;
     const treasury = at("master/treasury_account/treasury_account.service");
@@ -132,7 +137,7 @@ module.exports = function loanCase() {
   };
   const payRequest = async (id, { on, from = t.bank } = {}) => {
     await approveRequest(id);
-    return t.requests.disburse(t.c, { id, entryDate: on, treasuryAccountId: from.treasury_account_id, actor: t.boss });
+    return t.requests.disburse(t.c, { id, entryDate: on, treasuryAccountId: from.treasury_account_id, actor: t.payer });
   };
 
   /** A penalty (`addPenalty`) or a new rate (`changeRate`), recorded by one person and approved by another. */

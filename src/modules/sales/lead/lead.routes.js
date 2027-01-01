@@ -3,6 +3,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { readerSteps } = require("../../../middleware/reader-steps");
+const { remoteImageLimiter } = require("../../mail/mail/remote-image.http");
 const { mountSignatories } = require("../../master/party_signatory/party_signatory.mount");
 const controller = require("./lead.controller");
 const validator = require("./lead.validator");
@@ -39,6 +40,7 @@ router.get("/:id/document-request", requirePermission(MODULE, "view"), validator
 // mailbox's (MOD-72), which `can_open` on each conversation says.
 router.get("/:id/mails", requirePermission(MODULE, "view"), validator.mails, controller.mails);
 router.get("/:id/mails/attachments/:attachmentId", requirePermission(MODULE, "view"), validator.mailFile, controller.mailAttachment);
+router.get("/:id/mails/messages/:messageId/remote-image", requirePermission(MODULE, "view"), remoteImageLimiter, validator.mailImage, controller.mailImage);
 router.get("/:id/mails/:threadId", requirePermission(MODULE, "view"), validator.mail, controller.mail);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);

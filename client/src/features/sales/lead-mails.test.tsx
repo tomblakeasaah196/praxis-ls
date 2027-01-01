@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
-const { sent, downloads } = vi.hoisted(() => ({ sent: [] as { path: string; body: unknown }[], downloads: [] as string[] }));
+const { sent, downloads, pictures } = vi.hoisted(() => ({ sent: [] as { path: string; body: unknown }[], downloads: [] as string[], pictures: [] as string[] }));
 vi.mock("@/lib/api-client", async () => {
   const mock = await (await import("@/test/screen-harness")).apiClientMock();
   return {
@@ -19,6 +19,7 @@ vi.mock("@/lib/api-client", async () => {
       return (mock.tenant as (p: string, ...r: unknown[]) => unknown)(path, o);
     },
     tenantDownload: async (path: string) => { downloads.push(path); },
+    tenantObjectUrl: async (path: string) => { pictures.push(path); return `blob:picture-${pictures.length}`; },
   };
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -51,7 +52,7 @@ const open = (over: Record<string, unknown> = {}, requests = [request({})]) =>
     routes: { "/leads/l1/360": dossier(requests), "/leads/l1/mails": [thread], "/leads/l1/mails/t1": detail, "/quote-requests/q1/attachments/from-mail": { ok: true }, ...over },
   });
 
-beforeEach(() => { sent.length = 0; downloads.length = 0; });
+beforeEach(() => { sent.length = 0; downloads.length = 0; pictures.length = 0; });
 
 describe("the emails of a company", () => {
   it("counts them on the tab, and opens a conversation newest first with who and whom", async () => {
@@ -85,6 +86,53 @@ describe("the emails of a company", () => {
     expect(await screen.findByText("Filed on ACME-SQ-2026-0012.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "packing.pdf" }));
     await waitFor(() => expect(downloads).toEqual([`/leads/l1/mails/attachments/${FILE}`]));
+  });
+
+  describe("its pictures, for a reader who has no Mail (LED-13)", () => {
+    const LOGO = "https://pictures.example.test/logo.png";
+    const REMOTE = `/leads/l1/mails/messages/m2/remote-image?url=${encodeURIComponent(LOGO)}`;
+    const withPictures = (over: Partial<LeadMailDetail["messages"][number]> = {}) => ({
+      "/leads/l1/mails/t1": {
+        ...detail,
+        messages: [{
+          ...detail.messages[1], attachments: [], body_text: null,
+          body_html: `<p>Our plant</p><img src="cid:plant@x"><img src="${LOGO}">`,
+          inline_parts: [{ email_attachment_id: "part-1", filename: "plant.png", content_id: "plant@x" }],
+          image_trust: { trusted: false, reason: null }, ...over,
+        }],
+      },
+    });
+    const drawn = () => (screen.getByTitle(/Estelle Bikai/) as HTMLIFrameElement).getAttribute("srcdoc") || "";
+    const openIt = async (over = {}) => {
+      open(withPictures(over));
+      await userEvent.click(await screen.findByRole("button", { name: /Kribi to Douala/ }));
+      await screen.findByTitle(/Estelle Bikai/);
+    };
+
+    it("draws the one that came with the email, and holds the other back until Show Images", async () => {
+      await openIt();
+      await waitFor(() => expect(drawn()).toContain('src="blob:picture-1"'));
+      expect(pictures).toEqual(["/leads/l1/mails/attachments/part-1"]);
+      expect(drawn()).not.toContain(` src="${LOGO}"`);
+      expect(screen.getByText("One image was not loaded. Remote images can tell the sender you opened this.")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Show Images" }));
+      await waitFor(() => expect(drawn()).toContain('src="blob:picture-2"'));
+      // Asked of our server, through the lead; the sender's never is.
+      expect(pictures).toEqual(["/leads/l1/mails/attachments/part-1", REMOTE]);
+      expect(drawn()).not.toContain("pictures.example.test");
+      expect(screen.queryByRole("button", { name: "Show Images" })).toBeNull();
+    });
+
+    it("shows a sender's pictures at once when Mail does", async () => {
+      await openIt({ image_trust: { trusted: true, reason: "contact" } });
+      await waitFor(() => expect(pictures).toContain(REMOTE));
+      expect(screen.queryByRole("button", { name: "Show Images" })).toBeNull();
+    });
+
+    it("says so when the sender could not be verified", async () => {
+      await openIt({ image_trust: { trusted: false, reason: "held" } });
+      expect(screen.getByText("Images are held back: this sender could not be verified.")).toBeInTheDocument();
+    });
   });
 
   it("asks which request when the company has several", async () => {

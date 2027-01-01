@@ -32,7 +32,7 @@ export function StatusTotals({
   totals,
 }: {
   /** The register: its figures are named after the statuses, in lower case, and `all`. */
-  of: { figures: Record<string, unknown> | null; figure: (name: string) => number };
+  of: { figures: Record<string, unknown> | null };
   value: string;
   onChange: (value: string) => void;
   totals: readonly StatusTotal[];

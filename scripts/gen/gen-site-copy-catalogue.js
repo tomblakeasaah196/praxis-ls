@@ -176,6 +176,11 @@ const FEATURE_DICTS = [
     mount: "sign",
   },
   {
+    // What the two links above both say, one copy.
+    file: path.join(WEB_SRC, "components", "signing", "signing-copy.ts"),
+    mount: "signing",
+  },
+  {
     // Link previews (share cards): each page's tab title and shared sentence,
     // registered by the shared `use-share-meta` chunk.
     file: path.join(WEB_SRC, "lib", "share-copy.ts"),
@@ -584,6 +589,7 @@ const FEATURE_LABELS = {
   "site.accountOpening": path.join(WEB_SRC, "features", "account-opening", "label-keys.generated.ts"),
   "site.quotation": path.join(WEB_SRC, "features", "quotation", "label-keys.generated.ts"),
   "site.sign": path.join(WEB_SRC, "features", "sign", "label-keys.generated.ts"),
+  "site.signing": path.join(WEB_SRC, "components", "signing", "label-keys.generated.ts"),
   "site.packageSizes": path.join(WEB_SRC, "components", "quote", "label-keys.generated.ts"),
 };
 

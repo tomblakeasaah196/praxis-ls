@@ -208,6 +208,7 @@ const documentRequestQuery = z.object({
 const mailsQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).optional() });
 const mailParams = z.object({ id: guid, threadId: guid });
 const mailFileParams = z.object({ id: guid, attachmentId: guid });
+const mailImageParams = z.object({ id: guid, messageId: guid });
 
 /* ── the AI (each names the lead in its payload) ─────────────────────────── */
 
@@ -238,6 +239,7 @@ module.exports = {
   mailsQuery,
   mailParams,
   mailFileParams,
+  mailImageParams,
   aiActivity,
   aiNextStep,
   aiArchive,

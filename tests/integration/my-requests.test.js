@@ -168,7 +168,8 @@ d("My Requests (real Postgres)", () => {
 
     const sent = await mine.transition(client, me, id, { to: "SUBMITTED", entity_id: entityId });
     expect(sent.status).toBe("SUBMITTED");
-    expect(sent.doc_number).toBeTruthy();
+    // Its number comes with its final approval.
+    expect(sent.doc_number).toBeNull();
     const k = await mine.kpis(client, me.user_id);
     expect(k.to_validate).toBeGreaterThanOrEqual(1);
   }));

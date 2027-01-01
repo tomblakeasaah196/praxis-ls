@@ -88,8 +88,8 @@ d("treasury transfers (real Postgres)", () => {
 
   /** Approve a payment request the way its two decisions would. */
   async function approveRequest(id) {
-    await requests.transition(client, { id, to: "VALIDATED", actor: checker });
-    return requests.transition(client, { id, to: "APPROVED", actor: checker });
+    await requests.transition(client, { id, to: "VALIDATED", actor: maker });
+    return requests.transition(client, { id, to: "APPROVED", actor: maker });
   }
 
   beforeAll(async () => {

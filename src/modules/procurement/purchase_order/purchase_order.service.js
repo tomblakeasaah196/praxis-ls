@@ -1,10 +1,9 @@
 /**
  * Purchase order (MOD-60, KB §8.5) — made from an approved purchase request,
  * which it names, or with the reason it has none (BIL-13).
- * Lifecycle: createDraft → updateDraft → issue (number+lock+capture) → approve,
+ * Lifecycle: createDraft → updateDraft → issue (lock+capture) → approve (number),
  * then paid and received in either order, whole or in parts, and it closes when
- * all of it arrived and all of it is paid (`standing`). Numbered + captured on
- * issue. It is paid by a payment request and received by a goods receipt, never
+ * all of it arrived and all of it is paid (`standing`). It is paid by a payment request and received by a goods receipt, never
  * from here (`recordPayment`, `recordReceipt`). All SQL is in the repo.
  */
 "use strict";
@@ -94,16 +93,26 @@ async function createDraft(client, { prId = null, noRequestReason = null, noRequ
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-async function updateDraft(client, { poId, items = null, patch = {}, actor = {} }) {
-  const po = await repo.getPO(client, poId);
+/**
+ * The order as it stands, held until the caller's transaction ends: two people
+ * who decide it at the same moment take turns, and the second one sees what the
+ * first did.
+ */
+async function held(client, poId) {
+  const po = await repo.lockPO(client, poId);
   if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
-  if (po.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT purchase order can be edited", 422);
-  await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "PURCHASE_ORDER", poId);
-  // Swapping the supplier on a draft is the second way one gets onto a PO.
-  if (patch.supplier_id !== undefined) await assertSupplierUsable(client, patch.supplier_id);
-  const origin = originOf(po, patch);
+  return po;
+}
+
+async function updateDraft(client, { poId, items = null, patch = {}, actor = {} }) {
   await client.query("BEGIN");
   try {
+    const po = await held(client, poId);
+    if (po.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT purchase order can be edited", 422);
+    await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "PURCHASE_ORDER", poId);
+    // Swapping the supplier on a draft is the second way one gets onto a PO.
+    if (patch.supplier_id !== undefined) await assertSupplierUsable(client, patch.supplier_id);
+    const origin = originOf(po, patch);
     if (origin.pr_id && origin.pr_id !== po.pr_id) await requests().assertOrderable(client, origin.pr_id);
     const fields = { ...origin };
     for (const k of HEADER_FIELDS) if (patch[k] !== undefined) fields[k] = patch[k];
@@ -143,9 +152,11 @@ async function assertNothingArrived(client, poId) {
   throw new AppError("GOODS_ARRIVED", "Goods already arrived on this purchase order. Close it with what arrived, then make another order for the rest.", 422);
 }
 
-async function transition(client, { poId, to, reason = null, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
-  const po = await repo.getPO(client, poId);
-  if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
+const transition = (client, move) => atomically(client, () => take(client, move));
+
+/** The step itself, with the order held: where it stands is read again here, and only then does it take a number. */
+async function take(client, { poId, to, reason = null, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
+  const po = await held(client, poId);
   if (to === "RECEIVED") {
     throw new AppError("RECEIVE_THE_GOODS", "An order is received by recording what arrived, in Goods Received.", 422);
   }
@@ -165,83 +176,85 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
     await assertNoPendingChain(client, ref(poId), { viaChain, what: "purchase order" });
   }
   const signed = to === "APPROVED_LOCKED" && !viaChain;
-  return atomically(client, async () => {
-    // Approved on the order itself, with no chain: the same person signs it.
-    const signing = signed ? await approverSigns().confirm(client, ref(poId), { actor, proof, marks }) : null;
-    // A draft may have been created before verification was revoked. Re-check
-    // under a row lock at issue time, before allocating a number or capturing.
-    if (to === "ISSUED_LOCKED") await assertSupplierUsable(client, po.supplier_id, { required: true, lock: true });
-    const fields = { status: to };
-    // Its number is given once and kept: one refused or reopened is issued again under it.
-    if (to === "ISSUED_LOCKED" && !po.doc_number) {
-      const { issues_for: company } = entityId ? { issues_for: { entity_id: entityId } } : await repo.aroundPO(client, po);
-      if (!company) throw new AppError("ENTITY_REQUIRED", "Choose the company this purchase order is issued for.", 422, { entity_id: ["required"] });
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: company.entity_id, date: date || null });
-      fields.doc_number = number;
-      fields.entity_id = company.entity_id;
+  // Approved on the order itself, with no chain: the same person signs it.
+  const signing = signed ? await approverSigns().confirm(client, ref(poId), { actor, proof, marks }) : null;
+  // A draft may have been created before verification was revoked. Re-check
+  // under a row lock at issue time, before capturing.
+  if (to === "ISSUED_LOCKED") await assertSupplierUsable(client, po.supplier_id, { required: true, lock: true });
+  const fields = { status: to };
+  // The company is said when it is issued: it is whose number it takes. That
+  // one is given once, when it is approved, and kept for life: refused before,
+  // it has none; reopened after, it is issued and approved again under it (D1).
+  if ((to === "ISSUED_LOCKED" || to === "APPROVED_LOCKED") && !po.doc_number) {
+    const { issues_for: company } = to === "ISSUED_LOCKED" && entityId ? { issues_for: { entity_id: entityId } } : await repo.aroundPO(client, po);
+    if (!company) throw new AppError("ENTITY_REQUIRED", "Choose the company this purchase order is issued for.", 422, { entity_id: ["required"] });
+    fields.entity_id = company.entity_id;
+    if (to === "APPROVED_LOCKED") fields.doc_number = (await numbering.allocate(client, { moduleKey: events.MODULE, entityId: company.entity_id, date: date || null })).number;
+  }
+  if (to === "ISSUED_LOCKED") {
+    // The document must not change under the supplier after it is issued: the
+    // facts it printed are captured here, the same pattern as the transit-order
+    // shipment snapshot (0661) and the 0476 line labels. Each time it is
+    // issued: its supplier or its lines may have changed since the last.
+    const snap = await repo.supplierSnapshot(client, po.supplier_id);
+    // One whose supplier's record is gone keeps what it printed before.
+    const from = snap.name ? { supplier_name: snap.name, supplier_niu: snap.niu, supplier_address: snap.address, supplier_city: snap.city } : po;
+    // 10721: the full block — a post-issue address change must not alter the
+    // printed document, same rule as name/NIU.
+    for (const k of ["supplier_name", "supplier_niu", "supplier_address", "supplier_city"]) fields[k] = from[k] || null;
+    // Net payable is fixed at issue from the agreed terms (TTC − WHT − advance).
+    // A PO that never got items has no total yet; leave net_payable null rather
+    // than printing a zero that looks like a real settlement.
+    if (po.total_ttc !== null && po.total_ttc !== undefined) {
+      fields.net_payable = netPayable(
+        { total_ttc: po.total_ttc, total_ht: po.total_ht, air_rate: po.air_rate, adv_paid: po.adv_paid },
+        await decimalsSettling(client, po.currency, po.total_ttc),
+      );
     }
-    if (to === "ISSUED_LOCKED") {
-      // The document must not change under the supplier after it is issued: the
-      // facts it printed are captured here, the same pattern as the transit-order
-      // shipment snapshot (0661) and the 0476 line labels. Each time it is
-      // issued: its supplier or its lines may have changed since the last.
-      const snap = await repo.supplierSnapshot(client, po.supplier_id);
-      // One whose supplier's record is gone keeps what it printed before.
-      const from = snap.name ? { supplier_name: snap.name, supplier_niu: snap.niu, supplier_address: snap.address, supplier_city: snap.city } : po;
-      // 10721: the full block — a post-issue address change must not alter the
-      // printed document, same rule as name/NIU.
-      for (const k of ["supplier_name", "supplier_niu", "supplier_address", "supplier_city"]) fields[k] = from[k] || null;
-      // Net payable is fixed at issue from the agreed terms (TTC − WHT − advance).
-      // A PO that never got items has no total yet; leave net_payable null rather
-      // than printing a zero that looks like a real settlement.
-      if (po.total_ttc !== null && po.total_ttc !== undefined) {
-        fields.net_payable = netPayable(
-          { total_ttc: po.total_ttc, total_ht: po.total_ht, air_rate: po.air_rate, adv_paid: po.adv_paid },
-          await decimalsSettling(client, po.currency, po.total_ttc),
-        );
-      }
-    }
-    if (to === "APPROVED_LOCKED") fields.approver_id = actor.user_id || null;
-    if (to === "CLOSED") Object.assign(fields, { closed_reason: because, closed_by: await resolveActorId(client, actor.user_id), closed_at: new Date().toISOString() });
-    const updated = await repo.update(client, poId, fields);
-    if (to === "ISSUED_LOCKED") {
-      await documents.capture(client, { entityRef: ref(poId), docType: "PURCHASE_ORDER", status: "VERIFIED" });
-      // Open the tenant's configurable approval chain on issue (bound to po.issued).
-      // No workflow bound → autoApproved and the manual APPROVED_LOCKED path
-      // stays available (see the note on W8 below).
-      await executor.start(client, {
-        eventTypeKey: "po.issued", entityRef: ref(poId), amountXaf: await fx.inFrancs(client, updated.total_ttc, updated.currency), actorUserId: actor.user_id || null,
-        // No chain: Approve on the PO decides it, and it is on the list meanwhile.
-        fallback: { moduleKey: events.MODULE, label: "Purchase order approval" },
-      });
-    }
-    // Decided here (or by the chain, which already closed its own task and told
-    // the requester): nothing about it waits any more.
-    if (to === "APPROVED_LOCKED") await decisions.settle(client, ref(poId), { approved: true, actor, notifyRequester: !viaChain });
-    if (to === "DRAFT") return refusedNow(client, { before: po, after: updated, reason: because, actor, viaChain });
-    // Cancelled while waiting: its approval is withdrawn, not left on the list.
-    if (to === "CANCELLED") {
-      await decisions.cancel(client, ref(poId), "Closed because the purchase order was cancelled.");
-      await withdrawRequests(client, poId, "Closed because the purchase order was cancelled.", actor);
-      if (po.pr_id) await requests().followOrders(client, po.pr_id, { actor });
-    }
-    // Nothing more comes on it, so nothing more is paid on it: what came is owed on its bills.
-    if (to === "CLOSED") await withdrawRequests(client, poId, "Closed because the purchase order was closed.", actor);
-    await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), after: updated });
-    const sealed = await approverSigns().seal(client, ref(poId), { actor, signing });
-    return sealed === undefined ? updated : { ...updated, signed: sealed };
-  });
+  }
+  if (to === "APPROVED_LOCKED") fields.approver_id = actor.user_id || null;
+  if (to === "CLOSED") Object.assign(fields, { closed_reason: because, closed_by: await resolveActorId(client, actor.user_id), closed_at: new Date().toISOString() });
+  const updated = await repo.update(client, poId, fields);
+  // Filed when it is locked, and again once its number is on it.
+  if (to === "ISSUED_LOCKED" || fields.doc_number) await documents.capture(client, { entityRef: ref(poId), docType: "PURCHASE_ORDER", status: "VERIFIED" });
+  if (to === "ISSUED_LOCKED") {
+    // Open the tenant's configurable approval chain on issue (bound to po.issued).
+    // No workflow bound → autoApproved and the manual APPROVED_LOCKED path
+    // stays available (see the note on W8 below).
+    await executor.start(client, {
+      eventTypeKey: "po.issued", entityRef: ref(poId), amountXaf: await fx.inFrancs(client, updated.total_ttc, updated.currency), actorUserId: actor.user_id || null,
+      // No chain: Approve on the PO decides it, and it is on the list meanwhile.
+      fallback: { moduleKey: events.MODULE, label: "Purchase order approval" },
+    });
+  }
+  // Decided here (or by the chain, which already closed its own task and told
+  // the requester): nothing about it waits any more.
+  if (to === "APPROVED_LOCKED") await decisions.settle(client, ref(poId), { approved: true, actor, notifyRequester: !viaChain });
+  if (to === "DRAFT") return refusedNow(client, { before: po, after: updated, reason: because, actor, viaChain });
+  // Cancelled while waiting: its approval is withdrawn, not left on the list.
+  if (to === "CANCELLED") {
+    await decisions.cancel(client, ref(poId), "Closed because the purchase order was cancelled.");
+    await withdrawRequests(client, poId, "Closed because the purchase order was cancelled.", actor);
+    if (po.pr_id) await requests().followOrders(client, po.pr_id, { actor });
+  }
+  // Nothing more comes on it, so nothing more is paid on it: what came is owed on its bills.
+  if (to === "CLOSED") await withdrawRequests(client, poId, "Closed because the purchase order was closed.", actor);
+  await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), actorUserId: actor.user_id || null });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(poId), after: updated });
+  const sealed = await approverSigns().seal(client, ref(poId), { actor, signing });
+  return sealed === undefined ? updated : { ...updated, signed: sealed };
 }
 
 /**
- * Refused: a draft again under the number it has, with the reason, so that
+ * Refused: a draft again, with the reason, so that
  * whoever wrote it corrects it and issues it again. It stayed Issued before, and
  * anybody who may approve could then approve it as if nobody had said no.
  */
 async function refusedNow(client, { before, after, reason, actor, viaChain }) {
   const id = before.po_id;
   await decisions.settle(client, ref(id), { approved: false, actor, note: reason, notifyRequester: !viaChain });
+  // Somebody may have signed it while it waited: it can be corrected all the same.
+  await require("../../vault/document_signature/signed_paper.service").end(client, { entityRef: ref(id), reason, actor });
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.REJECTED, moduleKey: events.MODULE, entityRef: ref(id),
     before: { status: before.status }, after: { status: after.status, reason },
@@ -376,31 +389,30 @@ const withdrawRequests = (client, poId, reason, actor) => require("../../costing
 async function unlockTransition(client, { poId, action, reason = null, actor = {} }) {
   const step = UNLOCK_FLOW[action];
   if (!step) throw new AppError("BAD_ACTION", "unknown unlock action", 422);
-  const po = await repo.getPO(client, poId);
-  if (!po) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
-  if (po.status !== step.from) {
-    throw new AppError("BAD_STATE", `${action} needs a purchase order in ${step.from}; this one is ${po.status}`, 422);
-  }
-  if (action !== "DENY_UNLOCK") await assertNothingArrived(client, poId);
-  if (action === "REQUEST_UNLOCK" && !String(reason || "").trim()) {
-    throw new AppError("REASON_REQUIRED", "Say why the purchase order needs reopening", 422);
-  }
-  // Checked on the GRANT, not the request: asking is harmless, and the invoice
-  // may well be reversed between the two. Same reasoning as costing's
-  // assertInvoiceNotPosted — the priced basis cannot change under a posted AP.
-  if (action === "UNLOCK") {
-    const inv = await repo.postedInvoiceForPO(client, poId);
-    if (inv) {
-      throw new AppError(
-        "INVOICE_POSTED",
-        `Supplier invoice ${inv.doc_number || inv.supplier_invoice_id} is ${inv.status}. Reverse it before reopening the purchase order it was matched against.`,
-        422,
-      );
-    }
-  }
-
   await client.query("BEGIN");
   try {
+    const po = await held(client, poId);
+    if (po.status !== step.from) {
+      throw new AppError("BAD_STATE", `${action} needs a purchase order in ${step.from}; this one is ${po.status}`, 422);
+    }
+    if (action !== "DENY_UNLOCK") await assertNothingArrived(client, poId);
+    if (action === "REQUEST_UNLOCK" && !String(reason || "").trim()) {
+      throw new AppError("REASON_REQUIRED", "Say why the purchase order needs reopening", 422);
+    }
+    // Checked on the GRANT, not the request: asking is harmless, and the invoice
+    // may well be reversed between the two. Same reasoning as costing's
+    // assertInvoiceNotPosted — the priced basis cannot change under a posted AP.
+    if (action === "UNLOCK") {
+      const inv = await repo.postedInvoiceForPO(client, poId);
+      if (inv) {
+        throw new AppError(
+          "INVOICE_POSTED",
+          `Supplier invoice ${inv.doc_number || inv.supplier_invoice_id} is ${inv.status}. Reverse it before reopening the purchase order it was matched against.`,
+          422,
+        );
+      }
+    }
+
     const patch = { status: step.to };
     if (action === "REQUEST_UNLOCK") {
       // DATA 2.4 — FK to app_user lives in LIVE while this row may land in

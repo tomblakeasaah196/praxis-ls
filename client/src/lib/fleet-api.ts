@@ -3,6 +3,7 @@
  * Routes mirror src/modules/fleet/*.
  */
 import { tenant } from "./api-client";
+import type { WithPaper } from "./record-paper";
 
 export type Vehicle = {
   vehicle_id: string;
@@ -62,7 +63,9 @@ export type WorkOrder = {
   dossier_id?: string | null;
   opened_on?: string | null;
   closed_on?: string | null;
-};
+  /** On its page: its file by name, and where the approval of its paper stands. */
+  dossier_ref?: string | null;
+} & WithPaper;
 export type WorkOrderPart = {
   work_order_part_id: string;
   work_order_id: string;
@@ -71,6 +74,7 @@ export type WorkOrderPart = {
   qty: number | string;
   unit_cost: number | string;
 };
+export const getWorkOrder = (id: string) => tenant<WorkOrder>(`/work-orders/${encodeURIComponent(id)}`);
 export const createWorkOrder = (body: {
   vehicle_id?: string;
   kind: string;

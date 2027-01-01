@@ -6,8 +6,8 @@ import { FilePicker } from "@/components/ui/file-input";
 import { UploadList } from "@/components/ui/upload-list";
 import { CheckIcon, CloseIcon, DocumentIcon } from "@/components/ui/icons";
 import { HumanCheck, type HumanState } from "@/components/site/human-check";
-import { sendWebsiteMessage } from "@/lib/intake-upload";
-import { useIntake } from "@/lib/use-intake";
+import { websiteMessages, type WebsiteMessage } from "@/lib/intake-api";
+import { sendIntake, useIntake } from "@/lib/use-intake";
 import { useUpload } from "@/lib/use-upload";
 
 /**
@@ -119,7 +119,7 @@ export default function MessagePanel({ onClose }: { onClose: () => void }) {
 
   const intake = useIntake<{ received: boolean; reference: string }>({
     send: (body, startedAt) =>
-      sendWebsiteMessage(body as Parameters<typeof sendWebsiteMessage>[0], startedAt, (pct) => upload.setProgress(pct)),
+      sendIntake(websiteMessages, body as WebsiteMessage, startedAt, (pct) => upload.setProgress(pct)),
     onRateLimited: t("site.message.limited"),
     onFailed: t("site.message.err"),
   });

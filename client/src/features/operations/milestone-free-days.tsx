@@ -14,7 +14,6 @@ import { focusFirstInvalid } from "@/lib/focus-first-invalid";
 import { dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import * as api from "@/lib/operations-api";
 import { plusDays } from "./milestone-words";
 
@@ -29,7 +28,7 @@ export function FreeDaysDialog({ milestone: m, onClose, onDone }: { milestone: a
   const [tried, setTried] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
-  const [close, closeDialog] = useCloseGuard(days !== was.days || left !== was.left, onClose);
+  const dirty = days !== was.days || left !== was.left;
 
   const wrong = days !== "" && (!/^\d+$/.test(days) || Number(days) > MOST);
   const last = days !== "" && !wrong && left ? plusDays(left, Number(days)) : null;
@@ -58,7 +57,7 @@ export function FreeDaysDialog({ milestone: m, onClose, onDone }: { milestone: a
   }
 
   return (
-    <Dialog open onClose={close} title={tr("Empty Container")}>
+    <Dialog open onClose={onClose} dirty={dirty} title={tr("Empty Container")}>
       <form ref={formRef} className="space-y-4" onSubmit={submit} noValidate>
         <Field
           label={tr("Days Agreed with the Shipping Line")}
@@ -75,9 +74,8 @@ export function FreeDaysDialog({ milestone: m, onClose, onDone }: { milestone: a
         </Field>
         {last && <p className="text-sm text-foreground">{tv("Last free day {{date}}", { date: dateFmt(last) })}</p>}
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} onCancel={close} saveLabel={tr("Save Days")} />
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Save Days")} />
       </form>
-      {closeDialog}
     </Dialog>
   );
 }

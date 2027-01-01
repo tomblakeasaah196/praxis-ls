@@ -22,6 +22,8 @@ router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, contro
 router.post("/:id/match", requirePermission(MODULE, "edit"), controller.match);
 // Asked by whoever enters it; its approvers answer on the Approvals list (INV-04).
 router.post("/:id/submit", requirePermission(MODULE, "edit"), validator.submit, controller.submit);
+// With no chain, whoever may post it may send it back instead (APP-51).
+router.post("/:id/refuse", requirePermission(MODULE, "approve"), validator.refuse, controller.refuse);
 router.post("/:id/post", requirePermission(MODULE, "approve"), validator.post, controller.post);
 // No /pay (15530, TRX-34): Payables raises a payment request for the invoice
 // (POST /cash-requests/from-source), and disbursing that request pays it. A

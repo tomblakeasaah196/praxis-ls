@@ -1625,7 +1625,7 @@ async function firstWrittenTo(client, scope, { since }) {
 
 async function linkedThread(client, scope, threadId, { userId }) {
   const { rows: head } = await client.query(
-    `SELECT t.email_thread_id, t.subject, t.entity_ref, c.email_address AS mailbox_address,
+    `SELECT t.email_thread_id, t.email_connection_id, t.subject, t.entity_ref, c.email_address AS mailbox_address,
             (t.email_connection_id IN ${accessible(4)} AND ${vis(4)}) AS can_open
        FROM email_thread t
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
@@ -1637,12 +1637,16 @@ async function linkedThread(client, scope, threadId, { userId }) {
     `SELECT m.email_message_id, m.direction, m.from_address,
             COALESCE(NULLIF(btrim(m.from_name), ''), ${partyNameOf("m.from_address")}, u.full_name) AS from_name,
             m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address,
-            m.subject, m.body_html, m.body_text, m.body_policy, m.received_at,
+            m.subject, m.body_html, m.body_text, m.body_policy, m.received_at, m.auth_verdict,
             COALESCE((SELECT json_agg(json_build_object('email_attachment_id', a.email_attachment_id, 'vault_id', a.vault_id,
-                               'filename', a.filename, 'content_type', a.content_type, 'size_bytes', a.size_bytes)
+                               'filename', a.filename, 'content_type', a.content_type, 'size_bytes', a.size_bytes, 'content_id', a.content_id)
                                ORDER BY a.created_at)
                         FROM email_attachment a
-                       WHERE a.email_message_id = m.email_message_id AND a.disposition IS DISTINCT FROM 'inline'), '[]'::json) AS attachments
+                       WHERE a.email_message_id = m.email_message_id AND a.disposition IS DISTINCT FROM 'inline'), '[]'::json) AS attachments,
+            COALESCE((SELECT json_agg(json_build_object('email_attachment_id', a.email_attachment_id, 'filename', a.filename, 'content_id', a.content_id)
+                               ORDER BY a.created_at)
+                        FROM email_attachment a
+                       WHERE a.email_message_id = m.email_message_id AND a.disposition = 'inline' AND a.vault_id IS NOT NULL), '[]'::json) AS inline_parts
        FROM email_message m
        LEFT JOIN person_seen u ON u.user_id = m.origin_user_id
       WHERE m.email_thread_id = $1 AND ${READABLE}
@@ -1663,6 +1667,15 @@ const leadBecameClient = (client, { leadId, clientId }) =>
       WHERE entity_ref IN (SELECT 'lead:' || l.lead_id::text FROM lead l WHERE l.lead_id = $1 OR l.merged_into_lead_id = $1)`,
     [leadId, clientId],
   ));
+
+/** Whether one email is in a linked conversation, for the same readers. */
+const linkedMessage = (client, scope, messageId) =>
+  client.query(
+    `SELECT m.email_message_id FROM email_message m
+       JOIN email_thread t ON t.email_thread_id = m.email_thread_id
+      WHERE ${LINKED} AND m.email_message_id = $4 AND ${READABLE}`,
+    [...scopeParams(scope), messageId],
+  ).then((r) => r.rows[0] || null);
 
 /** One attachment of a linked conversation, for the same readers. */
 const linkedAttachment = (client, scope, attachmentId) =>
@@ -1921,7 +1934,7 @@ module.exports = {
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, threadByKey, joinConversation, plainThread, READABLE,
   conversationCandidates, replyParent, resortSnapshot, applyResort, recomputeThreads, countConversations,
-  streamRules, knownParty, timelineByEntity, lastOnEntity, linkedThreads, linkedThread, linkedAttachment, leadBecameClient, firstWrittenTo,
+  streamRules, knownParty, timelineByEntity, lastOnEntity, linkedThreads, linkedThread, linkedAttachment, linkedMessage, leadBecameClient, firstWrittenTo,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, newestToAnswer, lastToAnswer, received, messageHead, UNKNOWN_SENDER, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, secondCopiesOf, deleteSecondCopies, untieSecondCopies,

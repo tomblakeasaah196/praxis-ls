@@ -497,7 +497,9 @@ export declare namespace compliance {
     intro?: string;
   };
   const documentRequest: z.ZodType<DocumentRequest, unknown>;
-  const chase: z.ZodType<{ intro?: string }, unknown>;
+  const chase: z.ZodType<
+    { connection_id?: string; to?: string[]; cc?: string[]; bcc?: string[]; conversation_id?: string | null; subject?: string; intro?: string }, unknown
+  >;
   const approveReceived: z.ZodType<
     { document_type_id: string; document?: clientPortal.AcceptDocument | null }, unknown
   >;
@@ -1456,7 +1458,7 @@ export declare namespace officeRegion {
 export declare namespace paperSubjects {
   type Style = "SLASHES" | "SENTENCE" | "ACTION_FIRST";
   type Ask =
-    | "SIGN" | "SIGN_REMINDER" | "SIGNING_CODE" | "SIGNED_COPY"
+    | "SIGN" | "SIGN_REMINDER" | "SIGN_AGAIN" | "SIGNING_CODE" | "SIGNED_COPY"
     | "ANSWER" | "ACCEPTED" | "RECEIVED" | "CONFIRM_RECEIPT";
   type Input = { paper: string; number?: string | null; ask?: Ask | null; language?: string | null; style?: string | null };
   const SUBJECT_STYLES: readonly Style[];
@@ -2540,6 +2542,7 @@ export declare namespace lead {
   const mailsQuery: z.ZodTypeAny;
   const mailParams: z.ZodTypeAny;
   const mailFileParams: z.ZodTypeAny;
+  const mailImageParams: z.ZodTypeAny;
 }
 
 export type QuotationFromCosting = {

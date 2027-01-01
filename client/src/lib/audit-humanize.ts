@@ -403,6 +403,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "document_signature.next_link": { text: "The next signing link was ready to send", kind: "update" },
   "document_signature.otp_sent": { text: "A signing code was sent", kind: "send" },
   "document_signature.reconcile_review": { text: "A paper signature was sent for review", kind: "update" },
+  "document_signature.copy_refused": { text: "A signed copy sent back by its signer was refused", kind: "update" },
   "document_signature.scan_anomaly": { text: "A signature check found something unusual", kind: "security", sensitive: true },
   "document_signature.scanned": { text: "A signed document's QR code was checked", kind: "view" },
   "document_signature.scanned_new_ip": { text: "A signed document was checked from a new address", kind: "security" },

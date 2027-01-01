@@ -160,6 +160,7 @@ export function ForwardDialog({
     >
       <div className="space-y-3">
         <Input
+          type="search"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           placeholder={tr("Search conversations…")}

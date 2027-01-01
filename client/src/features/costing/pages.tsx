@@ -4,6 +4,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import { readerName } from "@/lib/dict-label";
 import * as React from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
@@ -40,6 +41,7 @@ import {
 import {
   CASH_REQUEST_BASE,
   categoryLabel,
+  requestName,
   statusLabel as cashStatusLabel,
   statusTone as cashStatusTone,
 } from "./cash-request-model";
@@ -324,7 +326,7 @@ export function CostingPage() {
       label: tr("Reference"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || tr("Unnumbered Draft")}
+          {costingName(r.doc_number, r.client_name || r.request_ref || r.dossier_ref)}
         </span>
       ),
     },
@@ -481,7 +483,7 @@ export function CostingPage() {
       {sheetId && (
         <CostingSheet360Modal
           id={sheetId}
-          reference={sheetRecord?.doc_number}
+          reference={sheetRecord && costingName(sheetRecord.doc_number, sheetRecord.client_name || sheetRecord.request_ref || sheetRecord.dossier_ref)}
           onClose={closeSheet}
           onChanged={() => {
             list.reload();
@@ -1100,14 +1102,17 @@ function AllocateModal({
 }) {
   const [itemId, setItemId] = React.useState<string | null>(null);
   const [itemLabel, setItemLabel] = React.useState<string | null>(null);
-  const [amount, setAmount] = React.useState("");
-  const [note, setNote] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const already = advance.allocations.reduce(
     (a, al) => a + Number(al.amount || 0),
     0,
   );
+  const decimals = useDecimalsOf()("XAF");
+  // What no item has yet, ready to be sent; less is typed over it.
+  const left = Math.round((Number(advance.amount || 0) - already) * 100) / 100;
+  const [amount, setAmount] = React.useState(left > 0 ? String(left) : "");
+  const [note, setNote] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1151,14 +1156,7 @@ function AllocateModal({
         />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Amount")} required>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              className="num text-right"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
+            <AmountInput className="num text-right" decimals={decimals} value={amount} onChange={setAmount} />
           </Field>
           <Field label={tr("Note")}>
             <Input value={note} onChange={(e) => setNote(e.target.value)} />
@@ -1419,7 +1417,7 @@ export function CashRequestsPage() {
           className="num font-medium text-foreground underline-offset-2 hover:underline"
           to={`${CASH_REQUEST_BASE}/${r.cash_request_id}`}
         >
-          {r.doc_number || r.ref || tr("Not yet numbered")}
+          {requestName(r)}
         </Link>
       ),
     },

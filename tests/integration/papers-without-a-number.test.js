@@ -2,7 +2,8 @@
 
 /**
  * A paper gets its number when it is approved (owner, 31/12/2026). Until then it
- * is called by its file, "Delivery note for SLS-2027-0012, 2 containers", in the
+ * is called by its file, "Delivery note for SLS-2027-0012, 2 containers", an
+ * order by its supplier and a purchase request by who asked and what for, in the
  * lists, the alerts, the emails, the search and the audit log, and never by a
  * piece of its id. In both languages wherever the server writes both.
  *
@@ -127,6 +128,59 @@ d("a paper that has no number yet (real Postgres)", () => {
     expect(await found("delivery_note")).toEqual([expect.objectContaining({ id: note, title: `Delivery note for ${ref}, 2 containers`, title_fr: `Bon de livraison pour ${ref}, 2 conteneurs` })]);
     expect(await found("transit_order")).toEqual([expect.objectContaining({ id: order, title: `Transit order for ${ref}, ${client}`, title_fr: `Ordre de transit pour ${ref}, ${client}` })]);
   }));
+
+  describe("a purchase order and a purchase request", () => {
+    const SUPPLIER = "Example Supplies";
+    const PURPOSE = "Paper and toner for the front office, until the end of the school holidays";
+    /** An order to this supplier and a request by this person, neither approved yet. */
+    async function buying() {
+      const at = (p) => require(`../../src/modules/procurement/${p}`);
+      const { supplier_id: supplierId } = await one(
+        "INSERT INTO supplier_master (name, registration_status, verification_status, avl_status) VALUES ($1, 'ACTIVE', 'VERIFIED', 'APPROVED') RETURNING supplier_id", [SUPPLIER],
+      );
+      const { user_id: asker } = await one("INSERT INTO app_user (email, full_name, password_hash, status) VALUES ('asks@example.test', 'Ada Ngono', 'x', 'ACTIVE') RETURNING user_id");
+      const { po_id: po } = await at("purchase_order/purchase_order.service").createDraft(c, { supplierId, currency: "XAF", noRequestReason: "URGENT", adv_paid: 0, air_rate: 0, items: [{ label: "Tyres", qty: 2, unit_price: 50000 }], actor });
+      const { pr_id: pr } = await at("purchase_request/purchase_request.service").createDraft(c, { requestedBy: asker, justification: PURPOSE, actor });
+      return { po: `purchase_order:${po}`, pr: `purchase_request:${pr}`, poId: po };
+    }
+    const WHAT = "Ada Ngono, Paper and toner for the front office, until the end of the…";
+
+    test("are named by the supplier, and by who asked and what for, wherever they are named", isolated(async () => {
+      const { po, pr } = await buying();
+      expect(await alert(po)).toBe(`Purchase order for ${SUPPLIER}`);
+      expect(await alert(pr)).toBe(`Purchase request by ${WHAT}`);
+      expect(await refNumbers(c, [po, pr])).toEqual({ [po]: `Purchase order for ${SUPPLIER}`, [pr]: `Purchase request by ${WHAT}` });
+      const said = await labelsFor({ tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) }, [po, pr]);
+      expect(said.get(po)).toMatchObject({ label: `Purchase order for ${SUPPLIER}`, label_fr: `Bon de commande pour ${SUPPLIER}` });
+      expect(said.get(pr)).toMatchObject({ label: `Purchase request by ${WHAT}`, label_fr: `Demande d'achat par ${WHAT}` });
+      const { factsFor } = require("../../src/modules/workflow/approval-facts");
+      expect(await factsFor(c, [po, pr])).toMatchObject({ [po]: { who: SUPPLIER }, [pr]: { who: WHAT } });
+    }));
+
+    test("in the emails, in the reader's language", isolated(async () => {
+      const { po, pr } = await buying();
+      expect((await email(po, "approval.pending")).subject).toBe(`A purchase order for ${SUPPLIER} needs your approval · Acme Freight`);
+      expect((await email(po, "approval.pending", "fr")).subject).toBe(`Un bon de commande pour ${SUPPLIER} attend votre accord · Acme Freight`);
+      expect((await email(pr, "approval.pending")).subject).toBe(`A purchase request by ${WHAT} needs your approval · Acme Freight`);
+      expect((await email(pr, "approval.pending", "fr")).subject).toBe(`Une demande d'achat par ${WHAT} attend votre accord · Acme Freight`);
+    }));
+
+    test("and on the card a chat shows, which tells the supplier only to those who may open the order", isolated(async () => {
+      const erp = require("../../src/modules/smartcomm/smartcomm.erp.service");
+      const { po, poId } = await buying();
+      const shown = (allow, label) => erp.resolve(c, { kind: "PURCHASE_ORDER", id: poId, label, allow: new Set(allow) });
+      const card = await shown(["MOD-60"]);
+      expect(card).toMatchObject({ title: `Purchase order for ${SUPPLIER}`, title_fr: `Bon de commande pour ${SUPPLIER}`, subtitle: null, currency: "XAF" });
+      expect(JSON.stringify(await shown([], card.ref))).not.toContain(SUPPLIER);
+      const [found] = await erp.search(c, { term: SUPPLIER, allow: new Set(["MOD-60"]), kinds: ["PURCHASE_ORDER"] });
+      expect(found).toEqual(card);
+      await c.query("UPDATE purchase_order SET doc_number = 'PO-2027-0001' WHERE po_id = $1", [poId]);
+      expect(await shown(["MOD-60"])).toMatchObject({ ref: "PO-2027-0001", title: "PO-2027-0001", title_fr: null, subtitle: SUPPLIER });
+      expect(await alert(po)).toBe(`Purchase order PO-2027-0001, ${SUPPLIER}`);
+      const provider = require("../../src/modules/procurement/purchase_order/purchase_order.search");
+      expect(await provider.search(c, { folded: "example supplies", limit: 5, fuzzy: false })).toEqual([expect.objectContaining({ id: poId, title: "PO-2027-0001", sub: SUPPLIER })]);
+    }));
+  });
 
   test("the lists are given what they need to say it", isolated(async () => {
     const { ref, client, note, order, dossierId } = await papers();

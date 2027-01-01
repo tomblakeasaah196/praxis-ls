@@ -208,12 +208,12 @@ const cashRequestTransition = Object.freeze({
   DISBURSED: "disburse",
 });
 
-/** MOD-62 purchase requests, field `to`. */
+/** MOD-62 purchase requests, field `to`. Back to draft is a refusal: the approver's. */
 const purchaseRequestTransition = Object.freeze({
   SUBMITTED: "edit",
   ORDERED: "edit",
   APPROVED: "approve",
-  REJECTED: "approve",
+  DRAFT: "approve",
 });
 
 /** The action a transition to `target` asks for. Unlisted is `approve`. */

@@ -1,6 +1,6 @@
 /**
  * Payment request (MOD-49, KB §6.8; the table keeps its name, cash_request).
- * Lifecycle: createDraft → submit (number+capture) → validate → approve/reject
+ * Lifecycle: createDraft → submit (capture) → validate → approve (number)/reject
  * → disburse → justify. All SQL is in the repo.
  *
  * THE ONLY EXIT FOR MONEY (15530, BUILD_CONVENTIONS §1.1). Every payment a
@@ -41,6 +41,7 @@ const proofObligations = require("../../../services/compliance/proof-obligation.
 const dictionaryRules = require("../../master/financial_dictionary/financial_dictionary.rules");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
+const { makerCheck } = require("../../../services/workflow/maker-checker");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
@@ -54,6 +55,7 @@ const rules = require("./cash_request.rules");
 const sources = require("./cash_request.sources");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const costRepo = require("../cost_tracking/cost_tracking.repo");
+const { mainEntityId } = require("../../master/corporate_entity/corporate_entity.repo");
 
 const ref = (id) => "cash_request:" + id;
 /*
@@ -769,7 +771,9 @@ async function importCostingLines(client, { id, actor = {} }) {
   if (!ledger.can_fund) {
     throw new AppError(
       "COSTING_NOT_APPROVED",
-      `Costing ${ledger.doc_number || ""} is not approved. Only an approved costing can fund a cash request. Approve it, or request an unlock to amend it first.`.trim(),
+      ledger.doc_number
+        ? `Costing ${ledger.doc_number} is not approved. Only an approved costing can fund a cash request. Approve it, or request an unlock to amend it first.`
+        : "The costing is not approved. Only an approved costing can fund a cash request.",
       403,
       { costing_id: ledger.costing_id, doc_number: ledger.doc_number, status: ledger.status },
     );
@@ -838,7 +842,9 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
   if (!ledger.can_fund) {
     throw new AppError(
       "COSTING_NOT_APPROVED",
-      `Costing ${ledger.doc_number || ""} is not approved. No cash can be raised against this file until its budget is approved.`.trim(),
+      ledger.doc_number
+        ? `Costing ${ledger.doc_number} is not approved. No cash can be raised against this file until its budget is approved.`
+        : "The costing is not approved. No cash can be raised against this file until its budget is approved.",
       403, where,
     );
   }
@@ -913,6 +919,40 @@ async function assertStillOwed(client, cr) {
     : "What this request pays for is no longer owed, so it cannot be opened again", 409);
 }
 
+/**
+ * The company a request is numbered in. No screen asks for it, and a request
+ * used to be approved with no number because of that: the file's, that of what
+ * asked for the money, that of the account it left, the one the caller named,
+ * the requester's own, then the main one. The requester's comes first of the
+ * two: companies may be kept apart, and an office request made in one must not
+ * take a number of another.
+ */
+async function companyOf(client, cr, named = null) {
+  const own = await repo.companiesOf(client, cr);
+  return own.file || own.source || own.account || named || own.requester || (await mainEntityId(client));
+}
+
+/**
+ * The request's number, given at its final approval and kept for life (owner,
+ * 31/12/2026). One approved before that, without a number, gets it at its next
+ * move. The row is held while it is given, so two people cannot give it two.
+ */
+async function ensureNumber(client, cr, { entityId = null, date = null } = {}) {
+  const held = await repo.getCRForUpdate(client, cr.cash_request_id);
+  if (held.doc_number) return held.doc_number;
+  const company = await companyOf(client, held, entityId);
+  if (!company) {
+    throw new AppError("COMPANY_REQUIRED", "This request cannot be given its number: nothing says which company it is for. Set the company of the person who asked, on their employee record, then approve it again.", 422);
+  }
+  return (await numbering.allocate(client, { moduleKey: events.MODULE, entityId: company, date })).number;
+}
+
+/** The same for a request whose status another module moves: the settlement of its file. */
+async function numberIfMissing(client, id) {
+  const cr = await repo.getCR(client, id);
+  if (cr && !cr.doc_number) await repo.update(client, id, { doc_number: await ensureNumber(client, cr) });
+}
+
 async function transition(client, { id, to, entityId = null, date = null, reason = null, overBudgetReason = null, actor = {}, viaChain = false, proof = null, inTransaction = false }) {
   const cr = await repo.getCR(client, id);
   if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
@@ -947,6 +987,13 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   if (to === "VALIDATED" || to === "APPROVED" || to === "REJECTED") {
     await assertNoPendingChain(client, ref(id), { viaChain, what: "cash request" });
   }
+  // Whoever asked for the money is not its last approver (D4); a chain checks
+  // that itself. Refused before anything is signed. The CEO may, and that is
+  // written down with the approval, below.
+  const own = to === "APPROVED" && !viaChain
+    ? { actor, makerId: cr.requested_by, entityRef: ref(id), moduleKey: events.MODULE, message: "You asked for this money, so someone else must approve it.", what: "payment request" }
+    : null;
+  if (own && actor.is_ceo !== true) await makerCheck(client, own);
   // Approving is signing (owner decision, 28 Sep 2026): the approver confirms
   // with a fingerprint or face, checked against the voucher as they saw it.
   let settled = null;
@@ -956,11 +1003,8 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   }
   if (!inTransaction) await client.query("BEGIN");
   try {
+    if (own) await makerCheck(client, own);
     const fields = { status: to, ...(["SUBMITTED", "VALIDATED", "APPROVED"].includes(to) ? await rateNow(client, cr) : {}) };
-    if (to === "SUBMITTED" && !cr.doc_number && entityId) {
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
-      fields.doc_number = number;
-    }
     if (to === "VALIDATED") {
       // DATA 2.4 — FK to app_user lives in LIVE while this row may land in
       // SANDBOX; resolveActorId returns null instead of raising 23503.
@@ -974,6 +1018,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       fields.over_budget_reason = String(overBudgetReason || "").trim() || null;
     }
     if (to === "APPROVED") {
+      fields.doc_number = await ensureNumber(client, cr, { entityId, date });
       fields.approver_id = actor.user_id || null;
       // The costing had approved_at since 12766 and this did not, so "when was
       // this approved" was answerable only from the audit ledger.
@@ -1024,7 +1069,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       await executor.start(client, {
         eventTypeKey: await chainEvent(client, "disbursal.requested", updated.source_kind), entityRef: ref(id), amountXaf: approvalAmount(updated), actorUserId: actor.user_id || null,
         // No chain: Validate on the request decides it, on the list meanwhile.
-        fallback: { moduleKey: events.MODULE, action: "validate", label: "Cash request validation" },
+        fallback: { moduleKey: events.MODULE, action: "validate", label: "Payment request, step 1: check" },
       });
     }
     if (to === "VALIDATED") {
@@ -1034,7 +1079,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       await executor.start(client, {
         nextLeg: true,
         eventTypeKey: await chainEvent(client, "disbursal.validated", updated.source_kind), entityRef: ref(id), amountXaf: approvalAmount(updated), actorUserId: actor.user_id || null,
-        fallback: { moduleKey: events.MODULE, label: "Cash request approval" },
+        fallback: { moduleKey: events.MODULE, label: "Payment request, step 2: approval" },
       });
     }
     if (to === "APPROVED") {
@@ -1258,7 +1303,7 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   // FOR UPDATE: two concurrent instalments would otherwise both read the same
   // total, both derive PARTIALLY_DISBURSED, and leave the cache understating
   // the cash actually issued.
-  const cr = await repo.getCRForUpdate(client, id);
+  let cr = await repo.getCRForUpdate(client, id);
   if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
   const requested = Number(cr.amount || 0);
   if (!(requested > 0)) throw new AppError("BAD_AMOUNT", "cash request amount must be > 0 to disburse", 422);
@@ -1276,6 +1321,15 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   // refused without having posted anything the caller then has to unwind.
   const nextStatus = disbursementState(requested, alreadyPaid + pay);
   assertTransition(cr.status, nextStatus);
+
+  // Nobody pays what they were the last to approve (D4), the CEO excepted and
+  // written down. What the bank already took, nobody here paid.
+  if (!afterTheFact) {
+    await makerCheck(client, {
+      actor, makerId: cr.approver_id, entityRef: ref(id), moduleKey: events.MODULE, code: "SELF_PAYMENT",
+      message: "You approved this payment request, so someone else must pay it.", what: "payment of a request",
+    });
+  }
 
   const acct = await payingAccount(client, treasuryAccountId || cr.treasury_account_id);
   const date = entryDate || new Date().toISOString().slice(0, 10);
@@ -1297,6 +1351,8 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   }
   const postingEntity = entityId || acct.entity_id;
   if (!postingEntity) throw new AppError("ENTITY_REQUIRED", "entity_id is required to disburse (journal posting)", 422);
+  // Before the entry and the receipt are written: both carry it.
+  if (!cr.doc_number) cr = await repo.update(client, id, { doc_number: await ensureNumber(client, cr, { entityId: postingEntity }) });
 
   let entry = null;
   let regieAdvanceId = null;
@@ -1495,6 +1551,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
 
   await client.query("BEGIN");
   try {
+    const number = await ensureNumber(client, cr, { entityId });
     // Advisory only: the proof gate MOVED to reconciliation submit (owner Q7).
     const written = lines.length ? await applySpend(client, cr, lines) : [];
     if (lines.length) await checkProof(client, cr, written);
@@ -1543,7 +1600,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
             debitLines: paidFor,
             amount: round2(paidFor.reduce((s, l) => s + l.amount, 0)),
             proofVaultId: proof ? proof.proof_vault_id : null,
-            memo: "Justified by cash request " + (cr.doc_number || id),
+            memo: "Justified by cash request " + number,
             entityId, entryDate,
             sourceDocRef: ref(id),
             actor, ip,
@@ -1578,7 +1635,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
       }
     }
 
-    const updated = await repo.update(client, id, { status: "JUSTIFIED" });
+    const updated = await repo.update(client, id, { status: "JUSTIFIED", doc_number: number });
     await audit(client, { actorUserId: actor.user_id || null, action: events.JUSTIFIED, moduleKey: events.MODULE, entityRef: ref(id), after: { spent, regie_advance_id: cr.regie_advance_id || null, retired: !!retired } });
     await client.query("COMMIT");
     return { ...updated, regie_retirement: retired ? retired.retirement : null };
@@ -1789,6 +1846,7 @@ async function closeBalance(client, { id, reason = null, actor = {}, inTransacti
 
     const updated = await repo.update(client, id, {
       status: "CLOSED_SHORT",
+      doc_number: await ensureNumber(client, cr),
       // DATA 2.4 — FK to app_user, resolved against the schema being written to.
       settled_by: await resolveActorId(client, actor.user_id),
       settled_at: new Date().toISOString(),
@@ -1922,7 +1980,7 @@ async function raiseRequest(client, { kind, src, sourceId, amount = null, princi
   if (asked.draft_id && !d.per_request) {
     // A draft already raised for this source and never submitted: submit it
     // rather than raise a second. (Not another instalment's.)
-    await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor: asker, inTransaction: true });
+    await transition(client, { id: asked.draft_id, to: "SUBMITTED", actor: asker, inTransaction: true });
     return get(client, asked.draft_id);
   }
   const cr = await createDraft(client, {
@@ -1937,7 +1995,7 @@ async function raiseRequest(client, { kind, src, sourceId, amount = null, princi
     requestedBy: asker.user_id || null,
     actor: asker, inTransaction: true,
   });
-  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: d.entity_id, actor: asker, inTransaction: true });
+  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", actor: asker, inTransaction: true });
   return get(client, cr.cash_request_id);
 }
 
@@ -2051,7 +2109,7 @@ async function recordAfterTheFact(client, { statementLineId, settleAccount = nul
   try {
     const cr = await raiseAfterTheFact(client, {
       sourceKind: "BANK_CHARGE", sourceId: statementLineId, statementLineId,
-      treasuryAccountId: line.treasury_account_id, entityId: line.entity_id,
+      treasuryAccountId: line.treasury_account_id,
       amount, paidOn: line.booking_date || line.value_date, settleAccount: account,
       label: wording,
       costCenter: "Bank", justification: "Recorded from the statement of " + line.account_label,
@@ -2096,7 +2154,7 @@ async function recordLoss(client, {
   try {
     const cr = await raiseAfterTheFact(client, {
       sourceKind: kind, sourceId, statementLineId: null,
-      treasuryAccountId: acct.treasury_account_id, entityId: acct.entity_id,
+      treasuryAccountId: acct.treasury_account_id,
       amount: pay, paidOn: paidOn || new Date().toISOString().slice(0, 10), settleAccount,
       label, costCenter, justification: justification || label,
       beneficiary: beneficiary || acct.label, currency: acct.currency || "XAF", actor,
@@ -2109,7 +2167,7 @@ async function recordLoss(client, {
 
 /** One after-the-fact request, raised and submitted, inside the caller's transaction. */
 async function raiseAfterTheFact(client, {
-  sourceKind, sourceId, statementLineId, treasuryAccountId, entityId, amount, paidOn, settleAccount,
+  sourceKind, sourceId, statementLineId, treasuryAccountId, amount, paidOn, settleAccount,
   label, costCenter, justification, beneficiary, currency, actor,
 }) {
   const cr = await createDraft(client, {
@@ -2124,7 +2182,7 @@ async function raiseAfterTheFact(client, {
     paid_after_the_fact: true, treasury_account_id: treasuryAccountId,
     paid_on: paidOn, statement_line_id: statementLineId || null,
   });
-  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId, actor, inTransaction: true });
+  await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", actor, inTransaction: true });
   return repo.getCR(client, cr.cash_request_id);
 }
 
@@ -2165,6 +2223,7 @@ async function payingAccounts(client) {
 async function get(client, id) {
   const cr = await repo.getCR(client, id);
   if (!cr) return null;
+  cr.dossier_ref = await repo.fileRef(client, cr.dossier_id);
   cr.lines = await repo.listLines(client, id);
   cr.payments = await repo.listPayments(client, id);
   // §3.5 — the voucher footer, derived from the lines on every read.
@@ -2250,7 +2309,7 @@ onApproved.registerReject("cash_request", async (client, { id, entityRef, actor 
 module.exports = {
   createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
   submitJustification, confirmJustification, returnJustification, attachReceipt, assertLinesOnCosting,
-  closeBalance, acknowledgeReceipt, get, list, kpis,
+  closeBalance, acknowledgeReceipt, get, list, kpis, numberIfMissing,
   requestPayment, stateForSource, withdrawForSource, entryReversed, askedBills: repo.askedBills, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
   /*
    * Exported for the unit tests, not for callers — every writer of lines

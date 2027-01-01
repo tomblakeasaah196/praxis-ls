@@ -24,6 +24,8 @@ module.exports = {
   ...base,
   // The check decides it: the paper then waits for its approver (SIG-08).
   ...factPapers.changes(PAPER, base),
+  /** As its page shows it: every id by its name. */
+  read: (client, id) => repo.read(client, id),
   nextNumber,
   // Header + optional received-lines. `lines` isn't a grn_inbound column, so it's
   // split off before the header insert, then written to grn_line.

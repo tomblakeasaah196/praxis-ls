@@ -26,6 +26,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import type { QuotationLanguage } from "@shared";
 import { lineMoney, quotation as shared, transitionActions } from "@praxis/shared";
 import { tr, trc, tv } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { DraftBanner } from "@/components/ui/draft-banner";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
+import { CurrencySelect } from "@/components/currency-select";
 import { RecordDetails } from "@/components/record-details";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
@@ -132,6 +134,7 @@ function QuotationEditor({ id }: { id: string }) {
   const [confirm, confirmDialog] = useConfirm();
   const [prompt, promptDialog] = usePrompt();
   const copy = useCopy();
+  const copyNotes = useCopy("notes");
   const decimalsOf = useDecimalsOf();
   // Read when a quotation arrives: the currency table arriving later loads nothing again.
   const decimalsRef = React.useRef(decimalsOf);
@@ -608,7 +611,7 @@ function QuotationEditor({ id }: { id: string }) {
             />
           </Field>
           <Field label={tr("Currency")}>
-            <Input defaultValue={ccy} readOnly={!editable} maxLength={3} onBlur={(e) => editable && e.target.value.trim().toUpperCase() !== ccy && void onCurrency(e.target.value.trim().toUpperCase())} />
+            <CurrencySelect value={ccy} allowEmpty={false} disabled={!editable} onChange={(code) => code !== ccy && void onCurrency(code)} />
           </Field>
           <Field label={tr("Quote Model")}>
             <Select value={q.quote_model || "HT_ON_TOP"} disabled={!editable} onChange={(e) => void save({ quote_model: e.target.value as "HT_ON_TOP" | "TTC" })}>
@@ -621,6 +624,20 @@ function QuotationEditor({ id }: { id: string }) {
 
       <section className="lux-card space-y-3 p-4" aria-labelledby="q-notes">
         <h2 id="q-notes" className="text-base font-semibold">{tr("Notes")}</h2>
+        {/* What the costing says to our own people, read here so nobody opens it for that (QUO-31). */}
+        {q.costing?.notes ? (
+          <div role="group" aria-labelledby="q-costing-notes" className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="q-costing-notes" className="text-sm font-medium">{tr("Notes From the Costing")}</h3>
+              <Pill tone="mute">{tr("Internal")}</Pill>
+              <InfoHint label={tr("About the notes from the costing")}>{tr("Written on the costing for our own people. They are never printed, and the client never reads them.")}</InfoHint>
+              <Button size="sm" variant="outline" className="ml-auto" onClick={() => void copyNotes(q.costing?.notes || "")}>
+                {tr("Copy")}
+              </Button>
+            </div>
+            <p className="whitespace-pre-line break-words text-sm">{q.costing.notes}</p>
+          </div>
+        ) : null}
         <Field label={tr("Notes")} about={tr("Start a line with a dash for a bullet, or with 1. for a numbered list. Indent with two spaces to nest. They print as typed.")}>
           <Textarea
             rows={6}
@@ -689,7 +706,7 @@ function QuotationEditor({ id }: { id: string }) {
         ) : null}
         {q.costing ? (
           <AccessLink to={`/costing/costing/${q.costing.costing_id}`} whenDenied="text" className="text-primary-ink underline">
-            {`${trc("Costing", "sheet")} ${q.costing.doc_number || ""}`.trim()}
+            {q.costing.doc_number ? `${trc("Costing", "sheet")} ${q.costing.doc_number}` : costingName()}
           </AccessLink>
         ) : null}
         {q.valid_until ? <span>{`${tr("Valid until")} ${dateFmt(q.valid_until)}`}</span> : null}

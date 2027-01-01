@@ -1412,7 +1412,7 @@ async function listUsers(client, q = {}) {
   const yes = (v) => v === true || v === "1" || v === "true";
   return repo.listUsersSafe(client, {
     limit: q.limit, offset: q.offset, status: q.status, q: q.q,
-    archived: yes(q.archived), new_email: yes(q.new_email), register: yes(q.register), sort: q.sort,
+    archived: yes(q.archived), new_email: yes(q.new_email), with_2fa: yes(q.with_2fa), register: yes(q.register), sort: q.sort,
   });
 }
 async function getUser(client, id) {
@@ -1555,7 +1555,7 @@ async function createUser(client, { data, actor = {}, tenantId = null, origin = 
         created.invitation = await issueInvite(client, { userId: user.user_id, origin, actor });
       } catch (err) {
         logger.error({ err, user_id: user.user_id }, "[auth] invitation email failed to send");
-        created.invitation = { sent: false, error: "The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their row." };
+        created.invitation = { sent: false, error: "The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their page." };
       }
     }
     return created;

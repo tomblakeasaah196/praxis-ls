@@ -99,7 +99,6 @@ export function CloseFileDialog({
       size="lg"
       busy={busy}
       destructive={serious || !completing}
-      dismissible={!why}
       onClose={onClose}
       title={completing ? tv("Complete file {{ref}}?", { ref: file.ref }) : tv("Cancel file {{ref}}?", { ref: file.ref })}
       cancelLabel={serious ? tr("Keep the File Open") : tr("Not Yet")}

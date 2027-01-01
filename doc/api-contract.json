@@ -2367,6 +2367,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/compliance/parties/client/:partyId/email-papers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/download": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/compliance/parties/client/:partyId/request-options": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/compliance/waivers": {
       "auth": true,
       "rbac": true,
@@ -3349,6 +3373,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/final-invoices/sales-vat": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/final-invoices/to-bill": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -6860,6 +6890,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/smartcomm/erp/kinds": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/smartcomm/erp/search": {
       "auth": true,
       "rbac": true,
@@ -8422,6 +8458,18 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "PATCH /api/tenant/purchase-requests/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/purchase-requests/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "PATCH /api/tenant/quotations/:id": {
       "auth": true,
@@ -10067,6 +10115,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/dismiss": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/parties/client/:partyId/email-papers/:attachmentId/match": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/compliance/parties/client/:partyId/requests": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/compliance/received/:id/approve": {
       "auth": true,
       "rbac": true,
@@ -10373,6 +10439,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/delivery-notes/:id/let-through": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/delivery-notes/:id/send": {
       "auth": true,
       "rbac": true,
@@ -10542,6 +10614,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/employees/:id/papers/link": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/employees/:id/papers/merge": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13715,6 +13793,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/screen": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/show": {
       "auth": true,
       "rbac": true,
@@ -13973,6 +14057,12 @@
       "validated": false,
       "tier": "public"
     },
+    "POST /api/tenant/smartcomm/held-call/screen": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "POST /api/tenant/smartcomm/held-call/show": {
       "auth": false,
       "rbac": false,
@@ -14118,6 +14208,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/supplier-invoices/:id/post": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/supplier-invoices/:id/refuse": {
       "auth": true,
       "rbac": true,
       "validated": false,

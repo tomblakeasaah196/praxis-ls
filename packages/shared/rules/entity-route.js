@@ -85,6 +85,9 @@ const DETAIL = {
   cash_request: { prefix: "/payments/requests/" },
   // The records whose list opened them from `?focus=` before each had a page (APP-51).
   purchase_order: { prefix: "/procurement/purchase-orders/" },
+  purchase_request: { prefix: "/procurement/purchase-requests/" },
+  goods_received_note: { prefix: "/procurement/goods-received/" },
+  supplier_invoice: { prefix: "/payments/payables/" },
   // The supporting bills of an invoice (16041), by the invoice they are of.
   invoice_package: { prefix: "/billing/supporting-bills/" },
   corporate_entity: { prefix: "/master/corporate-entities/" },
@@ -130,7 +133,11 @@ const DETAIL = {
   grn: { prefix: "/documents/GRN/" },
   cycle_count_sheet: { prefix: "/documents/CYCLE_COUNT_SHEET/" },
   trip_sheet: { prefix: "/documents/TRIP_SHEET/" },
-  work_order: { prefix: "/documents/WORK_ORDER/" },
+  // On the page of the job itself since 01/2027 (APP-51): its approver reads and
+  // answers there, with the paper behind View. `FORMER` still knows the old address.
+  work_order: { prefix: "/fleet/work-orders/" },
+  outbound: { prefix: "/wms/outbound/" },
+  inventory: { prefix: "/wms/inventory/" },
   // My Workspace. The section is the canonical path; the record remains query
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so
@@ -160,6 +167,12 @@ const SAME_RECORD = new Map([
   ["employment_contract", "hr_contract"],
   ["leave_request", "leave_allowance"],
 ]);
+
+/**
+ * Where a record was linked to before it had a page of its own. Nothing is sent
+ * there any more, but a link already in a chat or an alert still names the record.
+ */
+const FORMER = [["work_order", "/documents/WORK_ORDER/"]];
 
 /** The one place a detail URL is assembled. */
 function build(spec, id) {
@@ -270,7 +283,7 @@ const SECTION = {
  * of `precision: "record"` holds.
  */
 const FOCUS = new Set([
-  "invoice", "final_invoice", "proforma", "supplier_invoice",
+  "invoice", "final_invoice", "proforma",
   "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
   "contact_enquiry",
 ]);
@@ -288,7 +301,7 @@ const SECTION_BY_TYPE = new Map(Object.entries(SECTION));
  * `prefix` routes are matched on the leading segment because the id follows it;
  * `query` routes are matched on their exact list path.
  */
-const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries()].map(([type, spec]) => ({
+const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries(), ...FORMER.map(([type, prefix]) => [type, { prefix }])].map(([type, spec]) => ({
   type,
   spec,
   // Longest first, so `/costing/costings` can never be mistaken for
