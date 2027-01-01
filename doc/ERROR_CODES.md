@@ -1113,6 +1113,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RESTORE_NOT_SUPPORTED` | 422 | — |
 | `RESULT_SET_TOO_LARGE` | 500 | — |
 | `RETIRED_FIELD` | 422 | — |
+| `RETURN_BEING_PAID` | 409 | — |
 | `RETURN_CLOSED` | 409 | — |
 | `RETURN_NOT_APPROVED` | 409 | — |
 | `RETURN_TOO_HIGH` | — | — |

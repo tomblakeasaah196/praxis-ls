@@ -114,14 +114,37 @@ function amountDueFor(kind, ds) {
  * is never worked out again. An approved one is, and then its approval is lost,
  * because what was approved is the amount: whoever asks says they know it.
  */
-function assertMayWorkOutAgain(held, loseApproval) {
+async function assertMayWorkOutAgain(client, held, loseApproval) {
   if (!held) return;
   if (held.status === "PAID") throw new AppError("RETURN_CLOSED", "This return is already paid. It cannot be worked out again.", 409);
   if (held.status === "FILED") throw new AppError("RETURN_CLOSED", "This return is already filed. It cannot be worked out again.", 409);
+  await assertNotBeingPaid(client, held);
   if (held.status === "APPROVED" && !loseApproval) {
     const which = { kind: held.kind, period_code: held.period_code, amount_due: held.amount_due };
     throw new AppError("APPROVAL_LOST", "This return is already approved. If it is worked out again, its approval is lost.", 409, which);
   }
+}
+
+/** A payment request that may still pay money out: not refused, not paid in full, not settled at what was paid. */
+const STILL_PAYS = ["DRAFT", "SUBMITTED", "VALIDATED", "APPROVED", "PARTIALLY_DISBURSED"];
+
+/**
+ * A return whose payment is asked for keeps its amount until that request is
+ * stopped: the request would go on asking for the old one, and Finance could pay
+ * it. Read once nobody else is asking for it, so the two never cross. It has its
+ * number once it is approved (D1).
+ */
+async function assertNotBeingPaid(client, held) {
+  const requests = require("../../costing/cash_request/cash_request.repo");
+  const source = { kind: "TAX", id: held.tax_declaration_id };
+  await requests.holdSource(client, source);
+  const request = (await requests.requestsForSource(client, source.kind, source.id)).find((r) => STILL_PAYS.includes(r.status));
+  if (!request) return;
+  const which = { cash_request_id: request.cash_request_id };
+  const number = request.doc_number;
+  if (request.status === "PARTIALLY_DISBURSED") throw new AppError("RETURN_BEING_PAID", `This return is being paid with payment request ${number}, and part of it is paid already. Settle that request at what was paid first.`, 409, which);
+  if (number) throw new AppError("RETURN_BEING_PAID", `This return is being paid with payment request ${number}. Reject that request first.`, 409, which);
+  throw new AppError("RETURN_BEING_PAID", "This return is being paid with a payment request that has no number yet. Reject that request first.", 409, which);
 }
 
 /** Compute + persist a declaration (status COMPUTED): one per company, tax and period. */
@@ -129,7 +152,7 @@ const fileDeclaration = (client, opts) => atomically(client, () => workOut(clien
 async function workOut(client, { entityId, kind, periodCode, from, to, dueOn, loseApproval = false, actor = {} }) {
   if (!kind || !periodCode) throw new AppError("MISSING_FIELDS", "kind and period_code are required", 422);
   const before = await repo.holdReturn(client, { entity_id: entityId, kind, period_code: periodCode });
-  assertMayWorkOutAgain(before, loseApproval);
+  await assertMayWorkOutAgain(client, before, loseApproval);
   const filters = { entity_id: entityId, period_code: periodCode, from, to };
   const dataset = await computeDataset(client, kind, filters);
   const amount_due = amountDueFor(kind, dataset);
