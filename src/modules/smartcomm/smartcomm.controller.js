@@ -38,9 +38,9 @@ const diagMeta = (req) => ({ slug: req.tenant && req.tenant.slug, env: req.env |
  * one thread render carries as many references as it has bubbles.
  */
 async function erpAllow(req) {
-  const specs = erp.ALL_MODULES.map((m) => [m, "view"]);
-  const results = await readPermissions(req, specs);
-  return new Set(erp.ALL_MODULES.filter((_, i) => results[i]));
+  const modules = erp.ALL_MODULES;
+  const results = await readPermissions(req, modules.map((m) => [m, "view"]));
+  return new Set(modules.filter((_, i) => results[i]));
 }
 /**
  * Chat and Calls run on the LIVE schema in both modes (owner decision,
@@ -418,6 +418,10 @@ module.exports = {
       term: req.query.q, allow, kinds, limit: req.query.limit,
     }));
     res.json({ data });
+  }),
+
+  erpKinds: asyncHandler(async (req, res) => {
+    res.json({ data: erp.kindsFor(await erpAllow(req)) });
   }),
 
   erpCard: asyncHandler(async (req, res) => {

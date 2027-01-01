@@ -19,8 +19,8 @@ import { errMsg } from "./use-resource";
 
 /** A moment, or a day alone (`YYYY-MM-DD`) for a paper's own date. */
 type When = { at: string };
-/** `by` is null where nobody here is known to have done it. */
-type Done = When & { by: string | null };
+/** `by` is null where nobody here is known to have done it. `system`: the app did, by itself. */
+type Done = When & { by: string | null; system?: boolean };
 
 export type RecordFacts = {
   created: Done | null;
