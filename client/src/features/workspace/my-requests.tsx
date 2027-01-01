@@ -71,7 +71,9 @@ const n = (v: unknown) => (v == null ? 0 : Number(v));
 /* ── Payment › Requests ───────────────────────────────────────────────────── */
 
 function PaymentRequests() {
-  const list = useResource(() => api.myRequests(), []);
+  const url = pageUrl("/payment-requests/mine");
+  const list = useList<api.CashRequest>(url);
+  const mine = useMorePages(url, list.rows, { keyOf: (r) => r.cash_request_id });
   const kpis = useResource(() => api.myRequestKpis(), []);
   const [creating, setCreating] = React.useState(false);
   const [open, setOpen] = React.useState<api.CashRequest | null>(null);
@@ -121,7 +123,7 @@ function PaymentRequests() {
       </div>
       <DataList
         columns={columns}
-        rows={list.data || null}
+        rows={list.rows && mine.rows}
         error={list.error}
         loading={list.loading}
         rowKey={(r) => r.cash_request_id}
@@ -131,6 +133,7 @@ function PaymentRequests() {
           hint: tr("Ask for money for an operations file you work on, or for the office."),
         }}
       />
+      <LoadMore pages={mine} />
       {creating && (
         <CashRequestForm
           port={api.MY_REQUESTS}

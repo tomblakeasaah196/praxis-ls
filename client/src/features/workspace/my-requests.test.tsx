@@ -83,6 +83,17 @@ describe("My Requests: payment", () => {
     spy.mockRestore();
   });
 
+  it("brings the requests past the fiftieth when they are asked for", async () => {
+    const user = userEvent.setup();
+    renderScreen(<MyRequestsPage />, {
+      path: "/workspace/my-requests",
+      routes: { "/payment-requests/mine/kpis": {}, "/payment-requests/mine": registerOf(many(61, (n) => ({ ...MY_REQUEST, cash_request_id: `cr-${n}`, doc_number: `PR-2026-1${n}` }))) },
+    });
+    expect((await screen.findAllByText("PR-2026-1050")).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Load More" }));
+    expect((await screen.findAllByText("PR-2026-1061")).length).toBeGreaterThan(0);
+  });
+
   it("opens the cash advances the person holds on their own sub-tab", async () => {
     renderScreen(<MyRequestsPage />, {
       path: "/workspace/my-requests?view=advances",
