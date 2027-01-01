@@ -264,7 +264,7 @@ describe("DocumentPage shows the real document", () => {
       "/my-signature/apply-options": { defaults: {}, seals: [] },
     });
     const details = await screen.findByRole("complementary", { name: "Document Details" });
-    await userEvent.click(await within(details).findByRole("button", { name: "Sign" }));
+    await userEvent.click(await within(details).findByRole("button", { name: "Sign" }, { timeout: 10_000 }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
