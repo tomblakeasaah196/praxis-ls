@@ -496,20 +496,6 @@ function ChainWindow({
     if (ok) setSteps((xs) => xs.filter((x) => x.key !== s.key));
   }
 
-  async function close() {
-    if (dirty) {
-      const leave = await confirm({
-        title: tr("Close without saving?"),
-        body: tr("The changes you made to this chain are not saved."),
-        confirmLabel: tr("Close Without Saving"),
-        cancelLabel: tr("Keep Editing"),
-        destructive: true,
-      });
-      if (!leave) return;
-    }
-    onClose();
-  }
-
   async function save() {
     if (!chain.workflow_id) return;
     const problems = stepsChanged
@@ -561,14 +547,15 @@ function ChainWindow({
   return (
     <Modal
       open
-      onClose={() => void close()}
+      onClose={onClose}
+      dirty={dirty}
       size="lg"
       title={chainName(chain.name, chain.event_name) || approvalEventName(chain.event_name) || tr("Approval Chain")}
       description={tv("Starts when: {{event}}", { event: eventOf(chain) })}
       footer={
         view === "steps" && canEdit ? (
           <>
-            <Button variant="outline" onClick={() => void close()} disabled={busy}>
+            <Button variant="outline" onClick={onClose} disabled={busy}>
               {tr("Cancel")}
             </Button>
             <Button onClick={() => void save()} loading={busy} disabled={!dirty || incomplete || busy || !name.trim()}>

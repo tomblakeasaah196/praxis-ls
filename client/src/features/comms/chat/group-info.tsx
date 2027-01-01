@@ -459,6 +459,7 @@ export function GroupInfoDialog({
             </h3>
             {list.length > 6 && (
               <Input
+                type="search"
                 aria-label={tr("Search Members")}
                 placeholder={tr("Search members…")}
                 value={q}

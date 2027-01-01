@@ -407,12 +407,28 @@ describe("§5.8 criterion 8 — scan logging, new IP and anomaly", () => {
   });
 });
 
-describe("§3.14 — the page answers in the reader's language, and defaults to FR", () => {
-  test("no ?lang means French, because this is a Cameroonian product", async () => {
+describe("SIG-24: the page answers in the reader's language, else the paper's, else English", () => {
+  const rule = require("../../src/modules/vault/signature_request/signature_request.language");
+
+  test("no ?lang means the language the paper was sent to sign in", async () => {
     withLiveDoc(fixtures.FINAL_INVOICE);
+    const asked = jest.spyOn(rule, "languageFor").mockResolvedValue("fr");
+    const sig = makeSignature();
     const out = await service.resolve(makeClient(), { code: CODE });
+    expect(asked).toHaveBeenCalledWith(expect.anything(), { docType: sig.doc_type, entityRef: sig.entity_ref });
     expect(out.language).toBe("fr");
     expect(out.verdicts[0].label).toBe("Contenu");
+    // What the reader chose is never asked about.
+    asked.mockClear();
+    expect((await service.resolve(makeClient(), { code: CODE, lang: "en" })).language).toBe("en");
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  test("nobody chose, or it cannot be read: English, never French", async () => {
+    withLiveDoc(fixtures.FINAL_INVOICE);
+    expect((await service.resolve(makeClient(), { code: CODE })).language).toBe("en");
+    jest.spyOn(rule, "languageFor").mockRejectedValue(new Error("connection reset"));
+    expect((await service.resolve(makeClient(), { code: CODE })).language).toBe("en");
   });
 
   test("?lang=en switches every server-rendered string", async () => {

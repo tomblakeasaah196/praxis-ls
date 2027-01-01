@@ -26,7 +26,8 @@
  *    correct amount.
  *
  * ── Language ───────────────────────────────────────────────────────────────
- * FR by default, EN on `?lang=en` (§3.14). Deliberately NOT the staff app's
+ * `?lang=` when the reader chose one, else the paper's own, which the API
+ * answers with, else English (owner, 31/12/2026). Deliberately NOT the staff app's
  * i18n: that resolves from `localStorage["praxis.lang"]`, which is the
  * OPERATOR's preference on the operator's machine and has nothing to do with
  * the stranger reading this page. The API resolves the language and returns
@@ -451,7 +452,11 @@ export function VerifyPage() {
   const [query, setQuery] = useSearchParams();
   // A company allowed one language (LAN-03) answers in it, whatever the link says.
   const { only, known } = useOnlyLanguage();
-  const lang: Lang = only || (query.get("lang") === "en" ? "en" : "fr");
+  const said = query.get("lang");
+  const chosen: Lang | null = only || (said === "en" || said === "fr" ? said : null);
+  const [answer, setAnswer] = React.useState<Answer | null>(null);
+  // Nobody chose one: the paper's own, which its answer comes in, and English until then.
+  const lang: Lang = chosen || (answer?.language === "fr" ? "fr" : "en");
   // The printed URL from a sandbox-signed document carries `?e=sandbox`
   // (services/signatures/tokens.js). A primitive kept in a variable rather
   // than read straight off `query` inside the fetch effect, so the deps array
@@ -460,7 +465,6 @@ export function VerifyPage() {
   const c = COPY[lang];
 
   const [code, setCode] = React.useState(routeCode || "");
-  const [answer, setAnswer] = React.useState<Answer | null>(null);
   const copy = answer?.kind === "mail_copy" ? answer : null;
   const conversation = answer?.kind === "CONVERSATION" ? answer : null;
   // Only an answer with no `kind` is a signature. One this page has never heard
@@ -486,7 +490,7 @@ export function VerifyPage() {
     setBusy(true);
     setMissing(false);
     const params = new URLSearchParams({
-      lang,
+      ...(chosen ? { lang: chosen } : {}),
       // The QR lands on /v/:code; a typed code arrives through the form. The
       // distinction is worth logging: a document checked at a border post and
       // one read down a phone line are different stories.
@@ -511,7 +515,7 @@ export function VerifyPage() {
     return () => {
       cancelled = true;
     };
-  }, [known, code, lang, routeCode, envParam]);
+  }, [known, code, chosen, routeCode, envParam]);
 
   const toggleLang = () => {
     const next = new URLSearchParams(query);

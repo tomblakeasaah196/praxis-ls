@@ -192,6 +192,43 @@ describe("the routes", () => {
     }
   });
 
+  test("a staff paper opens and downloads with the right that accepts it, and with no other", async () => {
+    const guard = require("../../src/middleware/rbac");
+    const asked = [];
+    let papersRoutes;
+    jest.isolateModules(() => {
+      jest.doMock("../../src/middleware/rbac", () => ({ ...guard, requirePermission: (mod, action) => Object.assign((_q, _s, next) => next(), { asks: `${mod} ${action}` }) }));
+      papersRoutes = require("../../src/modules/master/employees/employees.routes").router.stack.filter((l) => l.route);
+    });
+    jest.dontMock("../../src/middleware/rbac");
+    for (const path of ["/:id/documents/:documentId/preview", "/:id/documents/:documentId/download", "/:id/documents/:documentId/review"]) {
+      const found = papersRoutes.find((l) => l.route.path === path);
+      asked.push(found && found.route.stack.map((s) => s.handle.asks).filter(Boolean).join());
+    }
+    expect(asked).toEqual(["MOD-02 edit", "MOD-02 edit", "MOD-02 edit"]);
+  });
+
+  test("opening a staff paper reads that person's file, and is noted on it", async () => {
+    const controller = require("../../src/modules/master/employees/employees.controller");
+    repo.document.mockResolvedValue({ document_id: DOC, employee_id: ID, vault_id: "v-1" });
+    const call = async (handler, params, query = {}) => {
+      const res = { setHeader: jest.fn(), send: jest.fn(), json: jest.fn() };
+      let refused = null;
+      await handler({ user: { user_id: "u-hr" }, params, query, tenantDb: (fn) => fn({}), identityDb: async () => [] }, res, (e) => { refused = e; });
+      return { res, refused };
+    };
+    const got = await call(controller.paperDownload, { id: ID, documentId: DOC }, { as: "download" });
+    expect(got.res.send).toHaveBeenCalledWith(Buffer.from("%PDF"));
+    expect(vault.recordAccess).toHaveBeenCalledWith(expect.anything(), { docId: "v-1", userId: "u-hr", action: "DOWNLOADED" });
+    vault.recordAccess.mockClear();
+    for (const handler of [controller.paperDownload, controller.paperPreview]) {
+      const { refused, res } = await call(handler, { id: OTHER, documentId: DOC });
+      expect(refused).toMatchObject({ code: "NOT_FOUND" });
+      expect(res.send).not.toHaveBeenCalled();
+    }
+    expect(vault.recordAccess).not.toHaveBeenCalled();
+  });
+
   test("the employee comes from the session, never from the request", async () => {
     const controller = require("../../src/modules/master/employees/employees.controller");
     const spy = jest.spyOn(self, "mine").mockResolvedValue({ documents: [], requests: [], types: [] });

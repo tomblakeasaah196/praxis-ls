@@ -87,6 +87,7 @@ describe("sending the contract to sign", () => {
       jest.spyOn(require("../../src/modules/mail/mail/send-from"), "choices").mockResolvedValue({ mailboxes: [], company: "hr@example.test", selected: null });
       await expect(sending.sendOptions({}, "c1")).resolves.toEqual({
         external_signing: true,
+        offers: "NONE",
         subject: "Contrat de travail // À signer",
         from: { mailboxes: [], company: "hr@example.test", selected: null },
         conversation: null,

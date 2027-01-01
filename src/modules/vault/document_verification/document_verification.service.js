@@ -76,14 +76,25 @@ const notFound = () =>
 const VIA = new Map([["QR", "QR"], ["CODE", "CODE"]]);
 const viaOf = (v) => VIA.get(String(v || "").toUpperCase()) || "QR";
 
+/** English unless French is asked for: never French because nobody chose (owner, 31/12/2026). */
+const langOf = (v) => (String(v || "").toLowerCase().startsWith("fr") ? "fr" : "en");
+
 /**
- * FR by default, not EN.
- *
- * This is a Cameroonian product and the counterparty reading this page is more
- * often francophone than not (§3.14). The visitor's own `?lang=` wins, because
- * they are the one reading it.
+ * The language the page answers in. The visitor's own `?lang=` wins, because
+ * they are the one reading it. A code printed on a paper says no language, and
+ * then it is the paper's, by the rule its signature was asked under
+ * (signature_request.language): the company's limit, the paper's own language,
+ * the client's, then English.
  */
-const langOf = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr");
+async function readIn(client, sig, asked) {
+  if (asked) return langOf(asked);
+  try {
+    return await require("../signature_request/signature_request.language").languageFor(client, { docType: sig.doc_type, entityRef: sig.entity_ref });
+  } catch (err) {
+    logger.warn({ err, signature_id: sig.signature_id }, "[verify] the language of the paper could not be read; the page answers in English");
+    return langOf(null);
+  }
+}
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
 
@@ -355,9 +366,7 @@ async function resolveConversation(client, { code, language, env }) {
  * holding a PDF printed before the revocation must be told plainly that it was
  * withdrawn, not left to conclude the link is merely broken.
  */
-async function resolve(client, { code, via = "QR", ip = null, userAgent = null, referrer = null, lang = "fr", env = "live" }) {
-  const language = langOf(lang);
-
+async function resolve(client, { code, via = "QR", ip = null, userAgent = null, referrer = null, lang = null, env = "live" }) {
   // Shape first, so junk costs no database round-trip — and so a malformed code
   // and a well-formed unknown one leave by the same door.
   if (!tokens.isValidCode(code)) throw notFound();
@@ -366,6 +375,7 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
     // The two other things a printed code can open: a certified copy of emails
     // (live only: mail has no test environment), and a certified conversation.
     const copy = env === "live" ? await mailCopy.find(client, tokens.normaliseCode(code)) : null;
+    const language = langOf(lang);
     if (copy) {
       return mailCopy.view(client, copy, {
         lang: language, via: viaOf(via), ip, issuer: await repo.legalBlock(client).catch(() => null),
@@ -373,6 +383,8 @@ async function resolve(client, { code, via = "QR", ip = null, userAgent = null, 
     }
     return resolveConversation(client, { code: tokens.normaliseCode(code), language, env });
   }
+
+  const language = await readIn(client, sig, lang);
 
   // ── The one live read on this page, and it is not the summary ───────────
   let liveDoc = null;
