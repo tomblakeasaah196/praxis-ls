@@ -48,7 +48,7 @@ describe("Attach Record", () => {
   it("searches them all, or the one chosen, and says what each record is", async () => {
     const user = userEvent.setup();
     show();
-    await user.type(screen.getByRole("textbox", { name: "Search records" }), "exam");
+    await user.type(screen.getByRole("searchbox", { name: "Search records" }), "exam");
     const found = await screen.findByRole("button", { name: /Draft costing for Example Imports/ });
     expect(found).toHaveTextContent("Costing · Example Imports · Draft");
     expect(asked.at(-1)).not.toContain("kinds=");

@@ -168,7 +168,7 @@ export function AskToReadDialog({ doc, fileId, page, onClose, onAsked }: {
                     options={[{ value: "", label: who.data.all ? tr("Everyone") : tr("My Team") }, ...who.data.departments.map((d) => ({ value: d.scope_id, label: d.name }))]}
                   />
                 )}
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search a name or a job")} aria-label={tr("Search a name or a job")} className="min-w-40 flex-1" />
+                <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search a name or a job")} aria-label={tr("Search a name or a job")} className="min-w-40 flex-1" />
               </div>
               <div className="rounded-lg border">
                 <Checkbox

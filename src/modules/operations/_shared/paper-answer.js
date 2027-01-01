@@ -29,15 +29,6 @@ const refusalJoin = ({ prefix, alias, since = `${alias}.issued_at`, waits = `${a
 const REFUSAL_COLUMN = `CASE WHEN n.at IS NULL THEN NULL
               ELSE jsonb_build_object('reason', n.reason, 'name', n.name, 'at', n.at) END AS client_refusal`;
 
-/** Whom to tell of the client's answer: whoever asked them to sign, and whoever sent the paper. */
-const askedBy = async (client, { prefix, id, requestId }) =>
-  (await client.query(
-    `SELECT r.created_by AS user_id FROM signature_request r WHERE r.request_id = $1
-      UNION
-     SELECT t.sent_by FROM ${prefix} t WHERE t.${prefix}_id = $2 AND t.sent_by IS NOT NULL`,
-    [requestId, id],
-  )).rows.map((r) => r.user_id);
-
 /** Has this refusal been told already? An event may be handed over twice. */
 const refusalTold = async (client, { entityRef, eventKey, requestId }) =>
   Boolean((await client.query(
@@ -45,12 +36,18 @@ const refusalTold = async (client, { entityRef, eventKey, requestId }) =>
     [eventKey, entityRef, requestId],
   )).rows[0]);
 
-/** The client's answer, to each of `people`. Their open page reads itself again. */
+/**
+ * The client's answer, to each of `people`. Their open page reads itself again.
+ *
+ * "Client activity", like a client's message or payment: somebody is waiting for
+ * it, so its email is on until the reader turns it off (SIG-25). Filed under
+ * Operations it only rang the bell.
+ */
 async function tell(client, { people, entityRef, url, requestId, ...said }) {
   const { notify } = require("../../notification/notification.service");
   for (const userId of people) {
     await notify(client, {
-      userId, ...said, entityRef, url,
+      userId, ...said, entityRef, url, category: "clients",
       dedupeKey: `${said.eventTypeKey}:${requestId}:${userId}`,
       ctx: { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
     });
@@ -58,4 +55,4 @@ async function tell(client, { people, entityRef, url, requestId, ...said }) {
   return { told: people.length };
 }
 
-module.exports = { refusalJoin, REFUSAL_COLUMN, askedBy, refusalTold, tell };
+module.exports = { refusalJoin, REFUSAL_COLUMN, refusalTold, tell };

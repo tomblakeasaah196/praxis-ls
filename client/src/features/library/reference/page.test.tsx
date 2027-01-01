@@ -270,7 +270,7 @@ describe("Ask to Read", () => {
     const send = vi.spyOn(readingAsksApi, "ask").mockResolvedValue({ request_id: "r-9", asked: 2, already: 0 });
     await userEvent.click(box.getByRole("button", { name: "Ask to Read" }));
     expect(box.getByText("Choose who should read it.")).toBeInTheDocument();
-    await userEvent.type(box.getByRole("textbox", { name: "Search a name or a job" }), "declarant");
+    await userEvent.type(box.getByRole("searchbox", { name: "Search a name or a job" }), "declarant");
     await userEvent.click(box.getByRole("checkbox", { name: "Everyone Found (2)" }));
     await userEvent.click(box.getByRole("radio", { name: "Some Pages" }));
     const [from, to] = [box.getByLabelText("From Page"), box.getByLabelText("To Page")];

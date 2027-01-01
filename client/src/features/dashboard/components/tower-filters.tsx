@@ -527,6 +527,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
       <Dialog
         open={sheetOpen}
         onClose={closeSheet}
+        dirty={false}
         title={tr("Filters")}
         description={
           appliedCount

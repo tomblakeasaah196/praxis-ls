@@ -13,7 +13,6 @@ import { focusFirstInvalid } from "@/lib/focus-first-invalid";
 import { currentLocale, tr, tv } from "@/lib/i18n";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { errMsg } from "@/lib/use-resource";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import * as api from "@/lib/operations-api";
 import { shareBeside, stageCode, stageName } from "./milestone-words";
 
@@ -58,7 +57,6 @@ export function StageForm({
   const formRef = React.useRef<HTMLFormElement>(null);
   const was = React.useRef({ mine, other, owner, share, visible }).current;
   const dirty = extraDirty || mine !== was.mine || other !== was.other || owner !== was.owner || share !== was.share || visible !== was.visible;
-  const [close, closeDialog] = useCloseGuard(dirty, onClose);
 
   // Every other stage keeps at least one percent.
   const most = 100 - others;
@@ -88,7 +86,7 @@ export function StageForm({
   }
 
   return (
-    <Dialog open onClose={close} title={title} description={description}>
+    <Dialog open onClose={onClose} dirty={dirty} title={title} description={description}>
       <form ref={formRef} className="space-y-4" onSubmit={submit} noValidate>
         <Field
           label={french ? tr("Name (French)") : tr("Name (English)")}
@@ -132,9 +130,8 @@ export function StageForm({
         <Checkbox checked={visible} onCheckedChange={setVisible} label={tr("Show this stage to the client")} />
         {extra}
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} onCancel={close} saveLabel={saveLabel} />
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={saveLabel} />
       </form>
-      {closeDialog}
     </Dialog>
   );
 }
