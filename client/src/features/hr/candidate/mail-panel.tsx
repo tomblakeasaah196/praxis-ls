@@ -53,7 +53,7 @@ export function EmailStarter({
   const templates = useResource(() => api.listTemplates(), []);
   const [key, setKey] = React.useState(initialKey);
   const { only } = useFamilyLanguage("STAFF");
-  const [picked, setLanguage] = React.useState<"en" | "fr">("en");
+  const [picked, setLanguage] = React.useState<"en" | "fr">(candidate.applied_language === "fr" ? "fr" : "en");
   const language = only ?? picked;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);

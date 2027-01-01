@@ -100,7 +100,11 @@ async function audience(client, { clientId }) {
      )
      SELECT e.subject_email AS email, e.access_scope AS scope, e.created_at AS granted_at,
             u.portal_user_id, u.full_name,
-            s.language, s.email_off, s.push_off,
+            COALESCE(s.language, (
+              SELECT k.language FROM client_contact k
+               WHERE k.client_id = e.client_id AND lower(k.email::text) = lower(e.subject_email::text) AND k.is_active IS NOT FALSE AND k.language IS NOT NULL
+               ORDER BY k.is_primary DESC LIMIT 1)) AS language,
+            s.email_off, s.push_off,
             (SELECT count(*) FROM portal_push_subscription ps
               WHERE ps.portal_user_id = u.portal_user_id)::int AS devices
        FROM effective e
@@ -357,7 +361,11 @@ async function reachList(client, { clientId }) {
      )
      SELECT e.subject_email::text AS email, e.access_scope AS scope, e.created_at AS granted_at, e.expires_at,
             u.portal_user_id, u.full_name, u.status, u.last_login_at,
-            s.language, s.email_off, s.push_off
+            COALESCE(s.language, (
+              SELECT k.language FROM client_contact k
+               WHERE k.client_id = e.client_id AND lower(k.email::text) = lower(e.subject_email::text) AND k.is_active IS NOT FALSE AND k.language IS NOT NULL
+               ORDER BY k.is_primary DESC LIMIT 1)) AS language,
+            s.email_off, s.push_off
        FROM effective e
        LEFT JOIN portal_user u ON u.email = e.subject_email
        LEFT JOIN portal_notify_setting s ON s.client_id = e.client_id AND s.subject_email = e.subject_email

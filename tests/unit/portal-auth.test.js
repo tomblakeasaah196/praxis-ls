@@ -59,6 +59,11 @@ let mockAccessGrant = { allowed: false, grant: null };
 let mockMailFails = false;
 /** What the portal knows of the reader's language; null when it knows nothing. */
 let mockLanguage = null;
+/* What is held for the person (theirs, else their company's) is read by outside-language.test.js, on a real database. */
+jest.mock("../../src/shared/notifications/mail/outside-language", () => ({
+  ...jest.requireActual("../../src/shared/notifications/mail/outside-language"),
+  heldForOne: async () => mockLanguage,
+}));
 
 const mockCalls = {
   bumpFailed: [],
@@ -158,7 +163,6 @@ jest.mock("../../src/modules/portal_auth/portal_auth.repo", () => ({
     mockCalls.markInviteUsed.push(inviteId);
   },
   inviteStatus: async () => ({ pending: false }),
-  languageOf: async () => mockLanguage,
   // 14150 — a password set by staff, a reset and a disable end every
   // remembered device. The trusted-session behaviour itself is covered in
   // portal-sessions.test.js; here it only has to exist.
@@ -575,7 +579,7 @@ describe("portal auth (TC-C10)", () => {
       }
     });
 
-    it("writes in the reader's language: the page they asked from, then the one they are written to in", async () => {
+    it("writes in the reader's language: the page they asked from, then the one they are written to in, else English", async () => {
       mockLanguage = "en";
       await svc.requestReset(client, { email: "client@acme.example", language: "fr" });
       await svc.requestReset(client, { email: "client@acme.example" });
@@ -583,7 +587,7 @@ describe("portal auth (TC-C10)", () => {
       await svc.requestReset(client, { email: "client@acme.example", language: "de" });
       mockLanguage = null;
       await svc.requestReset(client, { email: "client@acme.example" });
-      expect(mockCalls.mail.map((m) => m.language)).toEqual(["fr", "en", "en", "fr"]);
+      expect(mockCalls.mail.map((m) => m.language)).toEqual(["fr", "en", "en", "en"]);
       expect(mockCalls.mail[0].text).toContain("Bonjour Ada,");
       expect(mockCalls.mail[0].subject).toBe("Réinitialisez le mot de passe de votre portail");
     });

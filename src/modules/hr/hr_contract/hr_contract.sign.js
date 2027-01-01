@@ -91,7 +91,7 @@ async function completeIfBoth(client, id, actor) {
 
 /** The email that carries the signed copy, in the contract's language. */
 function signedCopyEmail({ name, company, language, number = null, signedOn = null, brand = null }) {
-  const lang = language === "en" ? "en" : "fr";
+  const lang = language === "fr" ? "fr" : "en";
   const en = lang === "en";
   const first = firstNameOf(name);
   const look = brand || {};
@@ -154,7 +154,7 @@ async function fileSigned(client, id, { actor = {}, origin = null } = {}) {
   if (!person || !person.email) return { doc_id: out.doc_id, filed: true, emailed: false };
   const { buffer } = await vault.fetchBytes(client, out.doc_id);
   const only = await require("../../../services/documents/paper-language").fixed(client, DOC_TYPE, row.language);
-  const language = String(only || row.language || "fr").startsWith("en") ? "en" : "fr";
+  const language = require("../../../shared/notifications/mail/outside-language").outsideLanguage(only, row.language);
   const mail = signedCopyEmail({
     name: person.full_name, company: person.legal_name || "", language, number: row.doc_number || null, signedOn: row.signed_on || null,
     brand: await mailBrand(client),

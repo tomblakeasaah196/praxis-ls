@@ -80,6 +80,11 @@ services/mail-layout.js   the letterhead, and the plain-text half
 `tests/unit/alert-mail-words.test.js` reads the source for every `eventTypeKey` that can reach a
 person and fails when one has no words, so step 1 cannot be forgotten.
 
+**An alert names a paper by what it is and its number, and says it once** (APP-55): the name comes from
+`record-label.js`, which says the client while the paper has no number, and never the start of its id. The
+line under the title does not repeat it. An alert written before that is put right as it is read
+(`plain-line.js`). `tests/unit/alert-names-the-paper.test.js` checks every event of the registry.
+
 | Test | Holds |
 |---|---|
 | `alert-mail-words` | every event has words, in both languages, that read well |
@@ -156,7 +161,7 @@ never say different things. The company's look comes from `mailBrand(client)`.
 
 | Email | Written in | Its reader's language is |
 |---|---|---|
-| Everything the client portal says | `modules/portal/portal_notify.service.js` | their portal choice, then their company's |
+| Everything the client portal says | `modules/portal/portal_notify.service.js` | whoever reads it (below) |
 | Portal code, invitation, new password | `modules/portal_auth/portal_auth.service.js` | the page they asked from, then as above |
 | Account invitation, new password, address changed | `modules/security/app_user/app_user.service.js` | the person's (§4) |
 | Your signature was changed | `modules/vault/my_signature/my_signature.service.js` | the person's (§4) |
@@ -164,10 +169,17 @@ never say different things. The company's look comes from `mailBrand(client)`.
 | Payslip | `modules/hr/payroll/payslip.mail.js` | the employment contract's |
 | Papers asked for, or refused | `modules/master/employees/employees.papers.service.js` | the employment contract's |
 | Signed contract copy | `modules/hr/hr_contract/hr_contract.sign.js` | the contract's |
-| Job alerts, and "we received your application" | `jobs/handlers/careers-alerts.js`, `modules/hr/candidate/candidate.receipt.js` | the one they chose on the careers page |
-| A message from the website: to the desk, and the acknowledgement | `modules/sales/public_intake/enquiry-mail.service.js` | the company's; the page the visitor wrote from |
+| Papers asked of a client or a supplier | `modules/vault/compliance_flag/compliance_request.service.js` | whoever reads it (below); a reminder is in the request's |
+| Job alerts, and "we received your application" | `jobs/handlers/careers-alerts.js`, `modules/hr/candidate/candidate.receipt.js` | the one they chose on the careers page, else English |
+| A message from the website: to the desk, and the acknowledgement | `modules/sales/public_intake/enquiry-mail.service.js` | the company's; the page the visitor wrote from, else English |
 | A document sent on its own | `modules/documents/template/template.service.js` | the document's |
 | The mail server test | `modules/smartcomm/smartcomm.config.service.js` | the company's |
+
+**Somebody outside is written to in their own language, else their company's, else English**
+(`shared/notifications/mail/outside-language.js`): what they chose in the portal, what their contact says,
+what the client's or supplier's file says. Never the language the forwarder works in: an English client was
+invited to the portal in French on 1 January 2027. `tests/integration/outside-language.test.js` lists every
+such email, and fails when a new send point is in none of its lists.
 
 Three rules hold for all of them:
 

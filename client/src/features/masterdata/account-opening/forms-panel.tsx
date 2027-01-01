@@ -129,9 +129,7 @@ function CompanyFormPanel({
   );
   // One language for the company's business papers: nothing to pick (LAN-01).
   const { only } = usePaperLanguage("ACCOUNT_OPENING");
-  const [picked, setLanguage] = React.useState<api.FormLanguage>(
-    (api.FORM_LANGUAGES as string[]).includes(form.default_language || "") ? (form.default_language as api.FormLanguage) : "en",
-  );
+  const [picked, setLanguage] = React.useState<api.FormLanguage>("en");
   const language = only ?? picked;
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);

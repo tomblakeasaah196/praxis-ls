@@ -406,12 +406,11 @@ describe("a reply from the team", () => {
     const db = (allowed) => {
       mockRows = [
         [/live\.site_switches/, { rows: [{ allowed_languages: allowed }] }],
-        [/portal_notify_setting/, { rows: [{ email: PAUL.email, language: "fr" }] }],
-        [/client_master/, { rows: [{ preferred_language: "en" }] }],
+        [/portal_notify_setting/, { rows: [{ email: "", company: "en" }, { email: PAUL.email, chosen: "fr", company: "en" }] }],
       ];
       return conn();
     };
-    const both = await languages(db(["en", "fr"]), { clientId: CLIENT });
+    const both = await languages(db(["en", "fr"]), { clientId: CLIENT, emails: [PAUL.email] });
     expect([both(PAUL.email), both(MARIE.email)]).toEqual(["fr", "en"]);
     const one = await languages(db(["fr"]), { clientId: CLIENT });
     expect([one(PAUL.email), one(MARIE.email)]).toEqual(["fr", "fr"]);
