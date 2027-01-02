@@ -29,7 +29,7 @@ se trouvent sur la page [Praxis AI](/ai) (« IA Praxis »).
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Viewing** (« Écran ») | L'écran où vous êtes. Il est envoyé avec votre question : *ceci* et *ces* désignent alors ce que vous regardez. La [tour de contrôle](#ct-overview) s'appelle ici Dashboard (« Tableau de bord »). Appuyez sur la croix à côté pour poser la question sans lui |
+| **Viewing** (« Écran ») | L'écran où vous êtes. Il est envoyé avec votre question : *ceci* et *ces* désignent alors ce que vous regardez. Quand Praxis est en anglais, la [tour de contrôle](#ct-overview) s'appelle ici Dashboard. Appuyez sur la croix à côté pour poser la question sans lui |
 | Les suggestions | Des questions souvent posées sur ce type d'écran. Appuyez sur l'une d'elles pour la poser |
 | **Ask Praxis anything…** (« Posez votre question à Praxis… ») | Le champ où vous tapez votre question |
 | L'espace et le mode de réponse | Le domaine où Praxis cherche d'abord, ici **Billing** (« Facturation »), et **Ask** (« Demander »), **Draft** (« Rédiger »), **Analyse** (« Analyser ») ou **Act** (« Agir ») : voir [Choisir ce que fait Praxis](#ai-modes). Sur un téléphone, le mode est un seul bouton : appuyez dessus pour en changer |
