@@ -429,7 +429,7 @@ Count with the box open and nobody taking from it. Do it in front of a witness w
    the books**: *5 000 given to the driver, receipt not filed yet*.
 5. Press **Record This Count**.
 
-Praxis then says whether it agrees: *Count recorded and it agrees with the ledger*, or **Over by** or *Short by* an
+Praxis then says whether it agrees: *Count recorded and it agrees with the ledger*, or *Over by* or *Short by* an
 amount. The count is in **Counts**, as a draft. The custodian now has to attest it.
 
 If there is a difference, look for its reason before anything else: a receipt nobody recorded, a payment made twice, a
@@ -515,18 +515,18 @@ The first question of the form is what kind of credit it is. Take the word of yo
 
 | Kind | In one sentence |
 |---|---|
-| **Term Loan** | An amount received once and repaid in several payments, over months or years |
-| **Bridge Loan** | A short loan, until other money that is certain arrives |
-| **Spot Credit** | A short loan for one precise need, repaid at once at the end |
-| **Customs Duty Advance** | The bank pays the customs duties of a file, and you repay when the client pays |
-| **Invoice Advance** | The bank gives now a part of an invoice your client pays later |
-| **Bill Discounting** | The bank buys a bill your client signed, before its date, and keeps its interest at once |
-| **Credit Line** | An amount kept ready, from which you draw when you need it |
-| **Overdraft** | The bank account may go below zero, down to a limit |
-| **Leasing** | The lessor buys the thing, you pay a rent and can buy it at the end |
-| **Bank Guarantee** | The bank promises to pay for you. For customs, a tender or a contract |
-| **Other Bank Credit** | Any other credit from a bank |
-| **Private Loan** | Money from a person or a company that is not a bank: a director, a shareholder, a company of the group, a savings group |
+| Term Loan | An amount received once and repaid in several payments, over months or years |
+| Bridge Loan | A short loan, until other money that is certain arrives |
+| Spot Credit | A short loan for one precise need, repaid at once at the end |
+| Customs Duty Advance | The bank pays the customs duties of a file, and you repay when the client pays |
+| Invoice Advance | The bank gives now a part of an invoice your client pays later |
+| Bill Discounting | The bank buys a bill your client signed, before its date, and keeps its interest at once |
+| Credit Line | An amount kept ready, from which you draw when you need it |
+| Overdraft | The bank account may go below zero, down to a limit |
+| Leasing | The lessor buys the thing, you pay a rent and can buy it at the end |
+| Bank Guarantee | The bank promises to pay for you. For customs, a tender or a contract |
+| Other Bank Credit | Any other credit from a bank |
+| Private Loan | Money from a person or a company that is not a bank: a director, a shareholder, a company of the group, a savings group |
 
 ### Record a Loan {#tre-loan-new needs="MOD-53 create"}
 
