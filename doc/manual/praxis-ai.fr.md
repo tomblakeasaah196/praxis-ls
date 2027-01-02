@@ -29,7 +29,7 @@ se trouvent sur la page [Praxis AI](/ai) (« IA Praxis »).
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Viewing** (« Écran ») | L'écran où vous êtes. Il est envoyé avec votre question : *ceci* et *ces* désignent alors ce que vous regardez. Appuyez sur la croix à côté pour poser la question sans lui |
+| **Viewing** (« Écran ») | L'écran où vous êtes. Il est envoyé avec votre question : *ceci* et *ces* désignent alors ce que vous regardez. Quand Praxis est en anglais, la [tour de contrôle](#ct-overview) s'appelle ici Dashboard. Appuyez sur la croix à côté pour poser la question sans lui |
 | Les suggestions | Des questions souvent posées sur ce type d'écran. Appuyez sur l'une d'elles pour la poser |
 | **Ask Praxis anything…** (« Posez votre question à Praxis… ») | Le champ où vous tapez votre question |
 | L'espace et le mode de réponse | Le domaine où Praxis cherche d'abord, ici **Billing** (« Facturation »), et **Ask** (« Demander »), **Draft** (« Rédiger »), **Analyse** (« Analyser ») ou **Act** (« Agir ») : voir [Choisir ce que fait Praxis](#ai-modes). Sur un téléphone, le mode est un seul bouton : appuyez dessus pour en changer |
@@ -40,7 +40,8 @@ Sur un ordinateur, tirez le bord gauche du panneau pour l'élargir.
 
 ### Ouvrir le panneau {#ai-drawer-open}
 
-1. Sur un ordinateur, appuyez sur **Praxis AI** (« IA Praxis ») dans la barre à gauche de l'écran.
+1. Sur un ordinateur, appuyez sur **Praxis AI** (« IA Praxis ») dans la barre à gauche de l'écran. La barre montre des images sans
+   mots : pointez-en une pour lire son nom.
    Sur un téléphone, appuyez sur **Quick actions** (« Actions rapides »), le bouton rond au-dessus de la barre, puis sur **Praxis AI**.
 2. Vous pouvez aussi appuyer sur `Ctrl` `K` (`⌘` `K` sur Mac) et taper votre question. Quand ce que vous
    tapez est une question, **Ask Praxis AI about** (« Demander à l'IA Praxis ») vient en premier dans la liste :
@@ -127,7 +128,7 @@ Praxis n'a pas besoin du bon mode pour répondre, mais le bon mode donne à la r
 
 ### Lire une réponse {#ai-read-answer}
 
-Une réponse qui s'appuie sur des chiffres s'ouvre sur sa page **Overview** (« Vue d'ensemble ») : la réponse écrite, une rangée de
+Chaque réponse dit d'où viennent ses chiffres, pour que vous puissiez les vérifier. Une réponse qui s'appuie sur des chiffres s'ouvre sur sa page **Overview** (« Vue d'ensemble ») : la réponse écrite, une rangée de
 chiffres clés, un graphique et des boutons pour ouvrir les écrans qu'elle a lus. Sa page **Table** (« Tableau »)
 contient les lignes qui sont derrière.
 
@@ -161,6 +162,8 @@ celles d'une réponse plus ancienne apparaissent quand vous pointez la réponse.
 [Vidéo : lire une réponse](video:pa2-the-praxis-ai-page@01:08)
 
 ### Gérer vos conversations {#ai-manage}
+
+Renommez une discussion avec l'assistant, gardez-la en haut de la liste, rangez-la ou supprimez-la.
 
 1. Sur un ordinateur, ouvrez la page [Praxis AI](/ai), pointez une conversation dans la liste et appuyez sur les trois
    points au bout de sa ligne.
@@ -210,7 +213,9 @@ document ») et **Open the tables** (« Ouvrir les tableaux ») sous une répons
    **Canvas**, à droite. Si c'est **Table** qui s'affiche, appuyez sur **Canvas**. Le panneau ouvert à côté d'un autre
    écran n'a pas cet onglet : appuyez-y d'abord sur **Open full page** (« Ouvrir en pleine page »).
    ![Un brouillon ouvert comme document](shot:ai-canvas)
-3. Lisez-le. Pour le modifier, demandez-le dans la conversation : `Rendez-le plus court`, ou `Rédigez-le en anglais`.
+3. Lisez-le. Vous ne pouvez pas écrire dans le brouillon lui-même. Pour le modifier, demandez-le dans la conversation :
+   `Rendez-le plus court`, ou `Rédigez-le en anglais`. Pour changer un mot, vous pouvez aussi le télécharger en **Word**
+   et le corriger dans ce fichier.
 4. Appuyez sur **Copy** (« Copier ») pour le coller dans un e-mail, ou appuyez sur **Download** (« Télécharger ») et choisissez **Word** ou
    **PDF**. Dans les deux cas, c'est un rapport aux couleurs de votre entreprise : votre en-tête, un titre,
    un numéro de référence, la date, pour qui et par qui il a été préparé, et les numéros de page. Quand la
@@ -247,11 +252,25 @@ permissions, et elle est enregistrée sous votre nom.
    rouge sous son champ, la carte indique **Fix the marked fields** (« Corrigez les champs signalés »), et **Confirm** reste inactif tant
    qu'elle n'est pas corrigée. Si Praxis a rempli une valeur qui ne sera pas acceptée, la carte la signale
    dès son ouverture.
+   La carte ne vous prévient pas d'un jour déjà passé : relisez les dates.
 4. Si la carte a des lignes, par exemple celles d'une facture, appuyez sur **Add a Line** (« Ajouter une ligne ») pour en
    ajouter une.
-5. Appuyez sur **Confirm**. La carte disparaît, une ligne verte indique que la modification est faite, et Praxis vous dit
+5. Appuyez sur **Confirm**. La carte disparaît, une ligne avec une coche indique que la modification est faite, et Praxis vous dit
    ce qu'il a fait. Quand votre demande a une étape suivante, une autre carte suit : rien n'y est enregistré avant que
    vous la confirmiez aussi.
+
+La carte montre tous les champs possibles, et seuls ceux qui sont marqués obligatoires doivent être remplis. Pour une
+tâche, laissez ceux-ci vides si vous n'en avez pas besoin :
+
+| Champ | Ce que c'est |
+|---|---|
+| Dossier | Le dossier d'opérations dont parle la tâche |
+| Entity Type, Entity (« Type de fiche », « Fiche concernée ») | Le genre de fiche dont parle la tâche, par exemple une facture, et la fiche elle-même |
+| Milestone Instance (« Jalon ») | L'étape du dossier d'opérations à laquelle elle appartient |
+| Parent Task (« Tâche principale ») | La tâche plus grande dont celle-ci fait partie |
+| Is Personal (« Tâche personnelle ») | Cochée, la tâche est pour vous seul |
+| Remind At (« Rappel le ») | Le jour et l'heure du rappel |
+| Reminder Minutes (« Rappel (minutes avant) ») | Ou le nombre de minutes avant l'échéance |
 
 Pour une réunion, **Repeats** (« Répétition ») propose les mêmes choix que l'agenda. Si le lieu est déjà réservé à cette
 heure, la carte le signale : appuyez sur **Book it anyway** (« Prévoir malgré tout ») pour garder les deux, ou changez l'heure ou le

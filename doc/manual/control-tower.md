@@ -47,6 +47,9 @@ On a phone, the top of the screen is the same, and the filters fold into one lin
 The filters decide which operations files the map and **Live Shipments** show. They do not change the
 count at the top, which is always every file in motion.
 
+There is no filter for one client. To see only one client's cargo, press **Operations Files** at the top and type the
+client's name in the search box of that list.
+
 ![The filters](shot:ct-filters)
 
 | Filter | What it does |
@@ -55,7 +58,7 @@ count at the top, which is always every file in motion.
 | **Territory** | A country code, such as `CM` |
 | **Service Type** | One of your company's service types, or **All Service Types** |
 | **Date Field** | Which date **From** and **To** look at. It does nothing until one of the two has a date: **Created Date**, **Updated Date**, **Planned Arrival** or **Planned Delivery** |
-| **From** and **To** | The window of dates, day first, such as `01/12/2026` |
+| **From** and **To** | The window of dates, day first, such as `01/12/2026`. **From** is the earlier day: the other way round, no file is found and nothing warns you |
 | **Layer** | **Everything**, **On the Move** (files with a route to draw) or **At a Facility** (work done in one place) |
 | **Location** | **Any Location**, **Verified Only**, or **Needs a Location** for files whose place is missing or not verified yet |
 | **Completion** | **Open Only**, or **Include Completed** to bring back finished files |
@@ -108,10 +111,15 @@ stop on the way, the stage it is at and when it is due, and a bar of its milesto
 
 1. Press a file in **Live Shipments**, or its line on the map. The map zooms to it and the other lines
    fade. **1 selected** shows under the map's title.
-2. Its itinerary opens in place of the list: each leg, from where to where, with its dates, who carries
-   it and its notes. ![One file's itinerary](shot:ct-itinerary)
-3. To see the whole file, press **Open the operations file**.
+2. Its itinerary opens in place of the list. Under the reference are the stage the file is at now and the day it is
+   due. Then comes each leg, from where to where, with its dates, who carries it and its notes when the file has them. ![One file's itinerary](shot:ct-itinerary)
+3. To see what comes next, press **Open the operations file**, then its **Milestones** tab: the stages done, the one
+   it is at, and those still to come.
 4. To go back to the list, press **Close**, **Clear Selection** or `Esc`.
+
+On a leg, **Optional** means the journey can do without it, and **No Transport** that nothing moves, as for a customs
+clearance. **No Location** beside a place means that Praxis does not know where it is, and **Unverified** that nobody
+has confirmed it.
 
 When a leg has no verified place, the itinerary says so: "One leg has no verified location, so it is
 not drawn on the map." Fix the place in the file.
@@ -121,22 +129,22 @@ not drawn on the map." Fix the place in the file.
 ## Not on the Map {#ct-not-on-map screen=/}
 
 Some open files cannot be drawn: work done in one place, such as warehousing, customs brokerage or
-business representation, and files whose place is missing or not verified yet. They are listed under the map
-instead, so nothing open is missed.
+business representation, and files whose place is missing or not verified yet. They are listed under the map,
+so nothing open is missed. A file can be in both: one part of its journey is drawn, and another has a place to fix.
 
 ![Files that are not on the map](shot:ct-not-on-map)
 
 | Part | What it shows |
 |---|---|
 | A file | Its reference, its service, the facility and the stage it is at |
-| **Needs a Location** | The file has no place of loading although its service needs one, or its place is not verified, so it cannot be drawn. These come first |
-| A line in orange, such as **Port of loading missing** | What to add to the file. It can also be the departure airport or the departure station |
+| **Needs a Location** | The place of loading is missing although the service needs one, or the place it leaves from or goes to is not verified. These come first |
+| A line in orange, such as **Port of loading missing** | What to add to the file. It can also be the departure airport or the departure station. With no such line, the place is in the file but nobody has verified it |
 | A count, such as "3 to fix" | How many files need a location |
 | **Fix locations in Operations** | Opens [Operations · Files](/operations/files) to add or verify them |
 
-Press a file to open its itinerary, beside the map above ([Follow One File](#ct-itinerary)). Press it again to close
-it. When every open file can be
-drawn, the panel is not shown.
+Press a file to open its itinerary, beside the map above ([Follow One File](#ct-itinerary)): **Unverified** or
+**No Location** shows beside the place to fix. Press the file again to close it. When no open file has a place to fix
+and all are drawn, the panel is not shown.
 
 [Watch: what is not on the map](video:mt1-control-tower@02:20)
 
@@ -191,18 +199,21 @@ shortcuts**.
 ## Recent Activity {#ct-recent-activity screen=/}
 
 **Recent Activity** is your own latest actions in Praxis: what you created, changed, approved or
-exported. Press a line to see its details, and **Previous** or **Next** under the list for other ones. **No activity yet** shows until you have done
+exported. Press a line to see its details, if you can open the company's Audit Log: if you
+cannot, a message in red says that you do not have the right. Press **Previous** or **Next** under the list for other
+ones. **No activity yet** shows until you have done
 something.
 
 ## Meeting View {#ct-meeting-view screen=/}
 
-Meeting View shows the tower full screen for a meeting: the map large, the headline counts above it and
-nothing to click by mistake.
+Meeting View shows the tower on a big screen, for a meeting or for visitors: the map large, the headline counts above it
+and nothing that can be changed by mistake. The bar at the top of Praxis stays. Everyone in the room can read the
+figures and the names of your clients' files. To come back, press **Exit Meeting View** or `Esc`.
 
 1. Press **Meeting View**. **Operations Meeting** opens over the screen. ![Meeting View](shot:ct-meeting)
 2. Read the counts across the top: **Active Files**, **Moving**, **At a Facility**, **Need a Location** and,
    when you can open the approvals, **Approvals Waiting**. The filters you set are shown in one line.
-3. Press a file's line on the map to show its itinerary beside it.
+3. Press a file's line on the map to show its itinerary beside it. That side is empty until you do.
 4. Press **Auto-Refresh Every 2 Min** to keep the screen current through the meeting, and **Pause
    Auto-Refresh** to stop. **Refresh Now** reads it again at once.
 5. Press `Alt+N` to open [My Notes](#ws-notes) over the meeting and write down what is said. `Esc` in the
@@ -219,13 +230,14 @@ In LIVE, before your company's first operations file, the map and the list have 
 **Getting started** list takes their place, and that of your figures and of **Briefing**: the steps that get your
 workspace ready, such as creating a client or inviting your team. You see only those you can do. Press a step marked
 **To do** to do it. Praxis marks it **Done** by itself once it is done. The list goes away once the first file is open. TEST has its sample
-data from the start.
+data from the start, so the list never shows there: switch to LIVE to see it ([LIVE and TEST](#gs-live-test)).
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
-| No live shipments | No open file matches the filters. | Press **Reset**. |
+| No live shipments | No open file matches the filters. | Press **Reset**. If you typed dates, check that **From** is before **To**. |
+| No plottable routes. A file needs a verified origin and destination to be drawn. | The map has no line to draw: the filters leave no file, or none of them has verified places. | Press **Reset**, or look under the map. |
 | No routes to plot | None of the files shown has a route to draw. | Look under the map, or press **Reset**. |
 | No structured itinerary | The file has no legs yet. | Press **Open the operations file** and add its legs. |
 | Nothing is waiting on you. | No count in your briefing. | Nothing. |

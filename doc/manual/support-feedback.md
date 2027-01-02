@@ -18,11 +18,12 @@ them on the same page ([Questionnaires From Praxis](#sf-questionnaires)).
 
 ## Report a Problem {#sf-report}
 
-**Report a Problem** is on every screen:
+When a page does not work, or when you have an idea or a question for the people who make Praxis, tell them from the
+screen you are on. **Report a Problem** is on every screen:
 
 | Where | How |
 |---|---|
-| The rail, on the left | Press **Report a Problem** |
+| The rail, on the left | Near the bottom, press **Report a Problem**. The rail shows pictures without words: point at one to read its name |
 | Your account menu | Press your name at the top right, then **Report a Problem** |
 | Help | Press **Report a Problem** at the bottom of Help, or at the top of the [Help Center](/help) |
 | On a phone | Press your picture at the top right, then **Report a Problem**. Help, under **Quick actions**, ends with it too |
@@ -59,7 +60,8 @@ them on the same page ([Questionnaires From Praxis](#sf-questionnaires)).
 5. Add **Screenshots**: drag images onto the box, press **Choose a file**, or copy a picture of your
    screen and press the clipboard button under the box (**Paste an image**), then `Ctrl+V` when it
    reads **Press Ctrl+V now**. Up to 5 images, 10 MB
-   each. Each one shows its percentage, then **Upload complete**.
+   each. Each one shows its percentage, then **Upload complete**. One that failed stays in the list with its reason:
+   press **Remove** beside it.
 6. Press **Send to Praxis**. **Ticket sent. Praxis answers in the ticket and in your notifications.**
    shows for a few seconds. Press **Open** in it to go straight to your ticket.
 
@@ -87,7 +89,8 @@ A ticket cannot be changed once it is sent. To add or correct something, open it
 
 ## Your Company's Tickets {#sf-tickets screen=/support}
 
-[Support & Feedback](/support) lists the tickets your company has sent, with who raised them. Those sent or
+[Support & Feedback](/support) lists all the problems and questions your company has reported, one ticket each, with who
+raised them. Those sent or
 answered last come first, and the list stops at 200. Open it from **Monitor**, then **Support & Feedback**.
 
 ![Support & Feedback](shot:sf-list)
@@ -106,7 +109,8 @@ resolved or declined), **Resolved** and **Declined**. Press a figure to show onl
 it again to show them all. **Search tickets** finds a ticket by its summary, its details, its type or the
 person who raised it. The list shows 25 tickets at a time: press **Next** and **Previous** under it for the others.
 
-Tickets are your company's real tickets in LIVE and in TEST alike.
+A ticket sent from TEST goes to the Praxis team like one sent from LIVE, whatever the line at the top of TEST says: both
+are in this one list.
 
 [Watch: your company's tickets](video:mt2-support@01:28)
 
@@ -135,10 +139,11 @@ Support Tickets in [Notifications](/workspace/notifications?tab=preferences).
 1. Open [Support & Feedback](/support) and press a ticket. It opens over the list.
    ![A ticket and its answers](shot:sf-thread)
 2. Read it from the top: the ticket as it was sent, then every answer, oldest first. Each message says
-   who wrote it: **Praxis Team**, **You**, or the colleague's name, with the day and time.
+   who wrote it: **Praxis Team**, **You**, or the colleague's name. Each answer has its day and time.
 3. Press a screenshot to see it full size.
 4. To answer, type in **Reply**. Add **Screenshots (optional)** the same way as in a new ticket.
-5. Press **Send Reply**. Your answer is added to the ticket and the Praxis team sees it. The button stays grey until
+5. Press **Send Reply**. Your answer shows at the end of the ticket: that is how you know it is sent, and the Praxis
+   team sees it. The button stays grey until
    you have typed something, even when you added a screenshot.
 
 A reply to a ticket that is **Resolved** or **Declined** opens it again: it goes back to **New**. So reply when the
@@ -156,8 +161,8 @@ two seconds and it tells the team what to do better.
 
 1. Press the ticket in the list to open it, then **Rate the Fix** at the bottom of it.
 2. **Rate This Resolution** opens with five stars already chosen. Press the star you want, from one to five. ![Rating the fix](shot:sf-rate)
-3. Press **Submit Rating**. The ticket is there again, and the stars show in
-   **Rating** in the list.
+3. Press **Submit Rating**. The ticket is there again, and the stars show in **Rating** in the list: that is how you
+   know it is done.
 
 A ticket is rated once, by one person of your company, and the rating cannot be changed afterwards.
 
