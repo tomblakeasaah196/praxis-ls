@@ -3,9 +3,9 @@ title: Achats
 summary: Transformer la demande d'un collègue en bon de commande, le faire approuver, le remettre au fournisseur et enregistrer ce qui arrive jusqu'au paiement.
 ---
 
-Les Achats sont la façon dont votre société achète. Ils utilisent trois papiers, l'un après l'autre :
+Les Achats sont la façon dont votre entreprise achète. Ils utilisent trois papiers, l'un après l'autre :
 
-1. Une demande d'achat : quelqu'un dans votre société dit ce qu'il lui faut, et pourquoi.
+1. Une demande d'achat : quelqu'un dans votre entreprise dit ce qu'il lui faut, et pourquoi.
 2. Un bon de commande : le papier qui dit au fournisseur ce que vous achetez, et à quel prix.
 3. Un bon de réception : ce qui est arrivé, et quand.
 
@@ -25,7 +25,7 @@ qui arrive.
 
 ### Vérifier d'abord votre accès {#pr-begin-access}
 
-À faire une seule fois. Dans une nouvelle société, le rôle **Procurement** (« Achats ») ne voit pas les fournisseurs, et
+À faire une seule fois. Dans une nouvelle entreprise, le rôle **Procurement** (« Achats ») ne voit pas les fournisseurs, et
 une commande en a besoin.
 
 1. Ouvrez [Procurement · Purchase Orders](/procurement/purchase-orders) et appuyez sur **New Order** (« Nouvel
@@ -55,14 +55,14 @@ commande est approuvée ou refusée.
 
 ### Qui fait quoi {#pr-begin-who}
 
-Voici les droits d'une nouvelle société. Votre administrateur peut les modifier.
+Voici les droits d'une nouvelle entreprise. Votre administrateur peut les modifier.
 
 | Étape | Qui la fait |
 |---|---|
 | Demander un achat | Tout le monde, dans **My Requests** (« Mes demandes ») |
-| Approuver la demande | Le DG, sauf si votre société a choisi quelqu'un d'autre dans [Circuits d'approbation](#ctl-chains) |
+| Approuver la demande | Le DG, sauf si votre entreprise a choisi quelqu'un d'autre dans [Circuits d'approbation](#ctl-chains) |
 | Faire la commande et la remettre au fournisseur | Les Achats, ou le DG |
-| Approuver la commande | Le DG, sauf si votre société a choisi quelqu'un d'autre |
+| Approuver la commande | Le DG, sauf si votre entreprise a choisi quelqu'un d'autre |
 | Enregistrer ce qui arrive, demander un paiement | Les Achats, ou le DG |
 | Recevoir les marchandises à l'entrepôt | L'entrepôt |
 | Payer | Les Finances |
@@ -109,7 +109,7 @@ nouveau.
 
 ### Approuver ou refuser une demande {#pr-request-approve needs="MOD-62 approve"}
 
-Cette partie est pour la personne qui approuve : le DG dans une nouvelle société.
+Cette partie est pour la personne qui approuve : le DG dans une nouvelle entreprise.
 
 1. Appuyez sur l'alerte **Approval needed** (« Approbation requise »), ou ouvrez
    [Control · Approvals](/control/approvals) et appuyez sur **Review** (« Examiner ») sur la ligne.
@@ -148,7 +148,7 @@ La demande est terminée. On ne peut plus en faire de commande, et cela ne s'ann
 ## Bons de commande {#pr-orders screen=/procurement/purchase-orders}
 
 Un bon de commande dit à un fournisseur ce que vous achetez et à quel prix. Une fois que le fournisseur l'a reçu, il
-s'attend à être payé par votre société. C'est pourquoi il est approuvé d'abord.
+s'attend à être payé par votre entreprise. C'est pourquoi il est approuvé d'abord.
 
 | Où il en est | Ce que cela signifie |
 |---|---|
@@ -174,7 +174,7 @@ voir [Fournisseurs](#mdp-suppliers).
 2. Appuyez sur **Make Order** (« Commander »). Le formulaire de commande s'ouvre avec les articles qui restent à acheter.
 3. Dans **Supplier** (« Fournisseur »), tapez quelques lettres et choisissez le fournisseur.
 4. Dans **Category** (« Catégorie »), choisissez **Operations** (« Opérations ») si vous achetez pour le dossier d'un
-   client, puis choisissez le dossier. Choisissez **Overhead** (« Frais généraux ») pour votre propre société, par exemple
+   client, puis choisissez le dossier. Choisissez **Overhead** (« Frais généraux ») pour votre propre entreprise, par exemple
    du papier de bureau.
 5. Saisissez **Delivery Date** (« Date de livraison ») et **Delivery Location** (« Lieu de livraison ») : quand et où le
    fournisseur doit apporter les marchandises.
@@ -190,7 +190,7 @@ Les champs que vous pouvez laisser tels quels :
 |---|---|
 | **Payment Means** (« Moyen de paiement ») | Comment le fournisseur veut être payé |
 | **Payment Days** (« Délai de paiement (jours) ») | Combien de jours vous avez pour payer après la facture |
-| **WHT % (Air)** (« Retenue AIR (%) ») | L'impôt que votre société retient sur le fournisseur et verse à l'État. Demandez aux Finances avant de le modifier |
+| **WHT % (Air)** (« Retenue AIR (%) ») | L'impôt que votre entreprise retient sur le fournisseur et verse à l'État. Demandez aux Finances avant de le modifier |
 | **Bank** (« Banque »), **Account Number** (« Numéro de compte »), **Account Name** (« Nom du compte ») | Le compte du fournisseur |
 | **Advance Paid** (« Avance versée ») | Ce que le fournisseur a déjà reçu |
 | **Terms** (« Conditions »), **Remarks** (« Remarques ») | Des mots imprimés sur la commande, que le fournisseur lit |
@@ -224,7 +224,7 @@ personne reçoit une alerte, et vous en recevez une quand elle répond.
 
 ### Approuver ou refuser une commande {#pr-order-approve needs="MOD-60 approve"}
 
-Cette partie est pour la personne qui approuve : le DG dans une nouvelle société. C'est votre approbation qui permet à la
+Cette partie est pour la personne qui approuve : le DG dans une nouvelle entreprise. C'est votre approbation qui permet à la
 commande d'aller chez le fournisseur.
 
 1. Appuyez sur l'alerte **Approval needed** (« Approbation requise »), ou ouvrez
@@ -252,7 +252,7 @@ Praxis n'envoie rien tout seul au fournisseur. C'est à vous de le faire, une fo
 5. Envoyez ce fichier au fournisseur depuis votre propre boîte e-mail, ou imprimez-le et remettez-le-lui.
 
 Quand votre rôle permet aussi d'envoyer des e-mails depuis Praxis, **Send** (« Envoyer ») est en haut du papier. Il ouvre un
-e-mail au fournisseur avec la commande jointe. Vérifiez l'adresse, puis envoyez-le. Dans une nouvelle société, seul le DG a
+e-mail au fournisseur avec la commande jointe. Vérifiez l'adresse, puis envoyez-le. Dans une nouvelle entreprise, seul le DG a
 ce bouton, et il lui faut une [boîte connectée](#sc-setup-mine).
 
 Praxis n'écrit pas sur la commande que vous l'avez remise au fournisseur. Demandez au fournisseur de confirmer qu'il l'a
@@ -364,7 +364,7 @@ Vous avez terminé quand le bon s'ouvre avec son propre numéro. L'exploitation,
 une alerte. S'il reste quelque chose à venir, la commande devient **Partly Received** (« Reçu en partie »). Quand la livraison
 suivante arrive, recommencez : **Received Now** ne montre alors que le reste.
 
-Les marchandises comptent tout de suite. Le papier du bon va aussi à son approbateur, le DG dans une nouvelle société. Vous
+Les marchandises comptent tout de suite. Le papier du bon va aussi à son approbateur, le DG dans une nouvelle entreprise. Vous
 n'avez pas à l'attendre.
 
 ### Dire où sont allées les marchandises {#pr-receipt-where needs="MOD-61 edit"}

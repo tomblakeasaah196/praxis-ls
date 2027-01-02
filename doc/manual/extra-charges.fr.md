@@ -126,6 +126,10 @@ ajoute jamais deux fois. La remise estimée n'est pas incluse.
    ligne par type de conteneur.
 3. Imprimez-la, téléchargez-la ou envoyez-la par e-mail avec les boutons de la page.
 
+> **Important:** Une page que le client a reçue ne peut pas être reprise. Avant qu'elle parte, vérifiez les dates, le nombre de
+> conteneurs et le total, et cherchez le mot **Estimate** (« Estimation ») à côté des charges : s'il y est, dites au client que le
+> montant peut changer. Le client voit ce que facturent le port et la compagnie maritime, et jamais votre marge.
+
 #### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |

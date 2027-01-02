@@ -10,6 +10,64 @@ for it is done from there: email it, ask for its papers, record the request, hav
 price and send the quotation, and make it a client when it is won. Salespeople work here every day; Operations see
 only the prices they are asked for, in **Costing Requests**.
 
+## Where to Begin in Sales {#sales-begin}
+
+A salesperson brings in companies, finds out what each wants moved, gets a price, and brings back the client's
+yes. Praxis keeps all of it on one page for each company.
+
+### The Words You Will Meet {#sales-begin-words}
+
+| Word | What it means |
+|---|---|
+| Lead | A company that may buy from you. The list of them is **Leads** |
+| **Prospect** | A company that has not bought yet. It becomes a **Client** when it says yes for the first time |
+| Request | What the company wants moved: which goods, from where, to where |
+| Costing | What the job will cost your own company. Operations prepare it |
+| Quotation | The paper that tells the client your price |
+| Margin | The price less the cost: what your company earns |
+| **Next Step** | What somebody must do next for the company, with a date |
+| Incoterm | The trade term that says who pays for which part of the transport, such as FOB or CIF. Ask the client which one is on their contract |
+| HT and TTC | The price before VAT, and the price with VAT |
+
+### What to Do Each Day {#sales-begin-day}
+
+1. Open [Sales & CRM · Leads](/sales/leads). Press **Overdue**, then **Due Today**. Open each company and do its
+   **Next Step** ([Do the Next Step](#sales-lead-step)).
+2. Press **All**. A company with **No Owner Yet** belongs to nobody: [take it](#sales-leads-take).
+3. Open [General Enquiries](/sales/enquiries) and answer the new messages
+   ([Answer a Message](#sw-enquiry-reply)).
+4. Open [Sales & CRM · Quotations](/sales/quotations) and press **Draft**. A quotation that has a number there is
+   approved and waits for you to send it. One without a number is not approved yet.
+5. Press **Sent**. Call the clients who have not answered, soonest **Valid Until** first.
+
+Press the bell at the top of the screen for your alerts. One comes when a costing is ready, when a quotation is
+approved or refused, and when a client answers.
+
+### From the First Call to the Yes {#sales-begin-path}
+
+| Step | Who does it | Where |
+|---|---|---|
+| 1. Write down the company | Sales | [Capture a Lead](#sales-leads-capture) |
+| 2. Write down what it wants moved | Sales | [Record a Request](#sales-lead-request) |
+| 3. Ask for its papers | Sales | [Request Documents](#sales-lead-documents) |
+| 4. Ask what the job costs | Sales | [Request Costing](#sales-lead-costing) |
+| 5. Work out the cost | Operations | [Price a Request](#sales-costing-price) |
+| 6. Approve the cost | The CEO in a new company | [Control · Approvals](/control/approvals) |
+| 7. Make the quotation and set the price | Sales | [Create the Quotation](#sales-lead-quote) |
+| 8. Approve the quotation | The CEO in a new company | [Control · Approvals](/control/approvals) |
+| 9. Send it | Sales | [Send the Quotation](#sales-quotations-send) |
+| 10. Say yes or no | The client, online | [What the Client Sees](#sales-quotations-client) |
+| 11. Do the work | Operations, on the file that opens by itself | [Operations · Files](/operations/files) |
+
+### Who Sees Costs and Margins {#sales-begin-money}
+
+- The client sees your prices only. No cost, no margin and no note from the costing is on the quotation, its PDF, its
+  email or its web page.
+- Everybody who may open a quotation sees the cost and the margin inside it. In a new company: Sales, Management,
+  Finance, the CEO and the Super Admin.
+- The **Margins** tab, and the cost and margin in the list of quotations, are for the roles that see margins. In a new
+  company, Sales does not.
+
 ## Leads {#sales-leads screen=/sales/leads}
 
 The open pipeline: every prospect, and each client with something open. A client with nothing open leaves
@@ -58,9 +116,15 @@ A request from a company that already has an owner goes to that owner only.
 ### Capture a Lead {#sales-leads-capture needs="MOD-20 create"}
 
 1. Open [Sales & CRM · Leads](/sales/leads).
-2. Press **Capture Lead**.
-3. Enter the company, the person you spoke to and how to reach them, then save. The company's record
-   opens, ready for its first request.
+2. Type the company's name in **Search companies** first: it may be there already.
+3. Press **Capture Lead**.
+4. Enter the **Company or Person**, and the **Phone or Email**. In **What Do They Need?**, choose the service if you
+   know it.
+5. In **Next Step**, write what you will do next, such as *Call back*, and choose its day under **Due**.
+6. Press **More Details** to add the **Contact Person**, the **Address** and the rest. You can also add them later.
+7. Press **Capture Lead** at the bottom. The company's record opens. It is yours, and nothing is sent to the company.
+
+If **Already here** shows, Praxis knows this company. Press **Open It** and work on that one.
 
 #### Messages You May See
 
@@ -102,13 +166,26 @@ The six tabs:
 | **Signatories** | The people who may accept a quotation or sign a paper for the company. |
 | **Details** | The company's contact, address and owner. |
 
+### Do the Next Step {#sales-lead-step needs="MOD-20 edit"}
+
+Every open company should have a **Next Step**, so that nobody is forgotten. It is at the top of its record, and in
+your [tasks](#ws-tasks) too.
+
+1. Do what it says: call, write, visit.
+2. Press **Done**. Choose what happened, such as **Call**, and write it in one line.
+3. Under **What's Next?**, write the next thing to do and its date. Press **Save**.
+
+To move it to another day, press **Change**. When there is none, press **Set Next Step**.
+
 ### Email the Company {#sales-lead-email needs="MOD-72 create"}
+
+An email you send leaves your company and cannot be taken back. Read it once more first, and check the address.
 
 1. Open the company's record.
 2. Press the envelope beside the main button, or the company's email address.
 3. The subject starts with the number of the company's newest open request. Write the rest after it, or
    change it.
-4. Write and send. The email and the reply are kept on the company's **Emails** and **Activity**.
+4. Write, then press **Send**. The email and the reply are kept on the company's **Emails** and **Activity**.
 
 ### Read the Company's Emails {#sales-lead-emails needs="MOD-20 view"}
 
@@ -144,7 +221,8 @@ Ask the company for the papers its client record will need, in one email.
 3. Tick what to ask for. A paper already **On File** is not ticked.
 4. Choose the **Language** of the email: the company's own is chosen for you. It is not asked when your
    company writes to clients in one language only ([Document Templates](#set-templates)).
-5. Press **Write Email**. The email opens with the list in it. Check it and send it.
+5. Press **Write Email**. The email opens with the list in it. Nothing has left yet.
+6. Check the address, the greeting and the list, then press **Send**. The company receives it at once.
 
 When the company replies, its attachments wait on the request: see
 [File a Reply's Attachment](#sales-lead-file-mail).
@@ -180,6 +258,9 @@ On a sea service the two ends of the route are ports, and on an air service airp
 city, a country or a code, such as CMDLA, and pick the port from the list. If it is not there, press the
 line that keeps your words to **confirm it later**: the request is saved with what you typed. While no
 service is chosen, the list offers ports and airports together.
+
+To add a paper the client gave you, open the request on the **Requests** tab and press **Attach a Document**: a PDF or
+a picture, 10 MB at most. To correct the request, press **Edit** there.
 
 ### Confirm a Port {#sales-lead-ports needs="MOD-20 edit"}
 
@@ -285,6 +366,16 @@ with your words. To reach another colleague, type `@` in the note and choose the
 too. It works the same in a meeting's notes, which reach whoever organised the meeting and the colleagues
 invited.
 
+### Schedule a Meeting {#sales-lead-meeting needs="MOD-21 create"}
+
+1. Open the company's record, press **Company Actions**, then **Schedule Meeting**.
+2. Check the **Subject**, choose **When** and the **Duration**, and enter the **Location**.
+3. Under **Attendees**, add the colleagues who come with you. The company itself is not invited: call or email it.
+4. Press **Schedule Meeting**. The meeting is on the company's **Activity** tab.
+
+After the meeting, open it there. Write what was said under **Notes and Minutes**, and press **Add Note**.
+**Client Discovery** has a list of questions to ask a new client, each with room for the answer.
+
 ### When a Client Refuses {#sales-lead-refused needs="MOD-20 edit"}
 
 A client may refuse a quotation online. Someone who may approve quotations can also write it down for them,
@@ -295,7 +386,8 @@ with **Record Decline** on the quotation. Either way, at once:
 - The request stays **Quoted**, because a refused price is often the start of the next one.
 
 Send a new quotation for the request, and the next step goes back to following the quotation up. When the
-deal is really over, move the request to **Lost** and say why. If the company's next step was about that
+deal is really over, open the request on the **Requests** tab, choose **Lost**, say why, and press **Mark Lost**. A lost
+request cannot be reopened: to start again, record a new one. If the company's next step was about that
 request, it goes too: the next one is to work another open request, or, for a prospect with nothing else
 open, to decide what is next.
 
@@ -414,7 +506,8 @@ there when your company's quotations are in one language only ([Document Templat
 ### Send for Approval {#sales-quotations-approve needs="MOD-27 edit"}
 
 Every quotation is approved before it goes to the client, by the **Quotation** chain in
-[Approvals](/control/approvals). It goes to the CEO first; change who approves under **Approvals**, **Chains**.
+[Approvals](/control/approvals). In a new company, the CEO approves it. An administrator can choose somebody else
+in [Approval Chains](#ctl-chains).
 
 1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked. A
    line says whose answer it waits for. If it is priced at or below its cost, write why first: the approver reads your reason on the quotation
@@ -432,6 +525,10 @@ A change saved after approval takes the approval and the signature away: Praxis 
 and the quotation is sent for approval again. It keeps its number.
 
 ### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
+
+> **Important:** A quotation the client has received cannot be taken back. Before you press **Send**, open the
+> **Preview** tab and check the company's name, the goods and the route, each price, the total, the VAT and the last
+> valid day. It is exactly what the client receives.
 
 1. Press **Send**.
 2. Choose **From** when you may send from several mailboxes. To answer in a conversation you already have
@@ -453,6 +550,18 @@ working.
 
 To change a quotation the client has, press the open padlock, **Revise**. A copy opens as the next version,
 to be approved again. The client keeps the first one until you send the new one.
+
+### What the Client Sees {#sales-quotations-client}
+
+The client's email has a button, **View and Answer**. It opens a web page with the quotation, its total and its last
+valid day. They need no account. They see no cost and no margin.
+
+- To accept, they press **Accept**. Praxis emails a code to the person who may sign; they enter it and sign. They can
+  then tell you when the goods are ready and who to call.
+- To refuse, they press **Decline** and choose a reason.
+
+Either way, you get an alert, and the quotation reads **Accepted** or **Declined**. After its last valid day, the page
+says that the quotation is no longer valid: press **Revise** to make a new one.
 
 ### Record the Client's Answer {#sales-quotations-answer needs="MOD-27 approve"}
 
@@ -490,8 +599,9 @@ provider, the dates, a shipment postponed or cancelled, something missing or wro
    disbursements or the full total. **To Be Discussed** asks for no amount yet.
 3. Press **Save and Open the Pro Forma**. Check the page, then send it from there.
 
-The pro forma books nothing. To ask for a real deposit invoice, press **Ask for a Deposit** behind the three
-dots, when your role may.
+The pro forma goes to the client: check the amount to pay now before you press **Send**. It is not an invoice, and it
+changes nothing in the accounts. To ask for a real deposit invoice, press **Ask for a Deposit** behind the three
+dots, when your role may. **Create Invoice Draft**, in the same place, starts the invoice for Finance.
 
 ### Standard Terms {#sales-quotations-terms needs="MOD-27 approve"}
 

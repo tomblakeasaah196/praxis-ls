@@ -12,7 +12,7 @@ Pour les trouver, appuyez sur **Engage** (« Commercial ») dans la barre du hau
 
 ## Qui peut faire quoi {#sw-access}
 
-Ce que vous pouvez faire dépend de votre rôle. Voici les rôles d'une nouvelle société ; votre administrateur
+Ce que vous pouvez faire dépend de votre rôle. Voici les rôles d'une nouvelle entreprise ; votre administrateur
 peut les modifier dans [Control · Roles](/control/roles).
 
 | Rôle | General Enquiries (« Demandes de contact ») | Success Stories (« Réalisations ») |
@@ -38,7 +38,7 @@ Quand un message arrive, Praxis fait trois choses :
 - il donne une tâche aux personnes qui peuvent répondre, à faire sous 4 heures ouvrées. La première qui appuie sur
   **Take It** (« Je m'en occupe ») la prend. La tâche est dans leur messagerie et dans
   [My Workspace · Tasks](/workspace/tasks) ;
-- il envoie une copie par e-mail à l'adresse du site web de votre société, si elle en a une ;
+- il envoie une copie par e-mail à l'adresse du site web de votre entreprise, si elle en a une ;
 - il écrit au visiteur, s'il a donné une adresse, pour lui dire que son message est arrivé, avec sa référence.
 
 | Ce que vous voyez | Ce que cela signifie |
@@ -72,7 +72,7 @@ prospect. Appuyez dessus pour voir ce que vous savez d'elle avant de répondre.
 
 ### Répondre à un message {#sw-enquiry-reply needs="MOD-25 edit"}
 
-Votre réponse est un vrai e-mail à une personne extérieure à votre société. Une fois envoyée, elle ne peut pas être
+Votre réponse est un vrai e-mail à une personne extérieure à votre entreprise. Une fois envoyée, elle ne peut pas être
 reprise.
 
 1. Sur le message, appuyez sur **Reply by Email** (« Répondre par e-mail »).
@@ -94,7 +94,7 @@ Le visiteur répond par e-mail, et non sur cette page. Sa réponse arrive dans l
 Pour écrire de nouveau à la même personne, appuyez sur **Reply Again** (« Répondre de nouveau »), derrière les trois
 points quand il n'est pas à côté du titre.
 
-> **Important:** Dans TEST, rien n'est envoyé hors de votre société. La réponse est gardée sous **Replies**, marquée
+> **Important:** Dans TEST, rien n'est envoyé hors de votre entreprise. La réponse est gardée sous **Replies**, marquée
 > **Failed** (« Échec »), et le message reste **Read**. C'est normal dans TEST.
 
 ### Noter ce qui a été décidé {#sw-enquiry-notes needs="MOD-25 edit"}
@@ -202,7 +202,7 @@ Vous avez terminé quand la réalisation est dans la liste, marquée **Draft** (
 rien.
 
 **2. Governed drafting** sert à faire écrire les textes par Praxis AI. Écrivez quelques faits dans **Rough Notes**, puis
-appuyez sur **Generate structured draft**. Cela marche seulement dans LIVE, et seulement si votre société l'autorise. Lisez
+appuyez sur **Generate structured draft**. Cela marche seulement dans LIVE, et seulement si votre entreprise l'autorise. Lisez
 chaque mot qu'il a écrit : il peut se tromper.
 
 **KPIs** contient des chiffres, par exemple *4 jours*, avec leur nom. Ils ne sont pas nécessaires.
@@ -234,7 +234,7 @@ pas reprendre ce que des personnes ont déjà lu ou copié.
 3. Lisez la question. Appuyez sur **Publish** pour continuer, ou sur **Cancel** (« Annuler »).
 
 Vous avez terminé quand la réalisation est **Published**. Vérifiez-la comme le public la voit : ouvrez le site web de votre
-société et cherchez-la sous **Success stories** (« Nos réalisations »). Une réalisation publiée dans TEST n'est pas sur le site web.
+entreprise et cherchez-la sous **Success stories** (« Nos réalisations »). Une réalisation publiée dans TEST n'est pas sur le site web.
 
 Le site web montre le nom et le logo du client seulement quand l'accord du client est enregistré dans Praxis. D'ici là, il
 affiche *Client anonymised*. Aucun bouton n'enregistre cet accord aujourd'hui : demandez-le dans

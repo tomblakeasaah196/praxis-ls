@@ -119,6 +119,10 @@ adds them twice. The estimated discount is not included.
    container.
 3. Print it, download it or email it with the buttons of the page.
 
+> **Important:** A page the client has received cannot be taken back. Before it leaves, check the dates, the number of
+> containers and the total, and look for the word **Estimate** beside the charges: if it is there, tell the client that the
+> amount can change. The client sees what the port and the shipping line charge, and never your margin.
+
 #### Messages You May See
 
 | Message | What it means | What to do |
