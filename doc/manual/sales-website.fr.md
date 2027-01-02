@@ -17,12 +17,12 @@ peut les modifier dans [Control · Roles](/control/roles).
 
 | Rôle | General Enquiries (« Demandes de contact ») | Success Stories (« Réalisations ») |
 |---|---|---|
-| Ventes | Lire, répondre, créer un prospect, clôturer, rouvrir | Écrire, modifier |
+| Ventes / CRM | Lire, répondre, créer un prospect, clôturer, rouvrir | Écrire, modifier |
 | Comité de direction | Lire | Lire, valider, publier, retirer du site |
 | Finances, super administrateur | Lire | Lire |
 | DG | Tout | Tout |
 
-Les autres rôles ne voient pas ces deux écrans. Un bouton que vous ne pouvez pas utiliser n'est pas affiché.
+Les autres rôles, par exemple l'entrepôt, ne voient pas ces deux écrans. Un bouton que vous ne pouvez pas utiliser n'est pas affiché.
 
 Une réalisation se fait à deux : un commercial l'écrit, et un membre de la direction ou le DG la vérifie et la
 publie.
@@ -58,7 +58,8 @@ Les messages du site web arrivent seulement dans LIVE. Dans TEST, vous vous exer
 
 ### Lire un message {#sw-enquiry-read needs="MOD-25 view"}
 
-1. Ouvrez [Sales & CRM · General Enquiries](/sales/enquiries) et appuyez sur **New (Unread)**.
+1. Ouvrez [Sales & CRM · General Enquiries](/sales/enquiries) et appuyez sur **New (Unread)**. Regardez ensuite aussi sous
+   **Read** : ces messages ont été ouverts, et personne n'y a encore répondu.
 2. Appuyez sur le message. Sa page s'ouvre, et le message devient **Read** pour tout le monde si vous pouvez y
    répondre.
 3. Lisez la phrase sous les quatre étapes : elle dit ce qui reste à faire.
@@ -77,7 +78,8 @@ reprise.
 
 1. Sur le message, appuyez sur **Reply by Email** (« Répondre par e-mail »).
 2. Regardez **To** (« À ») : c'est l'adresse du visiteur, et elle ne se modifie pas ici. **From** (« De ») est
-   l'adresse qu'il verra. Choisissez-y une autre boîte si vous en avez une.
+   l'adresse qu'il verra. Quand vous avez plusieurs boîtes, vous pouvez en choisir une ici. **Cc** et **Bcc** (« Cci ») envoient
+   une copie à quelqu'un d'autre : laissez-les vides si vous n'en avez pas besoin.
 3. Écrivez votre réponse dans **Message**. Commencez par une salutation et terminez par votre nom.
 4. Pour joindre un fichier, appuyez sur **Attach Files** (« Joindre des fichiers ») : un PDF, une image, un fichier
    Word ou Excel. Tous les fichiers ensemble peuvent peser 15 Mo, dix fichiers au plus.
@@ -89,7 +91,8 @@ Vous avez terminé quand **Reply sent.** (« Réponse envoyée. ») s'affiche et
 que vous aviez reçue se ferme toute seule. Votre réponse est gardée sous **Replies** (« Réponses »), et toute l'équipe
 peut la lire.
 
-Le visiteur répond par e-mail, et non sur cette page. Sa réponse arrive dans la boîte que montrait **From**.
+Le visiteur répond par e-mail, et non sur cette page. Sa réponse arrive dans la boîte que montrait **From**. Si
+cette boîte n'est pas la vôtre, demandez à votre administrateur qui la lit.
 
 Pour écrire de nouveau à la même personne, appuyez sur **Reply Again** (« Répondre de nouveau »), derrière les trois
 points quand il n'est pas à côté du titre.
@@ -103,14 +106,18 @@ Utilisez les notes quand vous avez répondu par téléphone, ou quand un collèg
 
 1. Sur le message, appuyez sur le crayon, **Type and Notes** (« Type et notes »).
 2. Choisissez le bon **Enquiry Type** (« Type de demande ») si le visiteur s'est trompé.
-3. Écrivez dans **Internal Notes** (« Notes internes ») qui fait quoi. Seule votre équipe les lit : elles ne sont
-   jamais envoyées.
-4. Appuyez sur **Save Changes** (« Enregistrer les modifications »).
+3. Écrivez dans **Internal Notes** (« Notes internes ») qui fait quoi. Elles ne sont jamais envoyées, et seules les
+   personnes qui peuvent ouvrir cet écran les lisent.
+4. Appuyez sur **Save** (« Enregistrer »).
+
+Une note ne prévient personne. Quand un collègue doit faire quelque chose, écrivez-lui aussi dans la [messagerie](#sc-chat-new).
 
 ### Créer un prospect à partir d'un message {#sw-enquiry-lead needs="MOD-25 edit"}
 
 Faites-le quand la personne peut acheter chez vous. Un prospect est une société dont vous espérez faire un client : voir
 [Prospects](#sales-leads).
+
+Répondez d'abord à la personne. Une fois le prospect créé, la tâche de lui répondre se ferme, même si personne n'a répondu.
 
 1. Sur le message, appuyez sur **Raise Lead** (« Créer un prospect »). Tant que vous n'avez pas répondu, il est derrière
    les trois points, **Enquiry actions** (« Actions sur la demande »). Quand la société est déjà dans votre registre, le
@@ -131,18 +138,19 @@ Un prospect ne s'annule pas d'ici. Si vous en avez créé un par erreur, fermez-
 
 Clôturez un message quand il n'y a plus rien à faire : on y a répondu, ou il n'attend pas de réponse.
 
-1. Appuyez sur **Close Enquiry** (« Clôturer la demande »). Tant que le prospect n'est pas créé, il est derrière les
-   trois points.
+1. Appuyez sur **Close Enquiry** (« Clôturer la demande »). Quand il n'est pas à côté du titre, il est
+   derrière les trois points, **Enquiry actions** (« Actions sur la demande »).
 2. Appuyez de nouveau sur **Close Enquiry**. Rien n'est envoyé au visiteur.
 
 Rien n'est perdu. Un message clôturé reste sous le total **Closed**. Pour y revenir, ouvrez-le, appuyez sur **Reopen**
-(« Rouvrir »), puis de nouveau sur **Reopen** : il redevient **Read**.
+(« Rouvrir »), puis de nouveau sur **Reopen** : il redevient **Read**. Sa tâche ne revient pas : répondez-y tout de suite,
+ou [ajoutez une tâche](#ws-tasks) pour vous.
 
 #### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
-| It was sent without an email address, so there is nowhere to reply to. Write down the outcome in the notes, then close it. (« Elle a été envoyée sans adresse e-mail : il n'y a donc nulle part où répondre. Notez la suite donnée, puis clôturez-la. ») | Le visiteur n'a pas laissé d'e-mail, il n'y a donc pas de **Reply by Email**. | Appelez-le s'il a laissé un numéro. Écrivez ce qui a été dit dans **Type and Notes**, puis clôturez le message. |
+| It was sent without an email address, so there is nowhere to reply to. Write down the outcome in the notes, then close it. (« Elle a été envoyée sans adresse e-mail : il n'y a donc nulle part où répondre. Notez la suite donnée, puis clôturez-la. ») | Le visiteur n'a pas laissé d'e-mail, il n'y a donc pas de **Reply by Email**. | Appelez-le s'il a laissé un numéro. Écrivez ce qui a été dit dans **Type and Notes**, puis clôturez le message. **Raise Lead** est ici le grand bouton : appuyez dessus seulement si la personne peut acheter chez vous. |
 | The reply is kept here but was not emailed: this space does not write to people outside. (« La réponse est conservée ici mais n'a pas été envoyée : cet espace n'écrit pas aux personnes extérieures. ») | Vous êtes dans TEST. | Rien. Pour répondre à un vrai visiteur, appuyez d'abord sur LIVE en haut. |
 | Nobody has answered it by email. It leaves the desk, and you can open it again. (« Personne n'y a répondu par e-mail. Elle quitte la liste des demandes à traiter, et vous pourrez la rouvrir. ») | Vous clôturez un message resté sans réponse. | Clôturez-le si vous avez répondu par téléphone ou s'il n'attend pas de réponse. Sinon, appuyez sur **Cancel** (« Annuler ») et répondez. |
 | Closed. Open it again to answer it or to change its notes. (« Clôturée. Rouvrez-la pour y répondre ou modifier ses notes. ») | On ne répond pas à un message clôturé. | Appuyez sur **Reopen**. |
@@ -158,7 +166,7 @@ Rien n'est perdu. Un message clôturé reste sous le total **Closed**. Pour y re
 ## Réalisations {#sw-stories screen=/sales/success-stories}
 
 Une réalisation raconte au public comment vous avez bien fait un travail. Elle s'écrit à partir d'un dossier
-d'opérations terminé. Elle passe par trois états :
+d'opérations terminé. Un commercial l'écrit en brouillon, un membre de la direction la valide, puis la publie.
 
 | État | Qui la voit | Ce qu'on peut faire |
 |---|---|---|
@@ -168,23 +176,26 @@ d'opérations terminé. Elle passe par trois états :
 
 Valider veut dire : ce qu'elle dit est vrai, et le public peut la lire.
 
-Praxis ne prévient personne qu'une réalisation attend. Quand la vôtre est prête, écrivez à la personne qui la valide et
-donnez-lui son titre.
+Praxis ne prévient personne qu'une réalisation attend. Quand la vôtre est prête, écrivez à un membre de la direction ou au DG
+dans la [messagerie](#sc-chat-new), et donnez son titre. Pour savoir qui a écrit une réalisation, ouvrez-la et regardez en bas,
+sous **Record Details** (« Détails de la fiche »).
 
 ### Écrire une réalisation {#sw-story-new needs="MOD-26 create"}
 
 Avant de commencer, demandez au client si vous pouvez raconter ce travail. N'écrivez ni prix, ni coût, ni marge, ni
-détail confidentiel : le public la lira. Le formulaire est encore en grande partie en anglais, même quand Praxis est en
+détail confidentiel : le public la lira. N'écrivez pas le nom du client dans le titre ou les textes s'il n'est pas d'accord :
+Praxis ne l'y cache pas. Le formulaire est encore en grande partie en anglais, même quand Praxis est en
 français.
 
 1. Ouvrez [Sales & CRM · Success Stories](/sales/success-stories) et appuyez sur **New Story** (« Nouvelle
    réalisation »).
 2. Sous **1. Operations files**, cochez le ou les dossiers dont parle la réalisation. Seuls les dossiers terminés sont
    dans la liste.
-3. Sous **3. Review and structure**, saisissez un titre dans **Title** (« Titre »). C'est le seul texte à écrire
-   maintenant.
+3. Sous **3. Review and structure**, saisissez un titre dans **Title** (« Titre »). Le bouton qui enregistre
+   reste gris tant qu'un dossier n'est pas coché et qu'un titre n'est pas écrit. Le reste peut attendre.
 4. Laissez **Public Slug** vide. C'est la fin de l'adresse web de la réalisation, et Praxis la fait à partir du titre.
-5. Choisissez le client dans **Client**, si la réalisation peut dire de qui elle parle.
+5. Choisissez dans **Client** celui dont parle la réalisation. Cela ne montre pas son nom au public : le site web affiche
+   *Client anonymised* tant que son accord n'est pas enregistré dans Praxis.
 6. Dans **Service Category** (« Catégorie de service »), écrivez le genre de travail, par exemple *Import maritime*.
 7. Remplissez les trois textes :
 
@@ -205,7 +216,8 @@ rien.
 appuyez sur **Generate structured draft**. Cela marche seulement dans LIVE, et seulement si votre entreprise l'autorise. Lisez
 chaque mot qu'il a écrit : il peut se tromper.
 
-**KPIs** contient des chiffres, par exemple *4 jours*, avec leur nom. Ils ne sont pas nécessaires.
+Laissez **KPIs** vide. Il sert à des chiffres, par exemple *4 jours*, mais une réalisation qui y a un chiffre ne peut pas être
+enregistrée aujourd'hui. Écrivez plutôt le chiffre dans **Operations execution**.
 
 ### Modifier un brouillon {#sw-story-edit needs="MOD-26 edit"}
 
@@ -213,14 +225,28 @@ chaque mot qu'il a écrit : il peut se tromper.
 2. Modifiez ce qu'il faut, puis appuyez sur **Save Changes** (« Enregistrer les modifications »).
 
 Si la réalisation était **Signed Off**, elle redevient **Draft**, et la direction doit la valider de nouveau. Ainsi,
-personne ne publie des mots que la direction n'a pas lus.
+personne ne publie des mots que la direction n'a pas lus. Écrivez-lui de nouveau quand elle est prête.
+
+Une réalisation **Published** est verrouillée. Demandez d'abord à la direction de la retirer du site, corrigez-la, puis demandez
+de la valider et de la publier de nouveau.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce que cela signifie | Que faire |
+|---|---|---|
+| Every KPI needs both a label and a value. | Un chiffre est rempli à moitié. | Appuyez sur **Remove** à côté : les chiffres ne peuvent pas être enregistrés aujourd'hui. |
+| Only completed, financially pending and closed files are eligible. | Le dossier que vous cherchez n'est pas dans la liste parce que son travail n'est pas terminé. | Attendez que le dossier soit terminé. |
+| One of the values is in the wrong format (« L'une des valeurs n'est pas au bon format ») | La réalisation a un chiffre dans **KPIs**. Ils ne peuvent pas être enregistrés aujourd'hui. | Appuyez sur **Remove** à côté de chaque chiffre, écrivez-le plutôt dans **Operations execution**, et enregistrez. |
+| It is on the website, so it cannot be changed. Unpublish it first. (« Elle est sur le site, elle ne se modifie donc pas. Retirez-la d'abord du site. ») | Une réalisation publiée est verrouillée. | Demandez à la direction de la retirer du site, puis modifiez-la. |
+| Name and logo appear publicly only with NAMED consent. | Le nom du client reste caché sur le site web tant que son accord n'est pas enregistré. | Rien. La réalisation peut être publiée sans le nom. |
 
 ### Vérifier et valider une réalisation {#sw-story-sign needs="MOD-26 approve"}
 
 1. Appuyez sur le titre de la réalisation et lisez-la en entier, avec ses images. Chaque fait est-il vrai ? Le client
    est-il d'accord ? Y a-t-il un prix, un nom ou un numéro qui ne doit pas être public ?
 2. Fermez-la. Si quelque chose ne va pas, dites-le à la personne qui l'a écrite : aucun bouton ne la lui renvoie.
-3. Appuyez sur **Sign Off** (« Valider »), puis de nouveau sur **Sign Off**.
+3. Appuyez sur **Sign Off** (« Valider ») sur cette même réalisation, puis de nouveau sur **Sign Off**. La question ne répète
+   pas son titre.
 
 La réalisation est **Signed Off**. Le public ne voit toujours rien.
 
@@ -229,12 +255,14 @@ La réalisation est **Signed Off**. Le public ne voit toujours rien.
 Une fois la réalisation publiée, tout le monde peut la lire, la copier et la partager. Vous pouvez la retirer du site, mais
 pas reprendre ce que des personnes ont déjà lu ou copié.
 
-1. Appuyez sur le titre de la réalisation et lisez-la une dernière fois.
-2. Fermez-la, et appuyez sur **Publish** (« Publier »).
+1. Appuyez sur le titre de la réalisation et lisez-la une dernière fois. Elle s'ouvre dans le formulaire où elle a été écrite :
+   il n'y a pas d'image de la page publique.
+2. Fermez-la, et appuyez sur **Publish** (« Publier ») sur cette même réalisation : la question qui suit ne répète pas son
+   titre.
 3. Lisez la question. Appuyez sur **Publish** pour continuer, ou sur **Cancel** (« Annuler »).
 
 Vous avez terminé quand la réalisation est **Published**. Vérifiez-la comme le public la voit : ouvrez le site web de votre
-entreprise et cherchez-la sous **Success stories** (« Nos réalisations »). Une réalisation publiée dans TEST n'est pas sur le site web.
+entreprise, à l'adresse que vous donnez à vos clients, et cherchez-la sous **Success stories** (« Nos réalisations »). Une réalisation publiée dans TEST n'est pas sur le site web.
 
 Le site web montre le nom et le logo du client seulement quand l'accord du client est enregistré dans Praxis. D'ici là, il
 affiche *Client anonymised*. Aucun bouton n'enregistre cet accord aujourd'hui : demandez-le dans
@@ -251,16 +279,6 @@ affiche *Client anonymised*. Aucun bouton n'enregistre cet accord aujourd'hui : 
 
 La réalisation redevient **Signed Off**. Pour la remettre telle quelle, appuyez sur **Publish**. Pour la corriger,
 modifiez-la, validez-la, puis publiez-la.
-
-#### Messages que vous pouvez voir
-
-| Message | Ce que cela signifie | Que faire |
-|---|---|---|
-| Select at least one eligible operations file. | Aucun dossier n'est coché. | Cochez le dossier dont parle la réalisation. |
-| Only completed, financially pending and closed files are eligible. | Le dossier que vous cherchez n'est pas dans la liste parce que son travail n'est pas terminé. | Attendez que le dossier soit terminé. |
-| One of the values is in the wrong format (« L'une des valeurs n'est pas au bon format ») | La réalisation a un chiffre dans **KPIs**. Ils ne peuvent pas être enregistrés aujourd'hui. | Appuyez sur **Remove** à côté de chaque chiffre, écrivez-le plutôt dans **Operations execution**, et enregistrez. |
-| It is on the website, so it cannot be changed. Unpublish it first. (« Elle est sur le site, elle ne se modifie donc pas. Retirez-la d'abord du site. ») | Une réalisation publiée est verrouillée. | Demandez à la direction de la retirer du site, puis modifiez-la. |
-| Name and logo appear publicly only with NAMED consent. | Le nom du client reste caché sur le site web tant que son accord n'est pas enregistré. | Rien. La réalisation peut être publiée sans le nom. |
 
 #### Voir aussi
 
