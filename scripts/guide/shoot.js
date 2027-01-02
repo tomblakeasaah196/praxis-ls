@@ -591,6 +591,8 @@ async function main() {
     await require("../video/hiring-ground").ensureHiringData(console.warn);
     await require("../video/time-ground").ensureTimeData(console.warn);
     await require("../video/pay-ground").ensurePayData(console.warn);
+    // Messages from the website, success stories and purchases, each waiting for somebody (scripts/video/engage-ground.js).
+    if (work.some((w) => ["sales-website", "procurement"].includes(w.item.slug))) await require("../video/engage-ground").ensureEngageData(console.warn);
     // Brice's own notebook (My Workspace, My Notes), put back as seeded.
     await require("../video/notes-ground").ensureNotesData(console.warn);
     // No real company in a picture: the sample's borrowed names become invented ones (scripts/guide/names.js).
