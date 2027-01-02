@@ -11,7 +11,8 @@ joined. **Contracts**, on the same page, prepares, signs, renews and ends their 
 **Organisation** draws who works in which department and who reports to whom.
 
 What an employee does for themselves, such as sending a paper HR asked for or signing their own contract,
-is in [My HR](#ws-my-hr).
+is in [My HR](#ws-my-hr). If your company is only starting with Praxis, read [Where to Begin](#hr-begin) first.
+A word you do not know, such as matricule or probation, is in [Words About People](#people-words).
 
 ## Who Can Do What {#people-access}
 
@@ -33,8 +34,8 @@ A button you cannot use is not drawn. A tab of a person's record that you cannot
 
 ## Employees {#people-employees screen=/hr/employees}
 
-Employees lists everyone on the staff. Pick a person on the left, and their full record opens on the right.
-Press their picture at the top of the record to see it full size.
+Employees lists everyone on the staff. Pick a person on the left, and their full record opens on the right. On a
+phone, the record opens over the list. Press their picture at the top of the record to see it full size.
 
 ![The Employees page](shot:people-employees)
 
@@ -48,7 +49,7 @@ Press their picture at the top of the record to see it full size.
 | **Sort by** | The order of the list: by name, or by the day each record was last changed, which is under the name |
 | A dot beside a name | This person has no login yet |
 
-Filters appear above the list when there is somebody to show:
+Filters sit above the list. The three about papers appear only when somebody needs them:
 
 | Filter | Who it keeps |
 |---|---|
@@ -70,6 +71,43 @@ A person's status is beside their name:
 
 [Watch: the staff list](video:emp1-your-people@00:31)
 
+### Who Is Told, and What Can Be Undone {#people-told}
+
+Most changes on a person's record send no message, not even to the person. Tell them yourself.
+
+| When you | Who is told | Can it be undone? |
+|---|---|---|
+| Change a base salary or an allowance | Nobody. There is no approval either: the next payroll pays it | Change it again. A payroll already validated does not change |
+| Suspend somebody, or reactivate them | Nobody | Yes, the same way back. The days suspended stay unpaid |
+| End somebody's employment | Not the person. If their contract ends too, the others who can open Contracts | Until the last day comes, with **They Are Staying**. After it, with **Bring Back** |
+| Ask for a paper | The person, by email and in My HR. A reminder leaves every 3 days, 3 times at most | Yes, with **Stop Asking**. They are not told |
+| Accept a paper | Nobody | Correct it or take it off |
+| Reject a paper | The person, with the reason | They send it again |
+
+The [Audit Log](#ctl-audit) keeps who changed what, and when.
+
+### Words About People {#people-words}
+
+| Word | What it is |
+|---|---|
+| Matricule | The staff number Praxis gives each person |
+| CDI, CDD | A contract with no end date, and a contract that ends on a date written in it |
+| Probation | The trial period at the start of a job |
+| CNPS number | The person's number at the social security fund |
+| CNPS work injury rate | The percentage the company pays for accidents at work. Praxis proposes 1.75% for office work and 2.5% for drivers and the warehouse |
+| NIU | The person's tax number. It prints on the payslip |
+| Base salary, allowance | The monthly pay agreed, and an amount added to it, such as transport. More in [Pay Words](#pay-words) |
+| Amendment | A paper that changes some terms of a contract still running |
+| Clause | One numbered part of a contract |
+| Collective agreement | The agreement of your trade. The contract names it |
+| Classification | The person's grade under that agreement |
+| Notice | The days between announcing a departure and leaving |
+| Offer letter | A letter that proposes the job before there is a contract |
+| Certificate of employment | A letter that says the person works, or worked, in your company |
+| Company seal | The picture of your company's stamp, printed beside the signature |
+| Login | The account that lets somebody sign in to Praxis. A person can be on the staff with none |
+| LIVE and TEST | Your real company, and a copy to practise in ([LIVE and TEST](#gs-live-test)) |
+
 ### A Person's Record {#people-record}
 
 ![The record of a person who has not started yet](shot:people-record)
@@ -86,7 +124,7 @@ nothing is missing, **Profile** says **Ready for a contract**.
 | **Pay** | Their base salary, their allowances and the total each month ([Set a Person's Pay](#people-pay)). Only for people allowed to see salaries |
 | **Contracts** | Every contract they have had |
 | **Payroll** | Each month they were paid, with **View** for the payslip |
-| **Advances** | Their salary advances: how much was lent, how much is recovered, what is left |
+| **Advances** | Their salary advances: how much was lent, how much is taken back, what is left |
 | **Leave** | Their allowances and their requests |
 | **Attendance** | Their days at work |
 | **Sanctions** | Their queries and sanctions, and whether they are asked about lateness ([Stop Asking Someone About Lateness](#people-lateness)) |
@@ -134,6 +172,18 @@ leave and attendance begin. Until then you can prepare their contract, send it a
 ([Prepare a Contract](#people-contract-new)). A person with no start date stays **Pending** until you
 give them one.
 
+Somebody starts earlier than planned? On their record, press **Edit** and correct the start date: they become
+**Active** by themselves. Do not only press **Activate**: their leave, attendance and pay would still count from the
+old date.
+
+Adding a person is the first step only. What comes next, and where:
+
+1. Their contract: [prepare it](#people-contract-new), then [issue it and have it signed](#people-contract-sign).
+2. Their papers: [ask them for what is missing](#people-papers-request).
+3. Their login, if they need one: [give it to them](#people-login).
+4. Their allowances: [add them](#people-pay).
+5. Their first days: [start their onboarding](#hiring-onboarding).
+
 [Watch: adding an employee](video:emp1-your-people@01:48)
 
 ### Change a Person's Details {#people-edit needs="MOD-02 edit"}
@@ -176,6 +226,10 @@ buttons on their record, not here.
 > **Important:** The payroll pays what this tab says, not what a contract says. When a signed amendment
 > changes somebody's pay, their contract offers **Update the Salary**, which copies it here.
 
+An allowance cannot be changed: take it off and add it again. Nobody has to approve a change of pay, and nobody
+is told of it: tell the person yourself. The next payroll uses it. If that payroll is already computed, press
+**Recompute** on it ([Prepare the Month](#pay-run)).
+
 [Watch: a person's pay](video:emp1-your-people@01:34)
 
 ### Suspend or Bring Back a Person {#people-suspend needs="MOD-02 edit"}
@@ -183,7 +237,10 @@ buttons on their record, not here.
 1. Open the person.
 2. Press **Suspend** and confirm. From today they are not paid, earn no leave and are off attendance.
    The days they worked before today are still paid, and their login keeps working.
-3. When they return, press **Reactivate**.
+3. When they return, press **Reactivate**. The days they were suspended stay unpaid.
+
+Nobody is told, not even the person: tell them yourself. Suspended by mistake? Press **Reactivate** the same
+day, and it is as if it never happened.
 
 > **Tip:** A suspension given as a sanction, in Discipline, shows in Attendance and ends by itself on its
 > last day. It does not touch their pay. Only **Suspend** here stops the pay.
@@ -207,6 +264,22 @@ Discipline opens this same window.
 Until the day comes, their record says when they are leaving. Press **Change** to correct the date or the
 reason, or **They Are Staying** to forget it. Nobody can end their own employment: ask a colleague in HR.
 
+What stops, and what stays, once they have left:
+
+| What | What happens |
+|---|---|
+| Pay | It stops after their last day. They are on that month's payroll for the days they worked |
+| Leave, attendance and lateness queries | They stop |
+| Leave not taken | The number of days stays on their record. Praxis does not pay it: if it is owed, add it as an allowance for **One Month Only** before the last payroll ([Set a Person's Pay](#people-pay)) |
+| An advance not fully taken back | The last payroll takes the usual part. The rest stays owed, and no later payroll takes it. To take more, [change the deduction](#pay-deduction-change) before the last payroll |
+| Their login, if you ticked it | It closes: they can no longer open My HR or their payslips. Download what they need first. HR still finds every payslip on their record, under **Payroll** |
+| Requests waiting for their answer | New ones go to the next person. One already sent to them stays in their name: the CEO can answer it |
+| The people who report to them | They keep this person as manager until you name another |
+| Their record, papers and history | They stay |
+
+Praxis does not tell the person: tell them yourself. A certificate of employment or a termination letter is
+prepared [like a contract](#people-contract-new).
+
 [Watch: when somebody leaves](video:emp1-your-people@03:29)
 
 ### Bring Back Someone Who Left {#people-return needs="MOD-02 edit"}
@@ -215,6 +288,10 @@ reason, or **They Are Staying** to forget it. Nobody can end their own employmen
 2. Press **Bring Back** and confirm. They are **Active** again, with their history.
 3. Their login stays closed and their contract stays ended. Reopen the login in
    [Control · Users](/control/users), and prepare a new contract.
+
+> **Important:** Praxis does not keep the days between leaving and coming back. The next payroll pays that month
+> as if they had been at work all along. If they were away for some days, read their payslip before you submit the
+> payroll.
 
 ### Stop Asking Someone About Lateness {#people-lateness needs="MOD-71 edit"}
 
@@ -249,6 +326,9 @@ Once they have one, the button reads **Open Their Account**.
 | You cannot end your own employment. Ask a colleague in HR | Somebody else must record it | Ask a colleague in HR |
 | They have already left. Bring them back first, then record a later last day | Their last day has passed | Press **Bring Back**, then **End Employment** |
 | Only a CEO can close a CEO's login | You are not a CEO | Untick **Close their login**, or ask the CEO |
+| This is the last CEO who can sign in. Give the CEO role to somebody else first, or untick the login | Nobody could run the company in Praxis any more | Give the role to somebody else, or untick **Close their login** |
+| A driver needs a driving licence on file: its number, and the dates it is valid from and until. | **This person drives** is ticked | Type the three, or untick the box |
+| The payroll of that month is already validated, so it cannot pay this. Choose a later month. | The month of the allowance is over | Pick the next month |
 | Logins are always live. Switch out of Test mode to provision one. | A login is never made from TEST | Switch to LIVE, then provision it |
 
 ## Staff Papers {#people-papers screen=/hr/employees}
@@ -316,7 +396,8 @@ to make them one.
 4. Fill in **Number**, **Issued On** and **Expires On**, and press **Add to File**.
 
 To correct a paper, press **Edit** on it. To take one off the record, press **Remove**, then **Remove
-Document**: it stops showing here, and the scan is kept for the record.
+Document**: it stops showing here. Its scan goes to the Library's [Trash](#lib-trash), where it can be restored
+for 30 days. After that it is deleted for good.
 
 ### Use a Passport Photograph as Their Picture {#people-papers-avatar needs="MOD-02 edit"}
 
@@ -393,8 +474,22 @@ that end, and those **Past Its End** that nobody renewed or closed. **Open** ope
 name, title or number, and every contract, the latest first. An amendment has its own line. The earlier terms
 of a renewed contract, and a draft that is not finished, are folded under it: press the line that counts them.
 
+Praxis sends no reminder when a probation or a fixed term is about to end: look at the strip every week.
+
 Press a contract to open it. Everything is done on its page: one main button, which is the next step for you,
-**View** for the printed paper, and the three dots for the rest.
+**View** for the printed paper, and the three dots for the rest. At the top, **Draft**, **Issued** and **Signed**
+show where it is.
+
+Who is told, and what can be undone:
+
+| When you | Who is told | Can it be undone? |
+|---|---|---|
+| Prepare a draft | Nobody | Yes: **Delete Draft** |
+| Issue it | The others who can open Contracts. Not the employee | No: end it and prepare another |
+| Sign for the company | Nobody, until both have signed | No |
+| Send it for signature | The person, by email | Sending it again replaces the first link |
+| Receive the last signature | The others who can open Contracts, and the person, who gets their copy by email | No |
+| End it | The others who can open Contracts. Not the employee | No |
 
 | Column | What it shows |
 |---|---|
@@ -406,9 +501,9 @@ Press a contract to open it. Everything is done on its page: one main button, wh
 
 | Status | What it means |
 |---|---|
-| **Draft** | Being prepared. Only HR sees it. It can be changed or deleted |
+| **Draft** | Being prepared. The employee does not see it. Everybody who can open Contracts does. It can be changed or deleted |
 | **Issued** | Its words are fixed and it has its number. It waits for the signatures |
-| **Signed** | Both have signed |
+| **Signed** | Both have signed in Praxis, or HR said it was signed on paper |
 | **Past Its End** | Its end date has passed and it was neither renewed nor ended |
 | **Ended** | It is over |
 
@@ -428,6 +523,8 @@ that day all the same.
    what changes.
 5. Press **Create Draft**. The contract opens, already written.
 
+Somebody who has left can still be given a termination letter or a certificate of employment.
+
 [Watch: preparing a contract](video:emp1-your-people@04:20)
 
 ### Complete and Check a Draft {#people-contract-write needs="MOD-12 edit"}
@@ -440,34 +537,40 @@ that day all the same.
    AI** writes the duties for you to correct.
 4. On **Clauses**, read the wording. Untick **Include in the Document** to leave a clause out, press
    **Add Clause** for one of your own, or **Restore Standard** to take back your changes.
-5. The document on the right is what will be printed. **View** opens it alone.
+5. The document on the right is what will be printed. **View** opens it alone. On a phone, **Edit** and
+   **Preview** go from the fields to the document.
 
-A clause marked **Statutory** follows the Labour Code. Praxis warns you when you change one.
+A clause marked **Statutory** follows the Labour Code. Praxis warns you when you change one, and it cannot be
+left out. Choose the **Contract Language** before you change a clause: another language brings the standard
+words back.
 
 [Watch: completing a draft](video:emp1-your-people@04:32)
 
 ### Issue, Sign and File It {#people-contract-sign needs="MOD-12 edit"}
 
 1. When the line reads **Ready to issue**, press **Issue Contract** and confirm. The words are fixed from
-   here, and the contract takes its number. Pressed too early, it names each empty box and opens the first.
+   here, and the contract takes its number. Pressed too early, it names each empty box and opens the first. The
+   employee is not told.
 2. {needs="MOD-12 approve"} Press **Sign for the Company**. Praxis asks you to prove it is you, as for any
-   signature. The company signs before the person, and the contract carries your signature and the company
+   signature. Do it first: the contract cannot be sent by email before. It carries your signature and the company
    seal: when either is missing, a note says which, and you cannot sign until you have both. **Open My Signature** is
-   where you set yours up.
+   where you set yours up. If you do not hold the seal, ask a colleague who does to open this contract and sign it:
+   Praxis does not tell them.
    ![The Signing tab of an issued contract](shot:people-contract-signing)
 3. The person signs in one of three ways:
-   - In **My HR**, when they have a login ([Contracts](#ws-my-hr-contracts)).
+   - In **My HR**, when they have a login ([Contracts](#ws-my-hr-contracts)). Praxis does not tell them it is
+     there: tell them to open **My HR**, then **Contracts**.
    - By email: press **Send for Signature**, which becomes the main button once the company has signed. Pick
      the address under **Send To**, check the email, and press **Send**. They read it and sign from a link, with
      a code sent to the same address. The link opens in any browser and never asks them to log in. It lasts
      7 days, and sending again replaces it.
-   - On paper: on the **Signing** tab, press **Print**, have it signed, then **Upload Signed Copy** and **Mark
-     Signed**.
-4. When both have signed, the contract reads **Signed** and the signed copy is in the
-   [Library](/library/documents).
+   - On paper: on the **Signing** tab, press **Print** and have it signed.
+4. You have finished when the contract reads **Signed**. When both signed in Praxis, this happens by itself: the
+   signed copy goes to the [Library](/library/documents) and to the person's **Documents**, and is emailed to them.
 
-If it was signed on paper and you do not have the scan yet, press **Mark Signed** alone, and upload the
-copy later.
+{needs="MOD-12 approve"} For a contract signed on paper, press **Upload Signed Copy**, then **Mark Signed**. If you
+do not have the scan yet, press **Mark Signed** alone, and upload the copy later. Nothing is emailed: give the
+person their copy.
 
 [Watch: signing a contract](video:emp1-your-people@04:54)
 
@@ -488,10 +591,10 @@ copy later.
 
 1. When somebody leaves, use [End Employment](#people-end): it ends the contract on the same day.
 2. To end a contract and keep the person, open it, press the three dots, then **End Contract**, and confirm. It
-   ends today.
+   ends today, and this cannot be undone. The employee is not told.
 
-A draft made by mistake is deleted the same way, with **Delete Draft**. It leaves the list at once. An issued contract is
-never deleted: it is ended.
+{needs="MOD-12 delete"} A draft made by mistake is deleted the same way, with **Delete Draft**. It leaves the list at
+once. An issued contract is never deleted: it is ended.
 
 #### Messages You May See
 
@@ -499,9 +602,8 @@ never deleted: it is ended.
 |---|---|---|
 | The start date *date* is more than two years from now. Check the year. | The year is probably mistyped | Correct the start date |
 | *Name* is suspended. Reactivate them on their staff file before preparing a contract | A suspended person cannot be given a contract | Press **Reactivate** on their record |
-| *Name* left on *date*. Bring them back on their staff file first | They no longer work here | Press **Bring Back** on their record |
+| *Name* left on *date*. Bring them back on their staff file before preparing a contract | They no longer work here. A termination letter and a certificate of employment can still be made | Press **Bring Back** on their record |
 | This contract cannot be issued yet | A required box is empty. The message names each one | Press **Go to the Box** beside it, fill it in, and issue again |
-| This contract has been issued: its wording is what the parties were given | The words are fixed | Amend it, or end it and prepare another |
 | Only a draft can be deleted. This contract was issued: end it instead. | It was given to somebody | End it |
 | Sign for the company first, then send it to the person. | The company signs first | Press **Sign for the Company** |
 | Ask an administrator to give you the company seal: this contract carries it. | You may sign, but you hold no seal of this company | Ask for the seal, or have a colleague who holds it sign |

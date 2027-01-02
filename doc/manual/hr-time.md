@@ -10,8 +10,9 @@ This chapter is about the working day. **Attendance** says who came, when, and w
 anything. **Discipline** is where a problem is put to an employee, answered and closed.
 
 What each person sees of their own is in [My HR](#ws-my-hr): their clock, their leave, and the queries
-addressed to them. How lateness and unpaid leave reach the payslip is decided in
-[Payroll](/hr/payroll).
+addressed to them. How lateness and unpaid leave reach the payslip is in
+[What Goes Into the Pay](#pay-what-counts). A word you do not know, such as held, waive or query, is in
+[Words About Time and Conduct](#time-words).
 
 ## Who Can Do What {#time-access}
 
@@ -21,8 +22,9 @@ These are the roles a new company starts with. Your company can change them in
 | Role | Opens | Can change |
 |---|---|---|
 | CEO | Everything on these pages | Everything |
-| Human Resources | Everything on these pages | Everything: correct a shift or a day, waive a charge, write the house rules, set the kinds of leave, raise a query, record and approve a sanction |
-| Super Admin, Management, Finance | Everything on these pages | Nothing here: they see |
+| Human Resources | Everything on these pages | Everything except approving leave, which a new company leaves to the person's manager, then the CEO: correct a shift or a day, waive a charge, write the house rules, set the kinds of leave, record and cancel leave, raise a query, record and approve a sanction |
+| Super Admin, Management | Everything on these pages | Nothing here: they see |
+| Finance | Attendance, leave and the house rules. Not Discipline | Nothing here: they see |
 | A person's manager | The leave requests of their own team, in **Approvals** | Their answer to each |
 | Every other role | Only their own attendance, leave and queries, in **My HR** | Their own requests and answers |
 
@@ -31,6 +33,27 @@ changed it last, and when.
 
 Nobody decides about themselves. Your own shift, your own leave, a query addressed to you: somebody else
 must do it. The CEO is the one exception, and it is written in the [Audit Log](#ctl-audit).
+
+## Words About Time and Conduct {#time-words screen=/hr/attendance}
+
+| Word | What it is |
+|---|---|
+| Clock in, clock out | To tell Praxis that you start work, and that you stop |
+| Shift | One clock-in and the clock-out that goes with it |
+| Held | A clock-in that does not count until somebody approves it |
+| Worksite, radius | A point on the map, and the distance around it, in metres, that counts as being there |
+| Settled day | A day that is over, with its status and its cost. Praxis settles yesterday each night |
+| Charge | To take money from the pay for a late or absent day |
+| Waive | To take nothing for a day, and keep the lateness or the absence on record |
+| Uphold | To charge a waived day after all |
+| Tier | One step of a lateness rule, such as *after 60 minutes, 10% of the day*. Only the highest step reached counts |
+| Balance | The days of leave somebody still has |
+| Carry-over | The unused days kept after 31 December |
+| Allowance | For leave: one person's own number of days, in place of everybody's |
+| Mission | A trip for work. It takes no leave |
+| Query | A question put to an employee in writing, which they must answer by a date |
+| Sanction | A decision recorded against an employee: a warning, a reprimand, a demotion, a suspension or a dismissal |
+| Lift | To end a sanction today. It stays on the person's file |
 
 ## Attendance {#time-attendance screen=/hr/attendance}
 
@@ -42,7 +65,7 @@ Attendance opens on **Today**: who has clocked in, who has not, and what waits f
 |---|---|
 | **Charge for Lateness and Absence** | Whether a late or absent day costs anything ([Charge for Lateness and Absence](#time-charge)) |
 | **Attendance Bonus** | What people get for coming to work and being on time, if your company gives a bonus for it ([Give an Attendance Bonus](#time-bonus)) |
-| **Today**, **History**, **Map** | The three views: one day, a period, and where people clocked in. **Bonus** joins them once the attendance bonus is on |
+| **Today**, **History**, **Map** | The three views: one day, a period, and [where people clocked in](#time-map). **Bonus** joins them once the attendance bonus is on, for people who may approve attendance |
 | **Day** | The day shown. Pick another to look back |
 | **Held for Approval** | Clock-ins that wait for a yes or a no. The table is there only when one is waiting |
 | **Clock-ins** | One line for each shift: the times, the place and the device |
@@ -62,7 +85,9 @@ These words appear beside a clock-in:
 | **Still In** | They have not clocked out |
 | **Held** | It waits for approval |
 | **On-site**, **Off-site** | Inside or outside the circle of a worksite |
-| **Unapproved** | The device is not one you have approved |
+| **Recorded**, **Known** | The device is noted, or is one you approved |
+| **Unapproved** | The device is not one you have approved. It shows once your company flags or holds new devices |
+| **Location Not Verified** | The clock-in carried no location: the phone's location was off, slow or refused |
 | **Offline** | The phone had no internet. The time is when they pressed, not when it arrived |
 | **Auto Closed** | They forgot to clock out, and Praxis closed the shift |
 
@@ -73,11 +98,13 @@ These words appear beside a clock-in:
 
 ### How a Clock-In Is Counted {#time-clock}
 
-People clock in from the clock at the top of every page ([My HR](#ws-my-hr-attendance)). Three rules
+People clock in from the clock at the top of every page ([My HR](#ws-my-hr-attendance)). On a phone that clock
+is not at the top: they press the round button at the bottom right, and its first line is the clock. Three rules
 explain almost every question you will be asked:
 
-- A clock-in is never refused. Somebody at the gate with a bad signal, or far from the worksite, is
-  recorded all the same. If something is not right it is marked, or held for you to decide.
+- A bad signal, a place far from the worksite or a new device never refuses a clock-in: it is recorded all the
+  same. If something is not right it is marked, or held for you to decide. Only a second clock-in on the same day
+  is refused. After *You have already clocked out today*, [open their shift again](#time-shift).
 - The working days and the start of each day are the **Working Hours** on their own record. Without any,
   Praxis takes the opening time of their company. Ten minutes are allowed before a day reads late.
 - A forgotten clock-out closes by itself two hours after the end of the person's day. The shift ends
@@ -99,7 +126,11 @@ every worksite, or from a device nobody has approved ([Clock-In Rules](#time-clo
 4. If it is not right, press the three dots on the line, then **Reject**, and say why. The employee
    reads your reason, and the shift does not count.
 
-The day is worked out again as soon as you decide.
+The day is worked out again as soon as you decide, and the employee is told. Your answer is final. If you
+rejected by mistake, [change the day](#time-day-change) to **Present**.
+
+Most of the time you are told when a clock-in is held, by the bell and by email. You are not told when the phone sent
+its location a few seconds late, or when a clock-out is held: look at **Held for Approval** each morning.
 
 [Watch: deciding a held clock-in](video:emp3-time-and-conduct@00:55)
 
@@ -113,7 +144,8 @@ For somebody who forgot to clock out, or clocked out by mistake and is still at 
 4. If they are still at work, tick **They are still at work: remove the clock-out**, then press **Reopen
    Shift**. Their clock runs again.
 
-To say that somebody who never clocked in was at work, [change the day](#time-day-change) instead.
+Only the end of a shift can be corrected. To put right a wrong start, or to say that somebody who never clocked in
+was at work, [change the day](#time-day-change) instead. Praxis does not tell the employee: tell them yourself.
 
 ### Choose What an Unusual Clock-In Does {#time-clock-rules needs="MOD-14 approve"}
 
@@ -125,7 +157,7 @@ To say that somebody who never clocked in was at work, [change the day](#time-da
    |---|---|
    | **Count It** | The clock-in counts like any other |
    | **Count It and Flag It** | It counts, and the log shows what was unusual |
-   | **Hold It for Approval** | It waits in **Held for Approval**, and counts once a manager approves it |
+   | **Hold It for Approval** | It waits in **Held for Approval**, and counts once HR or the CEO approves it |
 
 3. If you chose to hold them, read the question and press **Hold Them**.
 
@@ -162,18 +194,27 @@ refused it on their phone: they can allow it in the phone's own settings.
 
 [Watch: approving a device](video:emp3-time-and-conduct@01:27)
 
+### See Where People Clocked In {#time-map}
+
+1. On [Attendance](/hr/attendance), press **Map**. It opens on the last 7 days.
+2. Each pin is a clock-in, and each circle a worksite. The colour of a pin says whether it was on site, off site,
+   or without a worksite.
+3. Press a pin for the name, the day, the times and how far it was.
+
+The line under the map counts the clock-ins with no location: they have no pin.
+
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
 | Attendance is shared with Live and read-only in Test. Switch to Live to make changes. | You are in TEST | Switch to LIVE |
 | This is your own shift, so someone else must correct it. | It is your shift | Ask a colleague in HR |
-| This is your own punch, so someone else must decide it. | It is your own clock-in that is held | Ask a colleague in HR |
-| This shift is still running | They have not clocked out, so there is nothing to correct | Wait for the end of their day |
+| This is your own punch, so someone else must decide it. | It is your own clock-in that is held. Punch is another word for clock-in | Ask a colleague in HR |
+| This is your own attendance, so someone else must decide it. | The day is yours | Ask a colleague in HR |
 | The shift must end after it began. | The end you gave is before the start | Check the day and the time |
 | The shift cannot end in the future. | The time has not come yet | Give a time that has passed |
 | A shift cannot last more than 24 hours. | The end is more than a day after the start | Check the date |
-| This device is blocked. Approve it to let it clock in again. | You blocked it before | Press **Approve** on its line |
+| The street map is not switched on. Ask Praxis to switch it on. | The map shows the pins without the streets | [Ask for help](#sf-send) if you need the streets |
 
 #### Related
 
@@ -184,7 +225,8 @@ refused it on their phone: they can allow it in the phone's own settings.
 ## Attendance History {#time-history screen=/hr/attendance}
 
 Every night, Praxis settles the day that has just ended: one line for each person, with one status.
-**History** shows these days for any period.
+**History** shows these days for any period. Today is there for whoever has clocked in. Somebody who never
+clocked in today can be changed from tomorrow.
 
 ![Attendance over a quarter](shot:time-history)
 
@@ -197,7 +239,7 @@ Every night, Praxis settles the day that has just ended: one line for each perso
 | **Attendance Rate** | Of the days people were expected, how many they came |
 | **Punctuality** | Of the days they came, how many they were on time |
 | **Absences**, **Late** | How many days, and the time lost to lateness |
-| The coloured squares | One square for each day, the worst thing that happened on it |
+| The coloured squares | One square for each day, with the worst thing that happened on it: red absent, amber late, green present, blue on leave or on mission, orange suspended, grey a holiday or a day off. A dashed square is a day not settled yet |
 | **Compare** | Everybody in the report side by side, the most absences first |
 | **Download Excel** | The same days in a workbook |
 | **More Actions** | **Only Charged Days**, to see only what costs money, and **Run a Day Again** |
@@ -234,11 +276,13 @@ an agreement nobody recorded.
    | **On Leave** | Counts as paid leave. It does not come off their leave balance: for that, record a leave |
    | **Day Off** | Not a working day for this person |
 
-3. Say **Why**. The employee reads it on their own record.
+3. Say **Why**.
 4. Press **Save Change**.
 
-A question Praxis had asked about that day closes by itself. **Undo Change** puts back what the clock
-said.
+Praxis does not tell the employee, and your reason is hard to see on their page: tell them yourself. A question
+Praxis had asked about that day closes by itself, unless you chose **Absent**.
+
+Made a mistake? Press **Change** again, then **Undo Change**: it puts back what the clock said.
 
 [Watch: correcting a day](video:emp3-time-and-conduct@02:11)
 
@@ -250,8 +294,9 @@ The day stays late or absent, and costs nothing.
 2. Press **Waive**, say **Why**, then press **Waive Day**.
 3. To charge it after all, press **Uphold**.
 
-The amount stays on the record and payroll leaves it out. A lateness or an absence recorded after a
-month's payroll was prepared comes off the next one, on its own line.
+The amount stays on the record and payroll leaves it out. A question Praxis had asked about that day closes. Praxis
+does not tell the employee: tell them yourself. A lateness or an absence recorded after a month's payroll was
+prepared comes off the next one, on its own line.
 
 ### Run a Day Again {#time-day-run needs="MOD-14 edit"}
 
@@ -272,7 +317,7 @@ In a new company this is off: days read late or absent, and nobody loses anythin
 3. Read the question, then press **Start Charging**.
 
 From then on each late or absent day is counted by the rules that are on. Turning it off stops new
-charges. What was already charged stays, until you waive it.
+charges. What was already charged stays, until you waive it. Nobody is told when you turn it on or off.
 
 > **Important:** Tell your staff before you turn it on. A deduction somebody meets for the first time on
 > their payslip is the one they argue about.
@@ -300,7 +345,7 @@ Nobody is paid yet. Each month, before you compute the payroll:
 1. On [Attendance](/hr/attendance), press **Bonus** and pick the **Month**. **Reached Both Marks** lists the
    people who can have it, and **Did Not** the others, with their figures.
 2. Tick each name you agree with, then press **Confirm Ticked Names**. The bonus goes on the next payroll.
-   If that payroll is already computed, press **Recompute** on it.
+   If that payroll is already computed, press **Recompute** on it. The people are not told.
 3. To change your mind, press **Take Back** on the person's line. A bonus already paid cannot be taken back.
 
 You cannot confirm your own name: a colleague does it. If somebody you confirmed is corrected afterwards and
@@ -325,13 +370,14 @@ To change the marks or the amount, press **Change**. Names already confirmed kee
 ## House Rules {#time-rules screen=/hr/training?view=rules}
 
 A house rule says, once and for everyone, what a late or absent day does. It can ask the employee a
-question, take a share of the day's pay, or take a fixed amount.
+question, or take a share of the day's pay.
 
 ![The house rules](shot:time-rules)
 
 Your company starts with two rules, both **Off**: `Lateness deduction`, on a rising scale, and
-`Unexcused absence`. A rule costs nothing until two things are true: the rule is **On**, and [Charge
-for Lateness and Absence](#time-charge) is on.
+`Unexcused absence`, a full day's pay. A rule does nothing, not even a question, until two things are true: the
+rule is **On**, and [Charge for Lateness and Absence](#time-charge) is on. The queries Praxis sends on Monday are
+apart: they leave all the same ([The Lateness Queries Praxis Sends](#time-lateness)).
 
 [Watch: what a late day costs](video:emp3-time-and-conduct@02:30)
 
@@ -339,14 +385,17 @@ for Lateness and Absence](#time-charge) is on.
 
 1. Open [People & HR · Training & SOPs](/hr/training), then press **House Rules**.
 2. On the rule, press **Edit**. ![A lateness rule and its tiers](shot:time-rule-edit)
-3. In **What It Does**, pick one: **Raise a query only**, **Deduct a share of the day** or **Deduct a
-   fixed amount**.
-4. For lateness, set the **Tiers**: after how many minutes, and how much of the day. Only the highest
-   tier reached is charged, never the sum.
+3. In **What It Does**, pick **Raise a query only** or **Deduct a share of the day**.
+4. For lateness, set the **Tiers**: after how many minutes, and how much of the day. Press **Add Tier** for one
+   more. Only the highest tier reached is charged, never the sum.
 5. Link the procedure that says so in **Procedure This Enforces**. It is shown beside every charge. When
    you publish a new version of that procedure, the rule follows it.
-6. Tick **Ask the employee about it** to send them a query, with the days they have to answer.
-7. Press **Save Rule**.
+6. Tick **Ask the employee about it** to send them a query, with its **Severity** and the days they have to answer.
+   **Raise a query only** sends nothing while this box is not ticked.
+7. Press **Save Rule**. It counts from the next day settled. Nobody is told: tell your staff yourself.
+
+> **Important:** Do not choose **Deduct a fixed amount**: for now Praxis takes nothing with it. Use **Deduct a share
+> of the day**.
 
 ### Write a New Rule {#time-rule-new needs="MOD-16 approve"}
 
@@ -355,22 +404,27 @@ For example, a softer lateness rule for drivers who start at the port.
 1. Press **New Rule**.
 2. Give it a **Code**, `LATE_DRIVERS`, and a **Name**, `Lateness, drivers`. The code cannot be changed
    later.
-3. Pick the **Kind**, **Lateness** or **Absence**, and fill in the rest as above.
-4. Press **Create, Switched Off**.
-5. When everybody has been told, press **Turn On**.
+3. Pick the **Kind**, **Lateness** or **Absence**, and what the rule does under **Effect**.
+4. For an absence, type under **Amount / Percentage** the share of the day to take, such as `100`. For a lateness,
+   Praxis does not use this box: type `0`.
+5. Tick **Raise a query** to ask the employee about it, and name the procedure under **Procedure It Enforces**.
+6. Press **Create, Switched Off**.
+7. For a lateness rule, press **Edit** on the new rule and add its **Tiers**. Without them, a late day costs nothing.
+8. When everybody has been told, press **Turn On**.
 
 One rule of each kind applies at a time, the same for everyone. Turn off the old one before you turn on
 the new one.
 
-**Delete** is there only for a rule that has never been applied to anybody. For the others, use **Turn
-Off**.
+**Delete** is there only for a rule you wrote, that is off, and that has never been applied to anybody. For the
+others, use **Turn Off**.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
 | No rule is switched on | Attendance is recorded and nothing is charged | Nothing, if that is what you want |
-| Charging is off | Rules are on, but the switch in Attendance is off | Open Attendance and turn it on when you are ready |
+| Charging is off | Rules are on, but the switch in Attendance is off: nothing is taken and nothing is asked | Open Attendance and turn it on when you are ready |
+| *Name* is already on, and only one lateness rule applies at a time. Turn it off first. | Two rules of one kind cannot be on together | Press **Turn Off** on the other one, then **Turn On** on yours |
 | No procedure linked | The rule names no written procedure | Edit the rule and link one: a deduction is easier to accept when it is written down |
 
 #### Related
@@ -395,8 +449,18 @@ Press a request to open it. Everything is done in its window.
 | **Balance** | What they will have by the first day of that leave. In red, it is not enough |
 | **Status** | Where the request is, and who it is waiting for |
 
-Requests come from the employees themselves, in [My HR](#ws-my-hr-leave-requests). The person's manager is
-asked first, then the next in your company's chain ([Approval Chains](#ctl-chains)).
+Requests come from the employees themselves, in [My HR](#ws-my-hr-leave-requests). In a new company, the person's
+manager answers first, then the CEO. HR is told of each request and follows it here, and does not approve it. Your
+company can change who answers in [Approval Chains](#ctl-chains).
+
+| Step | Who acts | Where they find it | What the employee sees in My HR |
+|---|---|---|---|
+| 1 | The employee asks | **My HR**, **Leave** | **Requested**, and who it waits for |
+| 2 | Their manager answers | The bell, an email, or [Approvals](/control/approvals) | It now waits for the CEO |
+| 3 | The CEO answers | The same | **Approved**, or **Rejected** with the reason |
+
+Somebody with no manager goes straight to the CEO. A manager who does not answer is reminded after 24 hours. After
+48, the CEO is told, and can answer for both.
 
 > **Important:** Leave approved in TEST does not show in Attendance, because attendance always shows LIVE.
 
@@ -413,17 +477,23 @@ asked first, then the next in your company's chain ([Approval Chains](#ctl-chain
 
 ### Answer a Request {#time-leave-decide}
 
-1. Open [People & HR · Leave](/hr/leave) and press the request. ![A request, ready to be decided](shot:time-leave-decide)
+1. Open the request. If you are the person's manager, press the alert, or open [Approvals](/control/approvals)
+   and press **Review**. If you can open People & HR, open [Leave](/hr/leave) and press the request. ![A request, ready to be decided](shot:time-leave-decide)
 2. Read the dates, the reason, the balance after it, and open the document if there is one.
-3. Press **Approve**. On a first step the button may read **Validate**: the next person then decides, and a
-   message says your answer is recorded. If the next step is yours as well, you answer only once.
+3. Press **Approve**. If your company added a checking step, the button reads **Validate** there. When somebody has
+   to answer after you, a message says your answer is recorded. If the next step is yours as well, you answer only
+   once.
 4. To refuse, press **Reject** and say why. The employee reads your reason.
 
 The buttons are there only when it is your turn. Otherwise you see `Waiting for` and a name, and **Open in
 Approvals** when you follow approvals.
 
-The days come off the balance when the request is approved, not before. The employee is told, and
-Attendance reads **On Leave** for those days.
+The days come off the balance at the last yes, not before. The employee is told by the bell and by email, and
+Attendance reads **On Leave** for those days. You have finished when the request reads **Approved** or
+**Rejected**.
+
+An answer cannot be taken back. After a **Reject** by mistake, the employee asks again. Leave approved by mistake is
+[cancelled](#time-leave-cancel) by HR.
 
 > **Tip:** A sick note or a maternity certificate can be opened only by people who can open Leave, and by
 > whoever has to decide.
@@ -443,20 +513,25 @@ For a colleague who asked by phone, or was sent on a mission.
 5. Give **From** and **To**. Tick **First day is a half day** or **Last day is a half day** if it is so.
 6. Press **Submit Request**.
 
-It is approved like any other request, by the same people.
+It is approved like any other request, but never by the person who recorded it: when that is their manager, it goes
+straight to the CEO. The employee is not told until the answer. To take back a request you recorded by mistake, ask
+the person who answers to reject it.
 
 [Watch: recording leave for a colleague](video:emp3-time-and-conduct@03:29)
 
 ### End Leave Early or Cancel It {#time-leave-cancel needs="MOD-15 edit"}
 
 1. Press **Approved** above the list, then press the leave to open it.
-2. If it has begun, press **End Early**. If it has not, press **Cancel Leave**, or **Cancel Mission** for a
-   mission. ![Somebody comes back before the end](shot:time-leave-cancel)
+2. If it began before today and is not over, press **End Early**. For any other, press **Cancel Leave**, or
+   **Cancel Mission** for a mission. ![Somebody comes back before the end](shot:time-leave-cancel)
 3. Say why. The employee is told.
 4. Press the same button again to confirm.
 
 Leave that has begun keeps the days already taken, and gives back the rest, today included. If it was
-never taken at all, tick **This leave was never taken: give every day back**.
+never taken at all, tick **This leave was never taken: give every day back**. For leave that is already over, this
+box must be ticked.
+
+It cannot be undone: if the leave was right after all, [record it again](#time-leave-new).
 
 [Watch: somebody back sooner](video:emp3-time-and-conduct@03:42)
 
@@ -513,7 +588,10 @@ A new company starts with these:
    | **Paid** | Untick it, and payroll takes these days off the pay |
    | **Document Required** | Nobody can ask for this leave without attaching one |
 
-4. Press **Save**.
+4. Press **Save**. Nobody is told. Changed by mistake? Change it again.
+
+A kind of leave cannot be added or taken away here. Maternity leave is offered to women and paternity leave to men,
+from what their record says.
 
 ### Give One Person Their Own Allowance {#time-leave-allowance needs="MOD-15 edit"}
 
@@ -525,7 +603,7 @@ For long service, or for what was promised when they were hired.
    this year since then.
 4. Say why in **Reason**, then press **Save**. Their balance changes at once.
 
-**Change** corrects it. **Remove** puts the person back on what everybody gets.
+**Change** corrects it. **Remove** puts the person back on what everybody gets. Praxis does not tell the person.
 
 [Watch: one person's own allowance](video:emp3-time-and-conduct@04:02)
 
@@ -544,8 +622,9 @@ read the answer, then close it, or follow it with a **sanction**. Everything sta
 **Open Cases** counts them all. The four totals beside it, one for each stage that waits for somebody, show
 only those when you press them. Below, **Open**, **Closed** and **All** choose the list.
 
-Press a case to open its page: the query, the answer, the sanction, and where the case stands. Everything is
-done there: one main button, which is the next step for you, and the three dots for the rest.
+Press a case to open it: the query, the answer, the sanction, and where the case stands. Everything is
+done there: one main button, which is the next step for you, and the three dots for the rest. **Open the Person's
+File** goes to their record.
 
 | Stage | What it is waiting for |
 |---|---|
@@ -554,7 +633,22 @@ done there: one main button, which is the next step for you, and the three dots 
 | **Awaiting Approval** | Somebody who can approve a suspension or a dismissal |
 | **Awaiting Answer** | The employee |
 | **Sanctioned** | Nothing. A sanction is in force |
-| **Lifted**, **Closed**, **Declined** | Nothing. The case is over |
+| **Lifted**, **Closed**, **Declined** | Nothing. The case is over. **Declined** means that the sanction was rejected |
+
+Who can see a case: HR, the CEO, Super Admin and Management, in a new company. The employee sees in My HR the queries
+sent to them and their sanctions, even those lifted or over. They never see a sanction that waits for approval, was rejected, or was
+only prepared by Praxis. Their manager sees nothing and is not told.
+
+| When you | Is the employee told? | Can it be undone? |
+|---|---|---|
+| Send a query | Yes, at once, by the bell and on their phone | No. You can only close it |
+| Receive their answer | Those who can open Discipline are told | They answer once |
+| Close a case with no sanction | No. Tell them yourself | No |
+| Record a warning, a reprimand or a demotion | Yes, at once | It cannot be changed, only lifted |
+| Record a suspension or a dismissal | Yes: at once if you may approve it, and if not, once it is approved | It cannot be changed, only lifted |
+| Reject a sanction | No. Whoever recorded it is told | Record another one |
+| Lift a sanction | Yes | No |
+| Drop a warning Praxis prepared | No | No |
 
 ### Raise a Query {#time-query-new needs="MOD-71 create"}
 
@@ -568,7 +662,15 @@ done there: one main button, which is the next step for you, and the three dots 
    days.
 7. Press **Send Query**.
 
-They are told at once and answer in [My HR](#ws-my-hr-discipline).
+They are told at once, by the bell and on their phone. They find it in My HR, under **Waiting on You** and in
+[Discipline](#ws-my-hr-discipline), and answer there. Somebody with no login is not told by Praxis: give them the
+question on paper, and [write down their answer](#time-query-answer).
+
+Who acts next: the employee, until the date. When they answer, you are told and the case moves to **To Decide**.
+With no answer it moves to **Overdue**, and nobody is told: look at the page each week. You can then
+[close the case](#time-query-close) or [record a sanction](#time-sanction).
+
+A query that has been sent cannot be changed. Sent by mistake? [Close it](#time-query-close).
 
 [Watch: asking a question in writing](video:emp3-time-and-conduct@04:24)
 
@@ -576,14 +678,18 @@ They are told at once and answer in [My HR](#ws-my-hr-discipline).
 
 1. Open the case, press the three dots, then **Record Their Answer**.
 2. Copy what they said in **What They Said**, and the day they said it in **Answered On**.
-3. Press **Save Answer**. Their file says it was written down by you.
+3. Press **Save Answer**. Their file says it was written down by you. It cannot be changed afterwards: read it again
+   first.
 
 ### Close a Case With No Sanction {#time-query-close needs="MOD-71 edit"}
 
 1. Open the case and read the answer. ![A query and its answer](shot:time-case)
 2. Press the three dots, then **Close Without Sanction**.
-3. If the day had cost them something, tick the box to waive it as well.
+3. If the day had cost them something, the box that waives the deduction is already ticked. Untick it to keep the
+   deduction.
 4. Add a **Note** if you want to, then press **Close Query**.
+
+The case reads **Closed**, and this cannot be undone. Praxis does not tell the employee: tell them yourself.
 
 [Watch: reading the answer and deciding](video:emp3-time-and-conduct@04:55)
 
@@ -603,6 +709,8 @@ They are told at once and answer in [My HR](#ws-my-hr-discipline).
 4. If they can still answer the query, say **Why This Cannot Wait**. It is kept on the file.
 5. Press **Record Sanction**. The employee is told in My HR.
 
+A sanction cannot be changed once it is recorded. If it is wrong, [lift it](#time-sanction-lift) and record another.
+
 ### Approve a Suspension or a Dismissal {#time-sanction-approve needs="MOD-71 approve"}
 
 These two need somebody with the right to approve. In a new company that is the CEO and Human Resources,
@@ -614,6 +722,8 @@ nothing happens to the employee until the answer.
    day the sanction reads **Upcoming**.
 3. To refuse, press **Reject** and say why. Whoever recorded it is told, and the employee never knew. The query
    opens again, so that another decision can be taken. A sanction with no query before it reads **Declined**.
+
+Whoever may approve sanctions is told when one waits, by the bell and by email.
 
 [Watch: approving a suspension](video:emp3-time-and-conduct@05:46)
 
@@ -657,11 +767,10 @@ counts. The employee knows nothing of it: it is for HR to issue it, change it or
 |---|---|---|
 | The employee can still answer until *date*. After that you can decide without an answer. | The date to answer by has not come | Wait, or say **Why This Cannot Wait** |
 | The employee has not answered. The sanction records that no answer came. | The date has passed with no answer | Go on. Their silence is written on the sanction |
-| This takes effect once the CEO approves it. | You can propose it, not approve it | Press **Send for Approval** |
+| This takes effect once the CEO approves it. | You can propose it, not approve it. Anybody who may approve sanctions can answer, not only the CEO | Press **Send for Approval** |
 | This query already has an answer. | They answered while you were writing | Read their answer |
 | A sanction already follows this query | Somebody decided before you | Open the case again |
 | This warning has already been issued or dropped. | A colleague has dealt with it | Nothing |
-| This person is at the top of the company and never gets a lateness query. | They report to nobody | Nothing |
 
 #### Related
 

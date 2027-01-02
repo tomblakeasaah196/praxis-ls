@@ -10,7 +10,8 @@ holds your vacancies and everybody who applied. **Training & SOPs** holds the tr
 company's written procedures and the list of things to do for a new colleague.
 
 What an employee sees of their own training is in [My HR](#ws-my-hr-trainings). Once somebody is hired,
-their record and their contract are in [Your People](#people-employees).
+their record and their contract are in [Your People](#people-employees). A word you do not know, such as stage,
+panel or requirement, is in [Words About Hiring and Training](#hiring-words).
 
 ## Who Can Do What {#hiring-access}
 
@@ -32,10 +33,58 @@ procedure and checklist: who created it, who changed it last, and when.
 > access to. For a role without it, under **Mail** in [Control · Roles](/control/roles), the **Email** and
 > **Email Invite** buttons and the **Mail** tab are not drawn.
 
+## From the Advert to the First Day {#hiring-path needs="MOD-11 view"}
+
+Everything you do to bring in one new person, in order.
+
+| Step | What to do | Who does it, in a new company | Who is told |
+|---|---|---|---|
+| 1 | [Create the vacancy](#hiring-vacancy-new), and [check the advert](#hiring-vacancy-edit) | HR | Nobody |
+| 2 | [Open it, then publish it](#hiring-publish) | HR | People who asked your website for job alerts |
+| 3 | Read the applications, and [move the good ones along](#hiring-stages) | HR | Nobody |
+| 4 | [Book an interview](#hiring-interview), and send the invitation | HR | The panel by itself. The candidate by the email you send |
+| 5 | [Give a verdict](#hiring-verdict) | Each member of the panel | Everybody who can open Recruitment |
+| 6 | [Write with an offer](#hiring-email), from the template *Job offer* | HR | The candidate, by your email |
+| 7 | [Hire them](#hiring-hire) | HR | Nobody: tell your colleagues yourself |
+| 8 | [Prepare the contract](#people-contract-new) and have it signed | HR, then the two people who sign | The new colleague by email, when you press **Send for Signature**. Ask whoever signs for the company yourself |
+| 9 | [Ask for their papers](#people-papers-request) | HR | The new colleague, by email |
+| 10 | [Set their pay](#people-pay) | HR | Nobody |
+| 11 | [Give them a login](#ctl-user-new) | The CEO | The new colleague, by email |
+| 12 | [Follow their checklist](#hiring-checklist) | HR, with whoever does each step | Nobody: ask each person yourself |
+
+On the first day their record becomes **Active** by itself.
+
+## Words About Hiring and Training {#hiring-words needs="MOD-11 view or MOD-18 view"}
+
+| Word | What it is |
+|---|---|
+| Vacancy, role | A job you want to fill. The screens use both words |
+| Advert | The text a candidate reads |
+| Careers page | The page of your website that shows your open jobs |
+| Open application | A CV sent from your website with no job chosen |
+| Stage | How far a candidate has got, from **Applied** to **Hired** |
+| AI match | A mark out of 100 from Praxis AI, which compares the candidate with the advert. It decides nothing |
+| Panel | The colleagues who meet the candidate |
+| Scorecard | The same questions for every candidate, each marked out of five |
+| Talent pool | The people to contact again another time |
+| Probation | The trial period at the start of a job, in months |
+| Session | One training, on one day |
+| Requirement | A rule that says who must hold a qualification, and for how long it counts |
+| Pass | The proof that one person holds a qualification. Coming to the session gives it |
+| Facilitator | The person who gives the training |
+| Minutes | The written summary of what was said |
+| Procedure, SOP | The written way your company does something. SOP is short for standard operating procedure |
+| In force | The version to follow today |
+| Onboarding | The first weeks of a new colleague |
+| Template, checklist | The model list you write once, and one person's own list made from it |
+| Incumbent, successor | The person who holds a job today, and the person who could take it over |
+
 ## Recruitment {#hiring-recruitment screen=/hr/recruitment}
 
 Recruitment opens on the **Board**. Your vacancies are on the left. The one you pick opens on the right,
-with one column for each stage and a card for each candidate.
+with one column for each stage and a card for each candidate. Bringing somebody in for the first time? Follow
+[From the Advert to the First Day](#hiring-path). A word you do not know is in
+[Words About Hiring and Training](#hiring-words).
 
 ![The board of an open role](shot:hiring-board)
 
@@ -46,6 +95,9 @@ with one column for each stage and a card for each candidate.
 | **Email Templates** | The wording your emails to candidates start from ([Change the Email Templates](#hiring-templates)) |
 | The filters above the list | **All**, **Drafts**, **Open**, **Published**, **Paused**, **Closed**, each with its number |
 | **Sort by** | The order of the roles: the newest first, by title, or by the day each was last changed |
+
+On a phone, no role is open at first: press one in the list and it fills the screen. The columns of the board slide
+from side to side.
 
 A role is always in one of these states:
 
@@ -73,7 +125,7 @@ Praxis asks you a few questions and writes the advert from your answers.
 
 1. Open [People & HR · Recruitment](/hr/recruitment).
 2. Press **New Vacancy**. ![The first question of a new vacancy](shot:hiring-vacancy-new)
-3. Answer each question, then press **Next**. You can type, or press the microphone and say it. The
+3. Answer each question, then press **Next**. On the long questions you can also hold the microphone and speak. The
    questions are about the company that is hiring, the role, the department, how many people, how they
    work, where, the pay, and what matters most. Two more come at the end, about this role in particular.
 4. Press **Draft the Whole Vacancy with AI**.
@@ -100,8 +152,10 @@ department and a line of description, and leaves the advert for you to write.
    | **Department** | From your organisation chart. The person hired starts there | No |
    | **Employment Type**, **Work Mode**, **Working Hours** | How they will work | No |
    | **Probation** | In months. It goes on the record of the person hired | No |
-   | **Find a City** | Fills the city, the region and the country together | No |
-   | **Positions** | How many people you want | Yes |
+   | **Days On-Site**, **Days Off-Site**, **Days Off** | The days of the week, such as five on site and two off | No |
+   | **Find a City** | Fills **City**, **State / Region** and **Country** together | No |
+   | **Positions** | How many people you want | No |
+   | **Target Start Date** | The first day you hope for. It is proposed again when you hire | No |
    | **Minimum Experience**, **Skills** | What the AI compares each candidate with | No |
    | **Salary From**, **Salary To** | The pay for a month | No |
    | **Keep the salary confidential** | The range stays inside Praxis and is not on the careers page | No |
@@ -117,7 +171,9 @@ department and a line of description, and leaves the advert for you to write.
 
 ### Open and Publish a Role {#hiring-publish needs="MOD-11 approve"}
 
-Opening a role says you are hiring. Publishing it puts it on your careers page, for anyone to see.
+Opening a role says you are hiring. Publishing it puts it on your careers page, for anyone to see. Opening and
+pausing take the right to edit. Publishing and closing take the right to approve. The CEO and Human Resources have
+both. An open role cannot go back to being a draft.
 
 1. Pick the role, then press **Open**. The role is **Open**, and nobody outside sees it yet.
 2. Press **Publish to Careers**. The role is on your careers page at once, and its own link appears under
@@ -159,7 +215,10 @@ For somebody who brought their CV to the desk, or was recommended by a colleague
 3. Add their **CV**: a PDF, a Word file or a photo, up to 8 MB.
 4. Press **Add**.
 
-They are on the board under **Applied**. No email is sent to them.
+They are on the board under **Applied**. No email is sent to them. Everybody who can open Recruitment is told.
+
+A candidate cannot be deleted. A wrong name, email or phone is corrected on their page, with
+**Edit Contact Details**.
 
 ### Move a Candidate Along {#hiring-stages needs="MOD-11 edit"}
 
@@ -168,8 +227,8 @@ They are on the board under **Applied**. No email is sent to them.
    put them aside.
 3. To bring back somebody you put aside, press **Reopen** on their card. They go back to **Applied**.
 
-Nobody is emailed when a candidate changes stage. If you want them to know, [write to
-them](#hiring-email).
+Nobody is told when a candidate changes stage, not even when you reject them. If you want them to know, [write to
+them](#hiring-email). Moved to the wrong stage? Move them again.
 
 Pressing a card's name opens the [candidate's page](#hiring-candidate), where the same stages are in a
 list at the top.
@@ -203,7 +262,7 @@ a way to decide whom to read first. It rejects nobody, and it is not told to the
    |---|---|
    | **Pause** | The careers link stops taking applications until you press **Open** again |
    | **Close** | Praxis asks first: the role is over for good, and nobody else can apply or be added. Its candidates stay in **Candidates** |
-   | **Delete Permanently** | For a draft, or a role nobody applied to. It is gone, and it cannot be brought back |
+   | **Delete Permanently** | For a draft, or a role nobody applied to. It is gone, and it cannot be brought back. Applicants you had added to a draft by hand are deleted with it |
 
 When everyone you planned to hire is hired, a line on the role says **All positions are filled**. It keeps
 taking applications until you press **Close the Role**.
@@ -241,6 +300,7 @@ when you do not remember the role, or to sort many applications at once.
 - **Sort by** opens on the newest. It can also put first the best **AI Match**, the best **Scorecard** or the
   next interview, or go by name. Pressing the heading of a column does the same.
 - Pressing a line opens the candidate's page.
+- **Columns** chooses what the list shows, and **Clear Filters** shows everybody again.
 
 ### Move Several Candidates at Once {#hiring-candidates-bulk needs="MOD-11 edit"}
 
@@ -248,13 +308,14 @@ when you do not remember the role, or to sort many applications at once.
 2. Tick the candidates.
 3. Press **Shortlist**, **Mark Interviewed**, **Talent Pool** or **Reject** in the bar that appears.
 
-**Reject** asks you first. Nobody is emailed. Somebody already hired is left as they are, and hiring is
-done one person at a time, from their page.
+**Reject** asks you first. Nobody is told. Somebody already hired is left as they are, and hiring is
+done one person at a time, from their page. On a phone there are no boxes to tick: move each person from their page.
 
 ## A Candidate's Page {#hiring-candidate}
 
 Everything about one person who applied is on one page: their CV on the left, and what your team thinks,
-wrote and planned on the right. Open it from a card on the board or a line in **Candidates**.
+wrote and planned on the right. On a phone, the CV is a tab like the others. Open the page from a card on the board
+or a line in **Candidates**.
 
 ![A candidate, their CV and what the team thinks](shot:hiring-candidate)
 
@@ -282,8 +343,11 @@ wrote and planned on the right. Open it from a card on the board or a line in **
 4. Tick the colleagues on the **Panel**. You are ticked already.
 5. Press **Schedule**.
 
-The interview is in each panel member's calendar, and they are reminded an hour before. The candidate is
-not told yet. If you can send mail, the invitation opens next, already filled in: read it and send it.
+Each member of the panel is told, the interview is in their calendar, and they are reminded an hour before. The
+candidate is not told yet. If you can send mail, the invitation opens next, already filled in: read it and send it.
+If you closed it, press **Email Invite** in the **Interviews** tab.
+
+The panel cannot be changed afterwards. To change it, cancel the interview and book another.
 
 To change it, open the **Interviews** tab:
 
@@ -291,18 +355,20 @@ To change it, open the **Interviews** tab:
 |---|---|
 | **Reschedule** | The calendars and the reminder move, and the panel is told. The candidate is not: press **Email Invite** to send them the new time, or ask a colleague who can send mail |
 | **Cancel Interview** | It leaves the panel's calendars, and they are told. Write to the candidate yourself |
-| **Mark Held** | The interview took place. The candidate moves to **Interviewed** by themselves |
+| **Mark Held** | The interview took place. The candidate moves to **Interviewed** by themselves. You see it once the time of the interview has passed |
 
 [Watch: booking an interview](video:emp2-hiring-and-training@02:35)
 
 ### Give Your Verdict After an Interview {#hiring-verdict needs="MOD-11 edit"}
 
 1. On the candidate's page, open **Interviews**. ![An interview and the panel's verdict](shot:hiring-verdict)
-2. Under **Add Your Feedback**, give your stars and choose **Hire**, **Unsure** or **No Hire**.
+2. Under **Add Your Feedback**, give your stars and choose **Hire**, **Unsure** or **No Hire**. Your answer is an
+   opinion: **Hire** here hires nobody.
 3. Write what stood out.
 4. Press **Save Feedback**.
 
-Each member of the panel gives their own. The top of the page counts them, such as `1 of 1 Hire`. The panel
+Each member of the panel gives their own, and can change it. The top of the page counts them, such as `1 of 1 Hire`.
+The panel
 and everyone who can open Recruitment are told that somebody gave their feedback, but not what it says, so
 that the others make up their own minds.
 
@@ -345,7 +411,11 @@ You can also bring papers in yourself, with **Add a Document** in the same tab.
 3. Press **Open Composer**. The email is written, with their name, the role and the company.
 4. Read it, change what you want, choose the mailbox, and send it.
 
-What you sent and what they answered is in the **Mail** tab.
+What you sent and what they answered is in the **Mail** tab, for the mailboxes you can read.
+
+There is no stage for an offer. Send it with the template *Job offer*, wait for the answer, then
+[hire them](#hiring-hire). When the answer is no, [reject them](#hiring-stages) and write with *Not moving forward*:
+Praxis tells nobody by itself.
 
 ### Ask a Colleague {#hiring-candidate-note needs="MOD-11 edit"}
 
@@ -373,14 +443,25 @@ Praxis then does four things:
   department, probation and a staff number.
 - If the start date is ahead, they are **Pending**, and become **Active** by themselves that day.
 - It makes their onboarding checklist, dated from the start date, when a template fits them
-  ([Onboarding](#hiring-onboarding)). If none does, the window says so.
-- It says when the person already had an employee record, and keeps that one, so nobody is counted twice.
+  ([Onboarding](#hiring-onboarding)). If none does, the window says **No onboarding checklist was made**: make one
+  yourself with [New Checklist](#hiring-checklist). In a new company this happens until you activate a template.
+- It says when the person already had an employee record, and keeps that one, so nobody is counted twice. If they
+  worked for you before and left, [bring them back](#people-return).
 
-The rest of their record, their papers and their contract come next:
-[Prepare a Contract](#people-contract-new). A contract can be signed before the first day.
+You have finished here when the window says that the person is hired. Praxis does not tell anybody, does not write the
+contract, does not ask for the papers, does not create a login, and does not copy the CV to their record. These are
+yours to do next, from **Open the Employee Record**:
+
+1. [Prepare their contract](#people-contract-new). It can be signed before the first day.
+2. [Ask for their papers](#people-papers-request).
+3. [Set their pay](#people-pay).
+4. Ask whoever manages users to [give them a login](#ctl-user-new).
+
+Hired the wrong person? On the role's board, press **Take Out of Hired** on their card: they go back to
+**Interviewed**.
 
 > **Important:** Taking somebody back out of **Hired** does not delete their employee record. If they are
-> not joining after all, [end their employment](#people-end) from their record.
+> not joining after all, [end their employment](#people-end) from their record too.
 
 [Watch: hiring somebody](video:emp2-hiring-and-training@03:01)
 
@@ -411,7 +492,8 @@ The rest of their record, their papers and their contract come next:
 | Add the meeting link for a video interview | A video call needs its link | Paste it in **Meeting Link** |
 | This interview has already been held. Schedule a new one instead. | A held interview is a record | Press **Schedule Interview** |
 | Only the person who wrote a note can edit it. | A note is signed by its author | Add your own |
-| Your score for this candidate has not read the CV | The AI was unavailable, or the file could not be read. The line under the score says which | Score again later, or open the CV yourself |
+| This score has not read the CV, or Scored without the CV | The AI has not read it yet, was unavailable, or could not read the file. The line under it says which | Press **Score with AI**, or open the CV yourself |
+| They worked here before and that record is closed. Open it and bring them back into service. | You hired somebody who had left | [Bring them back](#people-return) from their record |
 | This link is no longer active. Please contact the recruiter who sent it. | What a candidate sees after the link has ended or was cancelled | Ask for the documents again |
 
 #### Related
@@ -487,7 +569,7 @@ Do this once for each qualification, before you schedule the training that gives
 7. Press **Create**.
 
 **Edit** corrects a requirement. **Turn Off** stops asking for it: what people passed stays on record, and
-**Turn On** brings it back.
+**Turn On** brings it back. Praxis sends no reminder when a pass runs out: open **Who Is Current** each month.
 
 ### Schedule a Training {#hiring-training-new needs="MOD-18 create"}
 
@@ -501,11 +583,11 @@ Do this once for each qualification, before you schedule the training that gives
    | **Starts**, **Ends** | The day and the time | No, but nobody's calendar can hold it without |
    | **Mode** | **In Person** needs a **Location**. **Online** needs a **Join Link**. **Hybrid** needs both | Yes |
    | **Capacity** | The number of places. Nobody can be booked past it | No |
-   | **Facilitator** | Who gives it, a colleague or somebody from outside | No |
+   | **Facilitator** | Who gives it, a colleague or somebody from outside. It is only a name: Praxis does not tell them | No |
    | **Satisfies Requirement** | The qualification it gives. Everybody who came holds it from that day | No |
    | **Description** | What it covers | No |
 
-4. Press **Schedule**. The session opens.
+4. Press **Schedule**. The session opens. Nobody is told yet: [book people on it](#hiring-training-book) next.
 
 [Watch: scheduling a training](video:emp2-hiring-and-training@03:58)
 
@@ -515,15 +597,16 @@ Do this once for each qualification, before you schedule the training that gives
 2. Under **Participants**, find a person by name or job title and add them. To book many at once, choose
    a **Department** or a **Role** under **Book a Department or Role**, then press **Book**.
 
-Each person is told, and the session is in their calendar and in **My HR**. **Remove** frees a place while the
-session has not ended.
+Each person who has a login is told, and finds the session in **My HR**. If it has a start date, it is in their
+calendar too. Tell the others yourself. **Remove** frees a place while the session has not ended.
 
 To move a session that is still **Scheduled**, press the pencil, **Edit**. To call one off, press the three
-dots, then **Cancel Session**. Either way the people booked are told again and their calendar follows.
+dots, then **Cancel Session**. The people booked are told again when the time, the place or the link changes, and
+when you cancel. Their calendar follows. A cancelled session cannot be brought back: schedule another.
 
 ### Say Who Came {#hiring-attendance needs="MOD-18 edit"}
 
-The person who gives the training ticks who came. Nothing is counted by itself.
+Human Resources or the CEO ticks who came: the trainer tells them. Nothing is counted by itself.
 
 1. Open the session.
 2. Press **Start Session** when it begins. This is optional.
@@ -537,6 +620,8 @@ What this changes:
 - A person you did not tick stays **Not Marked**. Praxis does not call them absent.
 - You can still tick somebody after the session has ended.
 
+Nobody is told when you tick or end. Ending is final: nobody can be booked or removed any more.
+
 Ending or cancelling a session takes the right to approve, which the CEO and Human Resources have.
 
 [Watch: saying who came, on a phone](video:emp2-hiring-and-training@04:14)
@@ -544,9 +629,9 @@ Ending or cancelling a session takes the right to approve, which the CEO and Hum
 ### Keep the Minutes {#hiring-minutes needs="MOD-18 edit"}
 
 1. Open the session.
-2. Under **Notes & Minutes**, type a note and press **Add**. The trainer, the people booked and anyone who wrote
-   a note before are told, when they can open this page. To reach another colleague, type `@` and choose
-   their name. Or press **Record Meeting** just before the
+2. Under **Notes & Minutes**, type a note and press **Add**. The people booked and anyone who wrote
+   a note before are told, when they can open this page. To reach another colleague, or the trainer, type `@` and
+   choose their name. Or press **Record Meeting** just before the
    session starts, and **Stop Recording** when it ends: what is said is written down as you go.
 3. Press **Draft Minutes with AI**. When the session ends, this is done by itself.
 
@@ -588,6 +673,9 @@ keeps every one of them in one list, with its number, its category and its versi
 **Active**, **Not Written Yet** and **Archived**, show only those when you press them. Press a procedure to open
 its page: its text, its earlier versions, and everything you can do to it.
 
+Praxis tells nobody when a procedure is written, changed or archived, and nobody is asked to confirm that they read
+it. Staff who cannot open this page do not see it: make its PDF and give it to them.
+
 ![A procedure in force, and its earlier version](shot:hiring-procedure)
 
 [Watch: a procedure and its versions](video:emp2-hiring-and-training@04:46)
@@ -602,7 +690,8 @@ its page: its text, its earlier versions, and everything you can do to it.
    has an owner when somebody leaves.
 5. Under **Purpose**, say what it is for. Under **Steps You Already Know**, write the steps, one on each
    line.
-6. Press **Save and Draft with AI**, or **Save Without Drafting** to write it yourself. The procedure opens.
+6. Press **Save and Draft with AI**, or **Save Without Drafting** to write it yourself. If you left **Purpose** and
+   the steps empty, there is one button, **Save and Open**. The procedure opens.
 
 Praxis AI writes the document around what you gave it. Where something is missing it says so, and it never
 adds a rule your company did not agree. Read it before you use it. A procedure with no text yet offers **Draft
@@ -617,13 +706,13 @@ with AI**, and **Write Text** behind the three dots.
    | Button | What it does |
    |---|---|
    | **Edit Text** | Changes the words yourself. **Save Text** keeps them |
-   | **Edit Details** | Changes the title, the category, the department or the owner |
+   | **Edit Details** | Changes the title, the category, the day it takes effect, whom it applies to or the owner |
    | **Redraft with AI** | Writes a new draft in place of the text, from what you type under **Purpose** and **Steps You Already Know**. Praxis asks first, and **Keep My Text** changes nothing |
    | **New Version** | Starts the next version ([Start a New Version](#hiring-procedure-version)) |
    | **Make PDF** | Makes the document and files it. **View** then opens it. After a change, the page says **The filed PDF is out of date**: press **Make It Again** |
    | **Archive** | It is no longer in force, and stays in the list marked **Archived**. **Restore** brings it back |
 
-Making the PDF takes the right to approve, which the CEO and Human Resources have.
+Making the PDF takes the right to approve, and archiving the right to delete. The CEO and Human Resources have both.
 
 A procedure marked **Signed** keeps its words: **Edit Text** and **Redraft with AI** are gone, and the change is
 made in a new version.
@@ -658,7 +747,15 @@ weeks after. You write a **template** once. Each hire then gets their own **chec
 
 ![The checklist of a colleague about to start](shot:hiring-checklist)
 
-**Checklists** opens with the most overdue first. **Sort by** can go by start date instead.
+**Checklists** opens with the most overdue first. **Sort by** can go by start date instead. The totals above,
+**In Progress**, **Overdue Steps** and **Completed**, count them. A step says **Overdue** once its day has passed, and
+**Due Soon** in the three days before it.
+
+Praxis reminds nobody, and does not tell the role under **Who Does It**. The new colleague does not see the list. HR
+opens it, asks each person, and ticks.
+
+Your company starts with one template, `Standard new starter`, which is not active. Read it, change it, and press
+**Activate**: until then, nobody you hire gets a checklist.
 
 ### Write a Template {#hiring-onboarding-template needs="MOD-16 approve"}
 
@@ -685,10 +782,14 @@ one that fits them best is chosen: a template for their department and job comes
 1. Open [Training & SOPs · Onboarding](/hr/training?view=onboarding) and pick the person.
 2. Tick each step as it is done. Praxis notes who ticked it.
 3. Add a step the template does not have, with its **Due Date** and **Who Does It**, and press **Add**.
-4. When everything is done, press **Mark Complete**. While a **Required** step is left, the window names it.
+4. When everything is done, press **Mark Complete**. While a **Required** step is left, this button is grey, and the
+   page says **Cannot be completed yet** and names the step. Once complete, the list is kept as it is.
+
+Ticked by mistake? Untick it, as long as the list is not complete.
 
 If the first day moves, press **Change Start Date**: every step still to do moves with it, except those you
-added by hand. If the person does not join after all, press **Cancel Checklist** and say why.
+added by hand. A list made with no template has no such button: change its dates one by one. If the person does not
+join after all, press **Cancel Checklist** and say why.
 
 For somebody who was not hired through Recruitment, press **New Checklist**, choose the **Employee**, the
 **Template** and the **Start Date**, then press **Create**.
@@ -699,7 +800,8 @@ For somebody who was not hired through Recruitment, press **New Checklist**, cho
 
 | Message | What it means | What to do |
 |---|---|---|
-| Still outstanding: *Safety induction at the depot* | A required step is not ticked | Do it and tick it |
+| Cannot be completed yet. These must be done first: *Safety induction at the depot* | A required step is not ticked | Do it and tick it |
+| No onboarding template is active. | No active template fits this person, or none is active | Press **Activate** on a template, then make their list with **New Checklist** |
 | This checklist was not raised from a template, so its dates have no offsets to recompute. | It was built by hand, so its dates are yours | Change the dates you want one by one |
 | One step is already done on this checklist, so it is kept as a record. Cancel it instead. | Work that was done is not deleted | Press **Cancel Checklist** |
 | This checklist was cancelled, so its steps can no longer be changed. | A cancelled checklist is a record | Make a new one |
@@ -726,8 +828,10 @@ beside the reviews.
 4. Choose their **Readiness**: **Ready now**, **1 to 2 years** or **3+ years**.
 5. Press **Add Plan**.
 
-Nobody is told, and the people named do not see it. When one of them leaves the company, the plan says
-**Left** beside their name.
+Nobody is told, and the people named do not see it. HR and the CEO write plans. Super Admin, Management and Finance
+can read them. When one of the people named leaves the company, the plan says **Left** beside their name.
+
+**Edit** changes a plan. To take one away, press its three dots, then **Remove Plan**.
 
 ```shot hiring-board
 open: /hr/recruitment
