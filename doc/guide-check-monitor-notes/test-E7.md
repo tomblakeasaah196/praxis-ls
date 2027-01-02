@@ -90,3 +90,48 @@
   - A small envelope appears beside my own sent message when the mouse is on it: Send by Email. Not in the article. Pressed, it said: "Nobody at the client can see this conversation yet: give them portal access first." So nobody reads my answer, while the article says "Your answer appears in their portal". The client's message came from someone without access (practice data?), but the message needs a line in the article: what to do and who can (Control, Portal Access).
   - Conversation Info: article says it "shows" the account manager and who is told; the screen also lets me Change, Remove, Add a Person (Also Notify). Not explained.
 - Pictures: client names in them are old (other names on the screen). The picture "A client's conversation": marker 1 "Their account manager" is on the i icon, whereas the manager's name is under the client's name: confusing. Markers 3 and 4 are below, need scrolling.
+
+## Task 8: Connect my own mailbox  FAIL (stopped at the technical questions; expected)
+- Found by: "connect my email to the program", "add my mailbox": Connect Your Mailbox 1st. "put my gmail in praxis", "set up my email": not there (signature, passkey... instead).
+- Article: Email Setup > Connect Your Mailbox
+- How far with only the article: Connect My Mailbox, three choices. I do not know which one is ours. The article should open with: "Ask your administrator two things first: where the company's email is (Microsoft, Zoho, or another server), and, for the last, the two server names, the two ports and your email password." I would ask the administrator, and the article says "administrator" only in the table of messages.
+- Trouble:
+  - WRONG in the article: step 3 "With Microsoft or Zoho, you sign in with them: no password is typed in Praxis." On the screen Sign In with Zoho opens a form here: Display Name, Email Address, Password ("Your address and its password"), then Connect and Test.
+  - Zoho's two-step sign-in: the screen asks for an "app password from Zoho Accounts (Security, App Passwords)". Not in the article.
+  - Microsoft was closed: "Microsoft 365 mailboxes are not switched on for your company yet. Ask your provider to switch them on". Article says "a route not switched on says so", not whom to ask. "Your provider" = who?
+  - Gmail / Google is not one of the choices and the article does not say so, while the page speaks of Gmail for the signature.
+  - Words never explained: cPanel, a host, SMTP relay, IMAP, SMTP, port, server, sync, Username, "Use Different Credentials".
+  - The screen itself has the best help: "If you are not sure, try cPanel first. It is what most company mail in the region runs on" (behind the i). Put it in the article.
+  - Boxes not in the article: the two ports, Username, Display Name, Sending (SMTP) Sign-in.
+  - Three steps on the screen (1 of 3, 2 of 3, 3 of 3), not the same count as the article; the third, "check it works", is not in it.
+  - No picture of any of these windows (only the page before).
+- Wrong once: pressed "Work it out for me", gave my sign-in password: "The settings were saved, but the mail server refused them. Nothing is syncing yet." with Change the Settings and Done. The article says "the window says that one reason and where to fix it": here it did not; the reason came on the page after Done: "Could not reach ... on port 993 ... (ENOTFOUND)... The password was never tried." The message in the article's table is "Saved, but the test failed:", different words. What to do is missing: whom to call.
+  - "refused" while the server was never reached is the screen's own wrong word.
+- Which password? The article says "type your Password": mine for Praxis or the one of my email? I typed the Praxis one. Say "the password of your email, not of Praxis".
+
+## Task 9: My name and phone under every email  FAIL (desk phone never appears; I could not know I had finished)
+- Found by: "put my name and phone under my emails": not there. "change my phone number on my emails": not there. "email signature": My Signature (the hand-drawn one, for signing papers) 1st, the right one 3rd. A beginner goes to the wrong one; neither article says "this is not the email one".
+- Article: Email Setup > Set Up Your Signature
+- Trouble:
+  - "go to My Signature": it is lower on the same page, below the mailboxes. Say "scroll down".
+  - No Save button, and the article does not say so. It saves when I leave the box: a green "Staff record updated" shows for a few seconds. I looked for Save. 
+  - I typed Desk Phone then WhatsApp quickly: WhatsApp was emptied by the first save; I typed it again.
+  - WhatsApp: "Shown only if the template asks for it": it did not show. "Template" not explained; the article promises nothing.
+  - Steps 5 and 6 come with the small line about Germany, which is not for us and hides the useful part (that it works already in Praxis).
+  - "PNG 1x 2x 3x": not explained which to take.
+- Screen itself looks wrong: Desk Phone is filled (+237 ...) and saved, even after reloading the page, but the yellow box still says "Some details are missing. Desk phone: You can set this yourself, right here", and the Live Preview does not show it, only the Mobile.
+- Wrong step for the name: the article says it comes from HR; good, clear.
+
+## Task 10a: Proof copy of an email conversation for a court or customs  FAIL
+- Found by: "proof of an email for court": not there. "print emails as evidence for customs": gives the two Print and Authenticate articles (client page, chat), not email. The only word for email is one line in Mail's table of buttons: "Conversation actions ... Make a Certified Copy (a PDF that can be checked)", and again under "Message actions".
+- On the screen it is NOT there. Conversation actions (three dots) had only: Move to Spam, Move to Trash, Move to Notices, Link to a File or Client, Turn Into a Record. Message actions had only: Message Source, Download Original. I looked in TEST and in LIVE, signed in as an administrator. The article does not say who gets it or when it is missing. I was left without a way.
+- Needed: an own section "Make a Certified Copy of an Email", with steps, picture, who may, what comes out, how a court checks it (is it accepted? the article promises nothing), and what to do when it is not in the menu.
+- For comparison I did Print and Authenticate on a client's portal conversation: worked, article followed without guessing. Screen: "... is certified by the system. The PDF is in your downloads, and a copy is kept in the Document Vault." Small gaps: the button is a bare printer icon; the screen also asks for Letterhead, not in the article; after I answered the client it was gone from the list (I had to press All), not said there.
+
+## Task 10b: Put several emails away at once  PASS
+- Found by: "put away several emails at once": Act on Several Conversations 3rd. "archive many emails": not there.
+- Article: Mail > Act on Several Conversations. Ticked Select all, pressed Archive, they went to Archive.
+- Trouble: step 2 "choose ... Archive, Mark Read or a folder": there is no choice of folder, only Mark Read, Mark Unread, Archive, Move to Spam, Move to Trash. No confirmation message on screen; the article does not say where they go (Archive) nor how to bring them back. No picture.
+- Screen itself looks wrong: the Archive button above the list has a DUSTBIN picture. I feared it would delete. (The single-email one has a box.)
+- More on Undo (task 6): two more emails sent, five in all, still no Undo seen.
+- All pictures of Praxis AI and Smart Comms show the old strip "you're viewing sandbox data"; most show old client names that look like real companies.
