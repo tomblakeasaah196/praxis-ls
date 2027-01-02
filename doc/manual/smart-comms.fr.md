@@ -600,7 +600,7 @@ vôtre](#sc-setup-mine).
 | Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyés »), **Archive** (« Archives »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. À côté de **Drafts** et d'**Outbox**, le nombre est celui des e-mails qui s'y trouvent. **Outbox** contient ce qui est en cours d'envoi, et ce qui n'a pas pu partir, avec la raison. Un e-mail dont le fichier joint est introuvable y reste : il n'est pas envoyé sans lui |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
 | **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lus »), **Flagged** (« Avec drapeau »), **Mentioned** (« Qui me mentionnent » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
-| **Arrange By** (« Trier par »), sous le bouton qui affiche *By Date* (« Tri : Date ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
+| **Arrange By** (« Trier par »), sous le bouton qui affiche *By Date* (« Tri : Date ») | Classe tout le dossier par **Date**, **From** (« Expéditeur »), **To** (« Destinataire »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Quand il est classé par nom ou par objet, appuyez sur une lettre pour y aller |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
 | Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et un drapeau. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
@@ -640,8 +640,8 @@ pas : il est dans **Notices** (« Avis »), sous chaque adresse.
 | Le bouclier | Ce qu'il signifie |
 |---|---|
 | **Verified Sender** (« Expéditeur vérifié ») | L'adresse appartient à un domaine que votre entreprise a confirmé |
-| **Not Verified** (« Non vérifié ») | Praxis ne connaît pas encore cette adresse. C'est normal la première fois que quelqu'un écrit |
-| **Check This Sender** (« Vérifiez cet expéditeur ») | Quelque chose dans l'adresse ne correspond pas à ce que Praxis connaît. Regardez-la de près avant de répondre |
+| **Not Verified** (« Non vérifié ») | Votre entreprise n'a pas confirmé le domaine de cette adresse. C'est courant, et cela ne veut pas dire que quelque chose ne va pas |
+| **Check This Sender** (« Vérifiez cet expéditeur ») | Quelque chose ne va pas : l'e-mail parle de coordonnées bancaires, ou il porte un nom que vous connaissez depuis une adresse que votre entreprise n'a pas confirmée. Téléphonez à la personne avant de payer ou de changer quoi que ce soit |
 | **Likely Impersonation** (« Usurpation probable ») | L'adresse en imite une que vous connaissez. Ne payez rien et ne changez aucune coordonnée bancaire avant d'avoir téléphoné à la personne |
 
 Pour ne plus avoir à le demander pour un expéditeur, appuyez sur le bouton qui commence par *Always Show From*
@@ -703,7 +703,8 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
    pas.
 5. Joignez des fichiers si besoin.
 6. Appuyez sur **Send** (« Envoyer »). Pendant quelques secondes, une barre compte à rebours : appuyez sur **Undo**
-   (« Annuler ») dans cette barre et l'e-mail revient dans vos brouillons. Ensuite, il part.
+   (« Annuler ») dans cette barre et l'e-mail revient dans vos brouillons. Ensuite, il part. Si
+   votre entreprise a désactivé ce délai, l'e-mail part aussitôt.
 7. Pour l'envoyer plus tard, appuyez sur **More send options** (« Autres options d'envoi »), puis sur **Send Later**
    (« Envoyer plus tard »). Remplissez **Send At** (« Date et heure d'envoi ») et appuyez sur **Schedule**
    (« Programmer »), ou appuyez sur **Their Morning (09:00)** (« Matin du destinataire (09:00) »). Le bouton **Send**
@@ -733,7 +734,7 @@ attente ») n'est pas encore parti : **Cancel** (« Annuler ») l'arrête. Avec 
 **Sending** (« Envoi en cours »), il est trop tard.
 
 Quand *This send is blocked.* (« Cet envoi est bloqué. ») s'affiche, vous envoyez une facture, un relevé ou des
-coordonnées bancaires à une adresse qui semble fausse. Téléphonez d'abord à la personne. Si l'adresse est la bonne,
+coordonnées bancaires à une adresse sur laquelle Praxis a un doute. Téléphonez d'abord à la personne. Si l'adresse est la bonne,
 écrivez pourquoi vous l'envoyez malgré tout : votre raison est conservée.
 
 Quand Praxis dit qu'un collègue a commencé à répondre à la même conversation, parlez-lui avant d'envoyer. Vous pouvez
@@ -863,7 +864,7 @@ Un client reste dans **Waiting** jusqu'à ce que quelqu'un lui réponde : ouvrir
 4. Votre réponse apparaît dans son portail, et le client sort de **Waiting** (« En attente »).
 
 **Conversation Info** (« Infos de la conversation ») montre qui est l'**Account
-manager** du client (« Chargé de clientèle ») et les personnes prévenues de ses messages. **Assign** (« Attribuer »), ou
+Manager** du client (« Chargé de clientèle ») et les personnes prévenues de ses messages. **Assign** (« Attribuer »), ou
 **Change** (« Modifier »), désigne le chargé de clientèle, et **Add a Person** (« Ajouter une personne ») sous **Also
 Notify** (« Autres personnes à prévenir ») fait prévenir quelqu'un d'autre.
 
@@ -979,7 +980,7 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
    ses e-mails, par exemple **Documents** ou **Operations** (« Opérations »). Appuyez sur **Change**
    (« Modifier ») pour en choisir une autre.
 5. **Undo Window** (« Délai d'annulation ») fixe le nombre de secondes dont chacun dispose pour reprendre un e-mail
-   envoyé. **System Email** (« E-mails du système ») est le serveur qui envoie les messages de Praxis lui-même :
+   envoyé, ou **Off** (« Désactivé ») pour aucun. **System Email** (« E-mails du système ») est le serveur qui envoie les messages de Praxis lui-même :
    **Setup Guide** (« Guide de configuration ») le vérifie en quatre étapes et envoie un test. **Signatures** contient les
    modèles de signature de l'entreprise, si votre rôle peut ouvrir les paramètres.
 

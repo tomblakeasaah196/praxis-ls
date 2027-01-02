@@ -579,8 +579,8 @@ under each address.
 | The shield | What it means |
 |---|---|
 | **Verified Sender** | The address is on a domain your company confirmed |
-| **Not Verified** | Praxis does not know this address yet. That is normal the first time someone writes |
-| **Check This Sender** | Something in the address does not match what Praxis knows. Look closely before you answer |
+| **Not Verified** | Your company has not confirmed the domain of this address. That is usual, and does not mean that something is wrong |
+| **Check This Sender** | Something is not right: the email talks about bank details, or it uses a name you know from an address your company has not confirmed. Phone the person before you pay or change anything |
 | **Likely Impersonation** | The address imitates one you know. Do not pay, and do not change bank details, before you have phoned the person |
 
 To stop being asked about a sender's pictures, press the button that starts with *Always Show From*. **Trusted Senders**
@@ -635,7 +635,7 @@ Answering stops the reminder. Nothing is ever sent without you.
    these buttons are not there.
 5. Attach files if you need to.
 6. Press **Send**. For a few seconds a bar counts down: press **Undo** in it and the email is back in your drafts. After
-   that it leaves.
+   that it leaves. If your company has switched this delay off, the email leaves at once.
 7. To send it later instead, press **More send options**, then **Send Later**. Fill in **Send At** and press **Schedule**,
    or press **Their Morning (09:00)**. The **Send** button now reads **Schedule**: press it too. The email then waits in
    **Outbox**.
@@ -660,8 +660,8 @@ It stays in **Outbox**, marked **Did Not Send**, with the mail server's reason u
 **Send Again**. An email marked **Waiting** has not left yet: **Cancel** stops it. **Going Out** and **Sending** are too late
 to stop.
 
-When *This send is blocked.* shows, you are sending an invoice, a statement or bank details to an address that looks
-false. Phone the person first. If the address is right, write why you are sending it anyway: your reason is kept.
+When *This send is blocked.* shows, you are sending an invoice, a statement or bank details to an address that Praxis
+has a doubt about. Phone the person first. If the address is right, write why you are sending it anyway: your reason is kept.
 
 When Praxis says that a colleague started replying to the same conversation, ask them before you send. You can still
 send yours.
@@ -778,7 +778,7 @@ A client stays under **Waiting** until someone answers it: opening the conversat
    (**Share a Location**), an emoji or one of your **Quick Replies**, and **Record a voice note** records one.
 4. Your answer appears in their portal, and the client leaves **Waiting**.
 
-**Conversation Info** shows the client's **Account manager** and who is told about their messages. **Assign**, or
+**Conversation Info** shows the client's **Account Manager** and who is told about their messages. **Assign**, or
 **Change**, sets the account manager, and **Add a Person** under **Also Notify** has someone else told too.
 
 For a client who does not open the portal, press the envelope beside your message, **Send by Email** (on a phone, it is
@@ -867,7 +867,7 @@ large mailbox is collected in batches: the rest keeps arriving by itself, every 
    Now**, **Edit Settings**, **Limits**, **Hand Over** and **Retire**.
 4. **Sending Addresses** says which address each part of Praxis sends from, such as **Documents** or
    **Operations**. Press **Change** to choose another.
-5. **Undo Window** sets how many seconds everyone has to take back an email they sent. **System Email** is the mail server
+5. **Undo Window** sets how many seconds everyone has to take back an email they sent, or **Off** for none. **System Email** is the mail server
    that sends the messages of Praxis itself: **Setup Guide** checks it in four steps and sends a test. **Signatures**
    holds the company's signature templates, if your role can open Settings.
 

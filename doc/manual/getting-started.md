@@ -131,7 +131,7 @@ company gave you access to: an area you cannot open is not shown.
 
 | Part | What it is for |
 |---|---|
-| The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact**. You see only those that hold something you can open. The pin at its right end folds the row below it away, until you press a workflow: press the pin again to keep that row in view |
+| The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact**. You see only those that hold something you can open. The pin at its right end folds the row below it away. Press the pin again to bring that row back |
 | The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing**. The one you are on is marked. When there is no room for them all, the three dots at the end list every one |
 | The rail | The strip of icons on the left: **Back** and **Forward** ([Go Back and Forward](#gs-back-forward)), **Control Tower**, **Search**, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Praxis AI** when your company has it on, **Messages** and **Help**. Press **Edit shortcuts**, the + at the bottom, to choose what it holds ([Choose the Icons on the Left](#gs-rail-shortcuts)) |
 | **Search** | Finds any page, record or action ([Search With Ctrl+K](#gs-search)) |

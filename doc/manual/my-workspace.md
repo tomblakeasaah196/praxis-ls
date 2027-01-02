@@ -247,8 +247,8 @@ The board holds up to 200 tasks, the unfinished ones first. To be sure you see t
    column with the arrow keys and press `Space` again.
 
 The card moves at once. The task's watchers, its author and its assignee are told it moved. A task that
-waits on something cannot be moved to **Done**: the messages at the end of this section say why. Moving a task that
-nobody has taken yet also makes it yours.
+waits on something cannot be moved to **Done**: the messages at the end of this section say why. When nobody has
+taken a task that Praxis added, moving it to **In Progress**, **In Review** or **Done** also makes it yours.
 
 > **Tip:** A task that is a lead's next step is finished on the lead. Moving it to **Done** opens the lead,
 > which asks what happened and what comes next.

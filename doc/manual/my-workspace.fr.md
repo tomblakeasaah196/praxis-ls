@@ -273,8 +273,9 @@ appuyez sur **List** (« Liste »).
 
 La carte se déplace aussitôt. Les observateurs de la tâche, son auteur et la personne à qui elle est
 attribuée sont prévenus du déplacement. Une tâche qui attend quelque chose ne peut pas être déplacée dans
-**Done** (« Terminé ») : les messages à la fin de cette section expliquent pourquoi. Déplacer une tâche que personne n'a
-encore prise la met aussi à votre nom.
+**Done** (« Terminé ») : les messages à la fin de cette section expliquent pourquoi. Quand personne n'a
+encore pris une tâche ajoutée par Praxis, la déplacer dans **In Progress** (« En cours »), **In Review** (« En revue »)
+ou **Done** la met aussi à votre nom.
 
 > **Tip:** Une tâche qui est la prochaine étape d'un prospect se termine sur le prospect. La déplacer dans
 > **Done** ouvre le prospect, qui demande ce qui s'est passé et ce qui vient ensuite.
@@ -1575,8 +1576,8 @@ Le tableau affiche 25 jours à la fois. Appuyez sur **Next** (« Suivant ») et 
 Le produit vous rappelle de pointer au début et à la fin de votre propre journée. Les heures sont les vôtres : les heures ouvrées de votre fiche, dans le fuseau horaire de votre site de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
 
 1. Au début de votre journée, une notification arrive sur chaque appareil sur lequel vous vous êtes connecté. Touchez-la et l'application s'ouvre, prête à enregistrer votre entrée.
-2. Avec l'application ouverte, une fenêtre couvre l'écran avec un seul bouton, **Clock In** (« Pointer (entrée) »). Elle ne peut pas être fermée : appuyez sur le bouton.
-3. À la fin de votre journée, la même chose se produit avec **Clock Out** (« Pointer (sortie) ») : appuyez dessus, puis confirmez. Si vous travaillez encore, appuyez sur **30 minutes** ou **1 hour** (« 1 heure ») sous **Still Working** (« Je travaille encore ») : le rappel revient à ce moment-là.
+2. Avec l'application ouverte, une fenêtre couvre l'écran avec un seul bouton, **Clock In** (« Pointer »). Elle ne peut pas être fermée : appuyez sur le bouton.
+3. À la fin de votre journée, la même chose se produit avec **Clock Out** (« Pointer la sortie ») : appuyez dessus, puis confirmez. Si vous travaillez encore, appuyez sur **30 minutes** ou **1 hour** (« 1 heure ») sous **Still Working** (« Je travaille encore ») : le rappel revient à ce moment-là.
 4. Si vous oubliez de pointer à la sortie, le système clôt votre service environ deux heures après la fin de votre journée, au dernier moment où vous étiez actif, et le marque **Auto Closed** (« Clôturé automatiquement »). Une personne qui n'a jamais pointé à l'entrée n'est pas pointée à la sortie ; ce jour reste une absence.
 
 Votre pointage d'entrée s'affiche dans ce tableau dès que vous le faites.
