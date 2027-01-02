@@ -11,7 +11,11 @@ headline figures, what is waiting on you, and your latest actions. Operations te
 meeting from it; everyone else uses it as a home page.
 
 What you see depends on what your company gave you access to: a figure, a button or a panel about a
-module you cannot open is not shown.
+module you cannot open is not shown. The filters, the map, **Live Shipments** and **Meeting View** show only if you
+can open [Operations · Files](/operations/files): without them, your figures come first.
+
+A few words used on this screen: a leg is one part of a journey, such as port to port; an itinerary is all the
+legs of one file, in order; a milestone is a stage of the work, such as customs clearance; a KPI is a headline figure.
 
 ## Your Network {#ct-overview screen=/}
 
@@ -27,9 +31,9 @@ TEST ([LIVE and TEST](#gs-live-test)).
 | The line under it | How many operations files are in motion, and how many tasks are awaiting your approval. Each count shows only when you can open what it counts. The approvals are your own: the ones waiting for your role, for you by name, or for a module you approve |
 | **Operations Files** | Opens [Operations · Files](/operations/files), the full list |
 | **Invoices** | Opens [Billing · Invoices](/billing/invoices) |
-| **Meeting View** | The tower full screen, for a meeting ([Meeting View](#ct-meeting-view)) |
+| **Meeting View** | Lower down, between the filters and the map, on the right: the tower full screen, for a meeting ([Meeting View](#ct-meeting-view)) |
 
-A card may ask you to add a passkey, a quicker way to sign in. Press **Dismiss** to hide it, or follow it
+A card may ask you to add a passkey, a quicker way to sign in. Press **Show me where** to do it, or **Dismiss** to hide it
 ([Quicker Ways In](#gs-quicker-ways)).
 
 On a phone, the top of the screen is the same, and the filters fold into one line under it.
@@ -50,7 +54,7 @@ count at the top, which is always every file in motion.
 | **Transport Mode** | **All Modes**, **Air**, **Sea**, **Land**, **Rail**, or **No Transport** for work that moves nothing, such as warehousing or customs brokerage |
 | **Territory** | A country code, such as `CM` |
 | **Service Type** | One of your company's service types, or **All Service Types** |
-| **Date Field** | Which date **From** and **To** look at: **Created Date**, **Updated Date**, **Planned Arrival** or **Planned Delivery** |
+| **Date Field** | Which date **From** and **To** look at. It does nothing until one of the two has a date: **Created Date**, **Updated Date**, **Planned Arrival** or **Planned Delivery** |
 | **From** and **To** | The window of dates, day first, such as `01/12/2026` |
 | **Layer** | **Everything**, **On the Move** (files with a route to draw) or **At a Facility** (work done in one place) |
 | **Location** | **Any Location**, **Verified Only**, or **Needs a Location** for files whose place is missing or not verified yet |
@@ -62,14 +66,15 @@ count at the top, which is always every file in motion.
 1. Change one filter or several. Nothing moves yet.
 2. Press **Apply Filters**. The map and the list change. The filters you set show as small labels beside
    **Filter Operations**, such as **Sea** or **Including Completed**.
-3. To show everything again, press **Reset**.
+3. To show everything again, press **Reset**. The filters also go back to everything when you leave the Control Tower.
 
 When there are more files than one page holds, a line under the filters says how many a page shows,
 such as "Showing up to 50 operations." Press **Next Page** for the next files, and **First Page** to come back.
 
 On a phone, press **Filters**. The filters open over the screen in four groups: **Transport**, **Place &
-Status**, **Dates** and **Results**. Press **Apply Filters**. **Clear** empties them, and **Next** and
-**First** change page.
+Status**, **Dates** and **Results**. Press **Apply Filters**. To show everything again, press **Reset**
+beside **Filters**, or press **Clear**, which empties the boxes, then **Apply Filters**. **Next** and **First**
+change page.
 
 ![The filters on a phone](shot:ct-filters-phone)
 
@@ -90,7 +95,7 @@ by how it travels. **Live Shipments**, beside it, lists the same files.
 | The lines | One per leg. Sea, road, air and rail each have their own colour and icon in the legend under the map |
 | A marker | A place. Its shape is the kind of place: a ship for a seaport, a plane for an airport, rooftops for a city, a warehouse for a terminal or a depot |
 | A hollow marker | A point near the real address, used as a stand-in on the map. The file keeps the exact address |
-| **Updated** | When the map was last read. It reads again by itself |
+| **Updated** | The time of what you see. Praxis reads the map again when you come back to this screen. To read it at once, press the ring under the two arrows at the top left |
 | **Full Screen** | The map alone, over the whole screen. Press **Exit Full Screen** or `Esc` to come back |
 | **Live Shipments** | The open files on this page, with how many are shown beside the title, such as "12 shown" |
 
@@ -129,14 +134,15 @@ instead, so nothing open is missed.
 | A count, such as "3 to fix" | How many files need a location |
 | **Fix locations in Operations** | Opens [Operations · Files](/operations/files) to add or verify them |
 
-Press a file to select it on the map, as in [Follow One File](#ct-itinerary). When every open file can be
+Press a file to open its itinerary, beside the map above ([Follow One File](#ct-itinerary)). Press it again to close
+it. When every open file can be
 drawn, the panel is not shown.
 
 [Watch: what is not on the map](video:mt1-control-tower@02:20)
 
 ## Your KPI Band {#ct-kpi-band screen=/}
 
-Four headline figures sit under the map, chosen for your role. Press one to see what it counts.
+Up to four headline figures, chosen for your role, sit under the map, or at the top when you have no map. Press one to see what it counts.
 
 ![Your KPI band](shot:ct-kpi-band)
 
@@ -149,12 +155,14 @@ a dash and is left out of the total.
 ### Choose Your Four Figures {#ct-kpi-edit}
 
 1. Press **Edit Tiles** under the figures. **Your KPI Band** opens. ![Choosing your figures](shot:ct-kpi-picker)
-2. Your four places are at the top, left to right. Press `←` or `→` to move a figure, and `✕` to take it
-   out.
-3. Type in **Search metrics…** to find a figure, and press it to add it.
+2. Your places are at the top, left to right, four at most. Press `✕` on the figure you no longer want: while all four
+   places are taken, the figures in the list are grey and cannot be added.
+3. Type in **Search metrics…** to find a figure, and press it to add it. Press `←` or `→` on a figure at the top to
+   move it.
 4. Press **Apply**. The band changes for you only.
 
-**Restore Role Default** puts back the figures chosen for your role. **Clear My Choice** forgets yours.
+**Restore Role Default** puts back the figures chosen for your role: press **Apply** to keep them. **Clear My Choice**
+forgets yours at once and closes the window. Each of the two shows only when it has something to do.
 A figure marked **Locked by your role** cannot be taken out. Only figures your role can read are offered.
 
 [Watch: choosing your figures](video:mt1-control-tower@02:42)
@@ -162,7 +170,8 @@ A figure marked **Locked by your role** cannot be taken out. Only figures your r
 ## Briefing {#ct-briefing screen=/}
 
 **Briefing**, under your figures, is what is waiting: active operations files, what awaits approval,
-open compliance flags and unposted journals. Each is a link to its list, and shows only when there is
+open compliance flags (a paper of a client, a supplier or an employee that is missing or out of date) and unposted journals
+(accounting entries not yet in the books). Each is a link to its list, and shows only when there is
 something to count and you can open the list. **Nothing is waiting on you.** shows when there is
 nothing.
 
@@ -174,12 +183,15 @@ nothing.
 named on it to go straight there. **More** shows the rest, and **Less** hides them again. **Browse
 everything** opens search ([Search With Ctrl+K](#gs-search)).
 
+To choose which cards come first, press your name, then **My appearance**, and tick the areas under **Control Tower
+shortcuts**.
+
 ![Briefing and Applications](shot:ct-briefing)
 
 ## Recent Activity {#ct-recent-activity screen=/}
 
 **Recent Activity** is your own latest actions in Praxis: what you created, changed, approved or
-exported. Use the arrows under it to see older ones. **No activity yet** shows until you have done
+exported. Press a line to see its details, and **Previous** or **Next** under the list for other ones. **No activity yet** shows until you have done
 something.
 
 ## Meeting View {#ct-meeting-view screen=/}
@@ -204,8 +216,9 @@ nothing to click by mistake.
 ## Getting Started {#ct-getting-started screen=/}
 
 In LIVE, before your company's first operations file, the map and the list have nothing to show. A
-**Getting started** list takes their place: the steps that get your workspace ready, each marked **Done**
-or **To do**. Press a step to do it. The list goes away once the first file is open. TEST has its sample
+**Getting started** list takes their place, and that of your figures and of **Briefing**: the steps that get your
+workspace ready, such as creating a client or inviting your team. You see only those you can do. Press a step marked
+**To do** to do it. Praxis marks it **Done** by itself once it is done. The list goes away once the first file is open. TEST has its sample
 data from the start.
 
 #### Messages You May See

@@ -36,6 +36,8 @@ it. It starts a new conversation each time you open it. Your past conversations 
 | **Open full page** | Takes this conversation to the [Praxis AI](/ai) page, where there is more room |
 | **New Conversation** | Clears the panel and starts again |
 
+On a computer, drag the left edge of the panel to make it wider.
+
 ### Open the Panel {#ai-drawer-open}
 
 1. On a computer, press **Praxis AI** in the bar on the left of the screen.
@@ -79,24 +81,28 @@ gives the link to its page. It does not interpret the text.
 
 ## The Praxis AI Page {#ai-page screen=/ai needs="MOD-78 view"}
 
-The Praxis AI page keeps every conversation you have had with Praxis, sorted by Space, with room to
+The Praxis AI page keeps every conversation you have had with Praxis, the newest first, with room to
 read a long answer, its tables and its drafts side by side. Open it from **Praxis AI** under
 **Monitor** in the navigation, or with **Open full page** in the panel.
+
+The page opens on your last conversation, and what you type continues it. To ask about something else, press
+**New Conversation** first. An empty conversation offers a few questions: press one to ask it.
 
 ![The Praxis AI page, with a conversation open](shot:ai-page)
 
 | Part | What it shows |
 |---|---|
-| **New Conversation** | Starts a new conversation in the Space you have chosen |
+| **New Conversation** | Starts a new conversation. The **+** at the top of the conversation does the same |
 | **Search conversations** | Finds a conversation by a word in its title |
-| **Spaces** | **All My Work**, then one Space per area your role can open, such as Billing or Procurement. A Space keeps its conversations together and points Praxis at that area's records first |
-| **Conversations** | Your conversations in this Space, newest first, under **Pinned**, **Today**, **Yesterday**, **Previous 7 Days**, **Previous 30 Days** and **Older** |
+| **Spaces** | **All My Work**, then one Space per area your role can open, such as Billing or Procurement. The Space you choose tells Praxis which area's records to look in first for your next questions. It does not change the list of conversations |
+| **Conversations** | All your conversations, newest first, under **Pinned**, **Today**, **Yesterday**, **Previous 7 Days**, **Previous 30 Days** and **Older** |
 | **Archived** | Conversations you put away. Press it to show them |
 | The conversation | Your questions on the right, Praxis's answers on the left |
 | The answer panel | What an answer produced: a draft, its tables, a record and its sources. See [The Answer Panel](#ai-panel) |
 
-On a phone, the list of conversations is hidden until you press the menu button at the top left, and
-the answer panel opens over the conversation.
+Two small buttons sit at the ends of the line above the conversation: **Show conversations** on the left, and
+**Show answer panel** on the right. On a phone the list is hidden until you press the left one, and the answer
+panel opens over the conversation.
 
 [Watch: the Praxis AI page](video:pa2-the-praxis-ai-page@00:31)
 
@@ -107,8 +113,8 @@ Under the question box, the answer mode tells Praxis what kind of answer you wan
 | Mode | What Praxis does |
 |---|---|
 | **Ask** | Answers from your records, with figures, a chart and a table where they help |
-| **Draft** | Writes something for you: a letter, a reminder, a memo. A long draft opens in the **Canvas** |
-| **Analyse** | Looks for trends, comparisons and variances in the figures |
+| **Draft** | Writes something for you: a letter, a reminder, a memo. A long draft opens in the **Canvas**, a page beside the conversation |
+| **Analyse** | Looks for what changes over time, compares, and shows the differences from what was planned |
 | **Act** | Prepares a change for you to check and confirm. See [Confirm a Change](#ai-confirm) |
 
 Praxis does not need the right mode to answer, but the right one gives the answer the right shape.
@@ -132,23 +138,25 @@ figures, a chart, and buttons to open the screens it read. Its **Table** page ha
 ![An answer's Table page](shot:ai-answer-table)
 
 On the **Table** page, **Download Excel** downloads the table with all its rows, not only the ones shown.
-In the answer panel, **Excel** downloads every table of the answer in one workbook.
+Press a column's heading to sort by it, and press it again for the other order.
 
-Under every answer:
+Under every answer is a row of small icons. Point at one to read its name. On a computer, those of an earlier
+answer appear when you point at the answer.
 
 | Button | What it does |
 |---|---|
 | **Copy** | Copies the answer's text |
 | **Listen** | Reads the answer out, in French if it is written in French and in English if it is in English. It uses only a voice installed on your device, so the answer stays inside your company. Press **Stop** to stop |
 | **Good answer**, **Bad answer** | Tells your administrator how the answer did. Nothing about the answer changes |
-| **Ask again** | Asks the same question again, for a fresh answer |
+| **Ask again** | Asks your last question again, for a fresh answer. It is grey on earlier answers |
 | **Open in canvas**, **Open the tables** | Opens the draft or the tables in the answer panel, on the Praxis AI page |
 
 [Watch: reading an answer](video:pa2-the-praxis-ai-page@01:08)
 
 ### Manage Your Conversations {#ai-manage}
 
-1. On the [Praxis AI](/ai) page, point at a conversation in the list and press its menu.
+1. On a computer, open the [Praxis AI](/ai) page, point at a conversation in the list and press the three dots at
+   the end of its line.
    ![A conversation's menu](shot:ai-menu)
 2. Choose:
 
@@ -157,10 +165,10 @@ Under every answer:
    | **Pin to Top** | Keeps it under **Pinned**, above the rest. **Unpin** puts it back |
    | **Rename** | Gives it a title of your own. Leave the title empty to go back to your first question |
    | **Archive** | Puts it under **Archived**, out of the list. **Restore** brings it back |
-   | **Delete** | Removes it from your history |
+   | **Delete** | Removes it from your history, after asking you to confirm. A link to it stops working |
 
-When you delete a conversation, **Also erase it permanently** destroys its words and any change Praxis
-prepared but you never confirmed. Changes you did confirm are kept: they are the record of what was done.
+In the window that asks, tick **Also erase it permanently** to destroy its words and any change Praxis
+prepared but you never confirmed, then press **Delete conversation**. Changes you did confirm are kept: they are the record of what was done.
 
 > **Important:** A conversation erased permanently cannot be brought back, by you or by your administrator.
 
@@ -176,18 +184,20 @@ beside the conversation. It has four tabs.
 | Tab | What it shows |
 |---|---|
 | **Canvas** | A long answer, such as a letter or a memo, as a document of its own |
-| **Table** | The tables of the answer, one under the other |
-| **Record** | The record you opened from an answer, and the screen it lives on, with **Open** to go there |
+| **Table** | The tables of the whole conversation, the newest first. **Excel** downloads them all in one workbook |
+| **Record** | What you pressed in **Sources**, and the screen it lives on, with a button to open that screen |
 | **Sources** | Every record and report the conversation read, with what each is |
 
-A tab with nothing in it yet says so. **Close panel** hides the panel; **Open in canvas** or
-**Open the tables** under an answer brings it back.
+A tab with nothing in it yet is grey. **Close panel** hides the panel. **Show answer panel**, at the top right,
+brings it back, and so do **Open in canvas** and **Open the tables** under an answer.
 
 ### Write a Draft and Download It {#ai-draft}
 
 1. Choose **Draft** as the answer mode, and ask for what you need, such as
    `Draft a payment reminder to the customer for invoice SBX-INV-0001.`
-2. Praxis reads the records it needs and writes the draft. A long draft opens in the **Canvas**.
+2. Praxis reads the records it needs and writes the draft. A long draft opens by itself in the **Canvas**, on the
+   right. If **Table** is showing instead, press **Canvas**. The panel you open beside another screen has no Canvas:
+   press **Open full page** in it first.
    ![A draft in the Canvas](shot:ai-canvas)
 3. Read it. To change it, ask in the conversation: `Make it shorter`, or `Write it in French`.
 4. Press **Copy** to paste it into an email, or press **Download** and choose **Word** or **PDF**.
@@ -222,7 +232,9 @@ makes the change itself: it fills in a card for you to check, and nothing is sav
    When you leave a field, the card checks it. A value that will not be accepted is marked in red
    under its field, the card says **Fix the marked fields**, and **Confirm** stays off until it is
    right. If Praxis filled in a value that will not be accepted, the card marks it as soon as it opens.
-4. Press **Confirm**. The change is saved, and the card says so.
+4. If the card has lines, such as an invoice's, press **Add a Line** for one more.
+5. Press **Confirm**. The card goes away, a green line says the change is done, and Praxis tells you what it did.
+   When your request has a next step, another card follows: nothing in it is saved until you confirm it too.
 
 For a meeting, **Repeats** offers the same choices as the calendar. If the place is already booked
 at that time, the card says so: press **Book it anyway** to keep both, or change the time or place
@@ -243,6 +255,8 @@ Praxis prepares only a change your role may make. When it may not, it says so, a
 | Praxis AI is unavailable: this month's AI budget is used up | Your company has used the Praxis AI it set aside for this month | Ask your administrator, or wait for the new month |
 | Praxis AI is unavailable: the plan's AI spend limit for this month has been reached | Your company's plan allows no more Praxis AI this month | Ask your administrator |
 | Praxis AI is unavailable: your plan's limits could not be checked just now | Praxis could not check your plan | Try again in a minute; if it keeps happening, tell your administrator |
+| The assistant took too long to answer. | The answer did not come | Press **Try again** under the message |
+| No speech was heard. Tap the microphone and speak again. | The microphone heard nothing | Press the microphone and speak again |
 | Praxis AI could not make this change: … | The change was refused, for the reason given | Correct the value it names, and press **Confirm** again |
 | Some values need fixing. I have marked them on the card. | A value was refused when you pressed **Confirm** | Correct the fields marked in red, and press **Confirm** again |
 | … is already booked at … during this time | Another event uses that place at that time | Press **Book it anyway** to keep both, or change the time or place |
