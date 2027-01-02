@@ -9,7 +9,8 @@ prépare la paie du mois, la fait approuver et la remet aux Finances pour paieme
 prime qui peut suivre.
 
 Ce que chacun voit pour lui-même est dans [Mon dossier RH](#ws-my-hr) : ses bulletins, ses avances et ses
-évaluations.
+évaluations. Un mot que vous ne connaissez pas, comme brut, CNPS ou acompte, est dans [Les mots de la
+paie](#pay-words).
 
 ## Qui peut faire quoi {#pay-access}
 
@@ -19,36 +20,94 @@ Voici les rôles d'une entreprise qui démarre. La vôtre peut les changer dans
 | Rôle | Ouvre | Peut modifier |
 |---|---|---|
 | Directeur général | Tout sur ces pages | Tout |
-| Ressources humaines | Tout sur ces pages | Tout : calculer, soumettre, approuver et valider une paie, enregistrer les retenues, répondre aux demandes d'avance, mener les campagnes et noter |
+| Ressources humaines | Tout sur ces pages | Tout, sauf approuver une paie, ce qu'une entreprise qui démarre laisse au directeur général : calculer, soumettre et valider une paie, enregistrer les retenues, répondre aux demandes d'avance, mener les campagnes et noter |
 | Super administrateur | Chaque paie, chaque bulletin et chaque évaluation | Rien ici : ce rôle consulte |
-| Comité de direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
+| Comité de direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et le paiement se fait sur une autre page ([Suivre le paiement](#pay-pay)) |
 | Tous les autres rôles | Seulement leurs propres bulletins et évaluations, dans **My HR** (« Mon dossier RH ») | Leurs propres notes et réponses |
 | Le responsable hiérarchique d'une personne | Les évaluations des personnes qui lui sont rattachées, dans **My HR** | Il note ces personnes ([Noter votre équipe](#ws-rate-team)) |
 
 Toute personne qui peut approuver sur une page voit aussi **Record Details** (« Détails de la fiche ») à la fin
 de chaque paie et de chaque évaluation : qui l'a créée, qui l'a modifiée en dernier, et quand.
 
-Personne ne décide de sa propre paie. Vous ne pouvez pas enregistrer une avance pour vous-même, corriger
-votre propre bulletin, vous noter à la place de votre responsable ni vous donner une prime : un collègue qui
-a le même droit doit le faire.
+Vous ne pouvez pas enregistrer une avance pour vous-même, approuver votre propre demande, corriger votre
+propre bulletin, vous noter à la place de votre responsable ni vous donner une prime : un collègue qui a le
+même droit doit le faire. Quand personne d'autre n'a ce droit, Praxis vous laisse faire et l'inscrit au
+dossier.
 
 > **Important:** Les bulletins suivent le salaire. Un rôle qui ne voit pas le salaire sur la fiche d'un
 > employé ouvre la paie pour ses totaux seulement, et aucun bulletin sauf le sien. Ce choix se fait avec
 > **Hidden Fields** (« Champs masqués ») dans [Control · Roles](/control/roles). La liste de paie est à
 > part : elle montre le net à payer à la personne qui fait les virements.
 
+## Les mots de la paie {#pay-words screen=/hr/payroll}
+
+Ces mots sont sur les pages de la paie et sur les bulletins. Les pourcentages et les montants sont ceux avec
+lesquels Praxis commence. Les vôtres sont sous **Rates** (« Taux »), et changent avec chaque loi de finances
+([Mettre à jour les taux pour une nouvelle loi de finances](#rates-where)).
+
+### Sur un bulletin {#pay-words-payslip}
+
+| Mot | Ce que c'est |
+|---|---|
+| **Base Salary** (« Salaire de base ») | La paie convenue pour le mois, avant tout ajout et toute retenue |
+| Indemnité | Un montant ajouté au salaire de base, par exemple pour le transport |
+| Avantage en nature | Une chose donnée à la place de l'argent, comme un logement ou une voiture. Il est imposé, et pas versé en espèces |
+| **Gross Pay** (« Salaire brut ») | Le salaire de base et les indemnités, moins le temps non travaillé. La CNPS et les impôts se calculent dessus |
+| **Net Pay** (« Net à payer ») | Ce que la personne reçoit : le brut, moins la CNPS et les impôts, moins les autres retenues |
+| **Statutory Deductions** (« Retenues légales ») | La CNPS et les impôts : ce que la loi retire de la paie de la personne |
+| **Employer Contributions** (« Charges patronales ») | La CNPS et les autres charges que la société paie en plus. Elles ne sortent pas de la paie de la personne |
+| **Employer Cost** (« Coût employeur ») | Le brut et ce que la société paie en plus : ce que le mois coûte vraiment |
+| **Year to Date** (« Cumul annuel ») | Le total depuis janvier |
+| Scellé | Le bulletin porte une marque qui montre que personne n'a modifié le document |
+
+### La CNPS et les impôts {#pay-words-taxes}
+
+| Mot | Ce que c'est | Qui paie |
+|---|---|---|
+| **CNPS Pension** (« Pension vieillesse CNPS ») | La caisse de prévoyance sociale, pour la retraite | La personne et la société, 4,2 % chacune, sur la paie jusqu'à 750 000 XAF par mois |
+| **Family Allowances** (« Prestations familiales ») | La part de la CNPS pour les familles | La société, 7 %, sur la même paie |
+| **Work Injury** (« Accidents du travail ») | La part de la CNPS pour les accidents au travail | La société, 1,75 %, 2,5 % ou 5 % selon le risque du travail |
+| **IRPP** | L'impôt sur le revenu. Plus on gagne, plus le pourcentage monte | La personne. Rien en dessous de 62 000 XAF de brut par mois |
+| **CAC** | La part des communes | La personne, 10 % de l'IRPP |
+| **Crédit Foncier (CFC)** | Le fonds du logement | La personne 1 %, la société 1,5 % |
+| **FNE** | Le fonds de l'emploi | La société, 1 % |
+| **Audiovisual Fee (RAV)** (« Redevance audiovisuelle (RAV) ») | La redevance pour la radio et la télévision publiques, un montant fixe selon le brut | La personne |
+| **Local Development Tax (TDL)** (« Taxe de développement local (TDL) ») | Une taxe locale, un montant fixe selon le salaire de base, pris en douze parts | La personne |
+
+### Les avances et l'argent repris {#pay-words-deductions}
+
+| Mot | Ce que c'est |
+|---|---|
+| **Salary Advance** (« Avance sur salaire ») | De l'argent prêté à quelqu'un, repris sur quelques mois |
+| **Acompte** | Une partie de la paie du mois, donnée avant la fin du mois et reprise en entier sur le bulletin suivant |
+| Échéance | La part reprise chaque mois |
+| **Outstanding** (« Reste dû ») | Ce qui est encore dû |
+| Rappel | De la paie encore due à quelqu'un pour un mois passé |
+| **Overpayment** (« Trop-perçu ») | De la paie versée par erreur, à reprendre |
+| **Court Attachment** (« Saisie-arrêt ») | La part de la paie qu'un tribunal ordonne à la société de retenir pour quelqu'un d'autre |
+| **Legal Basis** (« Fondement juridique ») | Le papier qui permet à la société de prendre l'argent : un accord signé par la personne, ou une décision de justice |
+
+### Pour la comptabilité {#pay-words-accounts}
+
+| Mot | Ce que c'est |
+|---|---|
+| Comptabilité (sur l'écran : « Ledger ») | Les comptes de la société dans Praxis |
+| **Posted** (« Comptabilisé ») | Inscrit dans les comptes |
+| **Before the Books** (« Avant l'ouverture des comptes ») | Un mois d'avant l'ouverture des comptes de la société dans Praxis |
+| Demande de décaissement | La demande qui fait sortir l'argent de la société |
+
 ## Paie {#pay-payroll screen=/hr/payroll}
 
 La paie s'ouvre sur **Current Run** (« Mois en cours ») : une carte pour chacune de vos sociétés, avec son
-dernier mois et le bouton qui ouvre ou lance le suivant. Une société qui n'a qu'une paie inachevée
-l'affiche directement.
+dernier mois et le bouton qui ouvre ou lance le suivant. Quand une seule société a une paie inachevée, la page
+s'ouvre dedans : appuyez sur **Run History** (« Historique »), en haut, pour en sortir.
 
 ![La page de la paie](shot:pay-payroll)
 
 | Élément | À quoi il sert |
 |---|---|
 | **Current Run** | Le mois sur lequel travaille chaque société |
-| **Run History** (« Historique ») | Chaque paie, avec son statut, ses totaux et si elle est comptabilisée. **Sort by** (« Trier par ») les met dans un autre ordre. Appuyez sur une ligne pour l'ouvrir |
+| **Run History** | Chaque paie, avec son statut, ses totaux et si elle est dans les comptes de la société : **Posted** (« Comptabilisé ») ou **Not Posted** (« Non comptabilisée »). **Search runs** (« Rechercher une paie ») et **Status** (« Statut ») en trouvent une, **Sort by** (« Trier par ») les met dans un autre ordre. Appuyez sur une ligne pour l'ouvrir |
 | **Deductions** (« Retenues ») | Les avances, les prêts et tout ce qui est retiré de la paie ([Retenues](#pay-deductions)) |
 | **Rates** (« Taux ») | Les taux de la CNPS et des impôts en vigueur ([Mettre à jour les taux pour une nouvelle loi de finances](#rates-where)) |
 | **New Run** (« Nouvelle paie ») | Lance un mois |
@@ -58,18 +117,36 @@ paie.
 
 Une paie passe par ces étapes, affichées en haut de sa page :
 
-| Statut | Ce que cela signifie | La suite |
+| Statut | Ce que cela signifie | Qui agit ensuite |
 |---|---|---|
-| **Open** | Le mois existe et rien n'est calculé | Calculez-la |
-| **Computed** (« Calculée ») | Chacun a un bulletin. Elle peut être recalculée autant de fois que vous voulez | Vérifiez-la, puis soumettez-la |
-| **Submitted** (« Soumise ») | Elle attend l'approbation. Les montants sont figés | Approuvez ou rejetez |
-| **Approved** (« Approuvée ») | Les montants sont acceptés | Validez-la |
-| **Validated** (« Validée ») | Elle est comptabilisée, les bulletins sont scellés et chacun voit le sien dans Mon dossier RH. Sa demande de décaissement est faite | Les Finances l'approuvent et paient |
-| **Paid** (« Payée ») | L'argent est parti | Envoyez les bulletins |
-| **Rejected** (« Rejetée ») | Elle a été refusée. Rien n'a été comptabilisé | Relancez le mois |
+| **Open** | Le mois existe et rien n'est calculé | Les RH la calculent |
+| **Computed** (« Calculée ») | Chacun a un bulletin. Elle peut être recalculée autant de fois que vous voulez | Les RH la vérifient, puis la soumettent |
+| **Submitted** (« Soumise ») | Elle attend l'approbation. Les montants sont figés | Le directeur général dans une entreprise qui démarre, ou la personne que désigne votre circuit d'approbation. Elle la trouve dans [Approbations](/control/approvals) |
+| **Approved** (« Approuvée ») | Les montants sont acceptés. Personne ne peut encore lire de bulletin dans Mon dossier RH | Les RH, qui la valident |
+| **Validated** (« Validée ») | Elle est dans les comptes, les bulletins sont scellés et chacun peut lire le sien dans Mon dossier RH. Sa demande de décaissement est faite | La personne qui approuve, puis celle qui paie, la demande de décaissement |
+| **Paid** (« Payée ») | L'argent est parti, et chacun reçoit son bulletin par e-mail | Personne. Les RH regardent les e-mails qui n'ont pas pu partir |
+| **Rejected** (« Rejetée ») | Elle a été refusée. Rien n'a été inscrit dans les comptes | Les RH relancent le mois |
 
 La page de la paie a un seul bouton principal, qui est la prochaine étape pour vous. Le reste est derrière les
-trois points.
+trois points. Quand la paie attend quelqu'un d'autre, il n'y a pas de bouton principal, et la page dit qui elle
+attend.
+
+### Qui est informé, et ce qui peut être annulé {#pay-told}
+
+Praxis informe les gens par la cloche en haut de la page, et sur leur téléphone s'ils l'ont permis. Une personne
+qui doit approuver est aussi informée par e-mail.
+
+| Quand vous | Qui est informé | Peut-on revenir en arrière ? |
+|---|---|---|
+| Lancez ou calculez une paie | Personne | Oui : recalculez-la, ou **Discard Payroll** (« Supprimer la paie ») |
+| La soumettez | La prochaine personne qui approuve | Seulement si elle la rejette |
+| L'approuvez | La personne qui l'a soumise, puis toutes celles qui peuvent la valider | Oui : **Reject** (« Rejeter »), derrière les trois points |
+| La validez | La personne qui approuve la demande de décaissement, et les autres personnes qui peuvent ouvrir la paie. Les employés ne sont pas informés, et ils peuvent déjà lire leur bulletin | Oui, tant que rien n'est payé : [annulez-la](#pay-cancel) |
+| La payez en entier | Chaque employé, par e-mail, avec le bulletin. Les personnes qui peuvent ouvrir les demandes de décaissement sont aussi informées | Non : [corrigez le bulletin suivant](#pay-correct) |
+| Annulez une paie validée | Les personnes qui peuvent ouvrir les demandes de décaissement, que la demande est rejetée. Pas les employés, même s'ils ont lu leur bulletin : dites-le-leur vous-même | Recalculez le mois |
+| Corrigez une paie, enregistrez ou changez une retenue | Personne. Dites-le vous-même à la personne : elle le voit dans Mon dossier RH ou sur son prochain bulletin | Oui, tant qu'une paie n'est pas validée avec |
+| Approuvez une avance demandée | L'employé, puis la personne qui approuve le paiement | L'approbation ne se reprend pas. Avant que l'argent parte, [annulez la retenue](#pay-deduction-change) : sa demande de décaissement est rejetée d'elle-même |
+| Refusez une avance | L'employé, avec votre motif | Non. Il envoie une nouvelle demande |
 
 [Vidéo : la page de la paie et ses taux](video:emp4-pay-and-performance@00:23)
 
@@ -79,8 +156,8 @@ Vous ne saisissez aucun montant dans une paie. Elle les lit dans le reste de Pra
 
 | Quoi | D'où cela vient |
 |---|---|
-| Qui y figure | Toute personne employée au moins un jour du mois dans cette société. Une personne **Pending** (« En attente ») ou suspendue n'y est pas |
-| Le salaire de base et les indemnités | L'onglet **Pay** (« Rémunération ») de [sa fiche](#people-record). Une personne qui arrive ou part en cours de mois est payée pour ses jours |
+| Qui y figure | Toute personne employée au moins un jour du mois dans cette société. Une personne **Pending** (« En attente »), ou suspendue tout le mois, n'y est pas. Quelqu'un qui commence plus tard dans le mois entre dans la paie une fois **Active** (« Actif ») : recalculez-la après son premier jour. Si elle était déjà validée, [ajoutez ce qui lui est dû](#pay-correct) sur la suivante |
+| Le salaire de base et les indemnités | L'onglet **Pay** (« Rémunération ») de [sa fiche](#people-record). Une personne qui arrive, part ou est suspendue en cours de mois est payée pour les autres jours |
 | Le congé sans solde | Les demandes approuvées, jours à venir compris. Il est retiré en jours ouvrables, le même mois |
 | Les retards et les absences | [Les présences](#time-charge), seulement si votre entreprise les retient |
 | Les primes | [Les évaluations](#hr-appraisal-reward) |
@@ -106,8 +183,13 @@ avec le nom du mois. Si la première paie avait trop retiré, la ligne le rend.
    temps, il est derrière les trois points.
 6. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »).
 
+Votre part est faite pour l'instant : la paie indique **Submitted**, et la page dit qui elle attend. Vous êtes
+informé quand elle est approuvée ou rejetée. Une fois approuvée, elle revient aux RH pour [être
+validée](#pay-validate).
+
 Vous avez lancé le mauvais mois ? Tant que la paie est **Open** ou **Computed**, appuyez sur les trois
-points, puis sur **Discard Payroll** (« Supprimer la paie »). Le mois peut être relancé.
+points, puis sur **Discard Payroll**. Le mois peut être relancé. Une paie qui a été validée une fois reste au
+dossier : elle peut seulement être recalculée.
 
 #### Messages que vous pouvez voir
 
@@ -117,6 +199,9 @@ points, puis sur **Discard Payroll** (« Supprimer la paie »). Le mois peut êt
 | Something changed since this payroll was computed (« Quelque chose a changé depuis le calcul de cette paie ») | Un salaire, une présence ou une retenue a changé après le calcul. Les noms sont donnés | Appuyez sur **Recompute**, puis soumettez |
 | Payroll is paid in XAF, and these salaries are in another currency: *names* | Praxis ne convertit jamais un salaire de lui-même | Passez le salaire en XAF sur la fiche de l'employé, puis recalculez |
 | Praxis prepares payroll only for companies in Cameroon. | La société est dans un autre pays, avec d'autres cotisations et d'autres impôts | Préparez la paie de cette société avec votre comptable sur place |
+| This payroll was cancelled once (« Cette paie a déjà été annulée une fois ») | Elle a été validée, puis annulée. Le motif est indiqué | Corrigez ce qui était faux, puis appuyez sur **Compute Payslips** |
+| This payroll was validated once, so it stays on record. Compute it again. (« Cette paie a été validée une fois : elle reste au dossier. Recalculez-la. ») | Elle ne peut pas être supprimée | Recalculez-la |
+| This payroll cannot be computed again (« Cette paie ne peut pas être recalculée ») | Une chose dont elle dépend a changé pour de bon. La ligne en dessous dit laquelle | Faites ce que dit la ligne |
 | No payroll runs yet (« Aucune paie pour l'instant ») | Aucun mois n'a été lancé | Appuyez sur **New Run** |
 
 ## Une paie {#pay-run-page screen=/hr/payroll}
@@ -129,9 +214,11 @@ bulletin.
 | Élément | Ce qu'il montre |
 |---|---|
 | **Pre-flight Checks** (« Contrôles avant envoi ») | Ce qu'il faut regarder avant de soumettre |
-| **Who Is Owed What** (« Qui reçoit quoi ») | Ce qui va à la CNPS, aux impôts et aux employés, et ce que la société garde |
+| **Employees** (« Employés »), **Gross** (« Brut »), **Net Pay** (« Net à payer »), **Employer Cost** (« Coût employeur ») | Les totaux du mois : combien de personnes, ce qu'elles gagnent avant les retenues, ce qu'elles reçoivent, et ce que tout cela coûte à la société |
+| **Who Is Owed What** (« Qui reçoit quoi ») | Ce qui va à la CNPS, aux impôts et aux employés. **Kept by the Employer** (« Conservé par l'employeur ») réunit toutes les autres retenues : les avances reprises, et aussi ce qui est retenu pour un tribunal |
 | **Against Last Month** (« Par rapport au mois précédent ») | Qui est arrivé, qui est parti, et combien de personnes sont payées différemment |
-| La liste | Les jours, le brut, les retenues et le net de chacun. Un point orange signale quelque chose à regarder |
+| La liste | Les jours, le brut, les retenues et le net de chacun. **Vs Last Month** (« Écart sur le mois précédent ») est le changement de son net : **New** (« Nouveau ») veut dire que la personne n'était pas payée le mois précédent. Un point orange signale quelque chose à regarder |
+| **Attendance Bonus** (« Prime d'assiduité ») | Une note, quand le mois a une prime. Appuyez sur **Open the Bonus** (« Ouvrir la prime ») et [confirmez les noms](#time-bonus) avant de calculer |
 
 S'il manque quelqu'un, une ligne au-dessus de la liste dit qui n'est pas sur cette paie et pourquoi : pas
 encore en poste, suspendu, parti avant le mois, dans une autre société, ou sans société sur sa fiche.
@@ -142,7 +229,9 @@ encore en poste, suspendu, parti avant le mois, dans une autre société, ou san
 
 Un contrôle vert est bon. Un contrôle orange n'est pas toujours une erreur, mais quelqu'un doit regarder
 avant de soumettre. Appuyez dessus pour ne voir que les personnes concernées, puis sur **Show Everyone**
-(« Afficher tout le monde ») pour revenir.
+(« Afficher tout le monde ») pour revenir. Le contrôle des présences concerne tout le monde : on ne peut pas
+appuyer dessus. Un contrôle ne change que quand la paie est recalculée : après une correction, appuyez sur
+**Recompute** (« Recalculer »).
 
 | Contrôle | Que faire quand il est orange |
 |---|---|
@@ -150,20 +239,26 @@ avant de soumettre. Appuyez dessus pour ne voir que les personnes concernées, p
 | Salaire de base | Une personne n'en a pas : elle n'est pas payée. Ajoutez-le sur sa fiche |
 | Numéro CNPS | Il manque sur sa fiche. La personne est payée, mais la CNPS le demandera |
 | Acte juridique | Une retenue n'a ni accord signé ni décision de justice. Elle s'applique, et elle peut être contestée |
-| Retenue prise en entier | La loi limite ce qui peut être retiré en un mois. Le reste attend le suivant |
+| Retenue prise en entier | La loi, ou la paie elle-même, limite ce qui peut être retiré en un mois. Le reste attend le suivant |
 | Cotisations et impôts | Ils dépassent la paie. Ouvrez le bulletin et voyez pourquoi elle est si basse |
 | Indemnité ponctuelle | Elle n'a pas de date, donc elle n'a pas été payée. Donnez-lui une date sur la fiche |
 | Avance versée | La personne n'a pas encore reçu l'argent, donc rien n'est repris |
+
+Aucun contrôle ne regarde comment chacun est payé. Avant de soumettre, assurez-vous que chaque nouvelle personne a un
+compte en banque ou un numéro de mobile money sur sa fiche ([La liste de paie](#pay-list)).
 
 Appuyez ensuite sur un nom pour lire le bulletin.
 
 ![Un bulletin avec un retard du mois précédent](shot:pay-payslip)
 
-1. **Pay** (« Rémunération ») : le salaire de base et les indemnités, puis ce qui est retiré pour le temps
-   non travaillé.
-2. **Statutory Deductions** (« Retenues légales ») : la CNPS et les impôts, calculés sur le brut.
-3. **Other Deductions** (« Autres retenues ») : les avances et les autres échéanciers, avec ce qui reste dû.
-4. **Net Pay** (« Net à payer ») : ce que la personne reçoit.
+| Partie du bulletin | Ce qu'elle contient |
+|---|---|
+| **Pay** (« Rémunération ») | Le salaire de base et les indemnités, puis ce qui est retiré pour le temps non travaillé. Le total est le **Gross Pay** (« Salaire brut ») |
+| **Statutory Deductions** (« Retenues légales ») | La CNPS et les impôts, calculés sur le brut. [Les mots de la paie](#pay-words) dit ce qu'est chacun |
+| **Other Deductions** (« Autres retenues ») | Les avances et tout ce qui est repris, avec ce qui reste dû |
+| **Net Pay** | Ce que la personne reçoit |
+| **Employer Contributions** (« Charges patronales ») | Ce que la société paie en plus. Cela ne sort pas de la paie de la personne |
+| **Year to Date** (« Cumul annuel ») | Les mêmes montants, additionnés depuis janvier |
 
 Les flèches en haut passent d'une personne à la suivante. **Payslip PDF** (« Bulletin PDF ») ouvre le
 document, et **Open Employee** (« Ouvrir l'employé ») sa fiche.
@@ -172,48 +267,60 @@ document, et **Open Employee** (« Ouvrir l'employé ») sa fiche.
 
 ### Approuver ou rejeter {#pay-approve needs="MOD-17 approve"}
 
-1. Ouvrez la paie. Elle indique **Submitted**.
-2. Appuyez sur **Approve** (« Approuver »), ou sur **Reject** (« Rejeter ») puis sur **Reject Run**
-   (« Rejeter la paie »). Avec un circuit d'approbation, une première étape peut indiquer **Validate**
-   (« Valider »), et **Reject** demande le motif : écrivez-le, puis appuyez sur **Reject Request** (« Rejeter la
+Dans une entreprise qui démarre, le directeur général approuve la paie. Votre entreprise peut désigner d'autres
+personnes, à tour de rôle, dans les [Circuits d'approbation](#ctl-chains).
+
+1. Ouvrez la paie, depuis l'alerte reçue, depuis [Approbations](/control/approvals) ou depuis
+   [Payroll](/hr/payroll). Elle indique **Submitted**.
+2. Appuyez sur **Approve** (« Approuver »). Une première étape peut indiquer **Validate** (« Valider ») à la
+   place.
+3. Ou appuyez sur **Reject** (« Rejeter »), écrivez le motif, puis appuyez sur **Reject Request** (« Rejeter la
    demande »).
 
-Seule la personne dont c'est le tour voit les deux boutons. Les autres lisent qui la paie attend. La paie est
-aussi dans [Approbations](#ctl-approvals). Avec un circuit, on peut y répondre. Sans circuit, **Open to
-Answer** (« Ouvrir pour répondre ») vous ramène à cette page.
+Seule la personne dont c'est le tour voit les deux boutons. Les autres lisent qui la paie attend. Si personne ne
+répond, un rappel part après 24 heures, et le directeur général est informé après 48.
 
-- Sans circuit d'approbation, toute personne qui peut approuver la paie peut répondre, sauf celle qui l'a
-  soumise. Seul le directeur général peut faire les deux.
-- Avec un circuit d'approbation pour la paie ([Circuits d'approbation](#ctl-chains)), chacun répond à son tour.
+Si votre entreprise a désactivé le circuit de la paie, toute personne qui peut approuver la paie peut répondre,
+sauf celle qui l'a soumise. Seul le directeur général peut faire les deux. **Reject** ne demande alors aucun
+motif : appuyez sur **Reject Run** (« Rejeter la paie »).
 
-Une paie rejetée n'est pas perdue. Sans circuit, elle indique **Rejected** : ouvrez-la et appuyez sur le bouton
-qui relance le mois. Avec un circuit, elle redevient **Computed**, et **Sent Back by the Approver** (« Renvoyée
-par l'approbateur ») donne le motif : corrigez ce qui était faux, puis soumettez-la de nouveau.
+Une fois approuvée, la paie revient aux RH, qui [la valident](#pay-validate). Rien n'est payé avant.
+
+Une paie rejetée n'est pas perdue. Elle redevient **Computed**, et **Sent Back by the Approver** (« Renvoyée
+par l'approbateur ») donne le motif : corrigez ce qui était faux, puis soumettez-la de nouveau. Sans circuit,
+elle indique **Rejected** : ouvrez-la et appuyez sur le bouton qui relance le mois.
 
 Pour rejeter une paie déjà **Approved**, appuyez sur les trois points, puis sur **Reject**.
 
 ### Valider et comptabiliser {#pay-validate needs="MOD-17 approve"}
 
-La validation est le moment où le mois devient réel. Elle inscrit la paie en comptabilité, prend la part du
-mois de chaque avance et met votre nom sur chaque bulletin.
+La validation est le moment où le mois devient réel. Elle inscrit la paie en comptabilité, c'est-à-dire dans les
+comptes de la société, prend la part du mois de chaque avance et met votre nom sur chaque bulletin. Les RH la
+font, une fois la paie approuvée.
+
+Les bulletins portent le cachet de votre société seulement s'il vous a été confié avant de valider. Demandez-le à la
+personne qui gère les signatures ([Cachets des sociétés](#ws-company-seals)). Sans lui, la paie est tout aussi valable,
+et le cachet ne peut plus être ajouté à ces bulletins ensuite.
 
 1. Ouvrez la paie. Elle indique **Approved**.
-2. Appuyez sur **Validate and Post** (« Valider et comptabiliser »), lisez le total et confirmez.
-3. Confirmez que c'est bien vous, avec votre empreinte ou votre mot de passe.
+2. Appuyez sur **Validate and Post** (« Valider et comptabiliser »), lisez ce qui s'affiche et confirmez.
+3. Confirmez que c'est bien vous, avec votre empreinte ou votre visage, votre mot de passe, ou un code envoyé par
+   e-mail.
 
-Sa demande de décaissement est faite au même moment, et attend d'être approuvée ([Suivre le
-paiement](#pay-pay)).
+La paie indique **Validated**. Sa demande de décaissement est faite au même moment, et attend d'être approuvée
+([Suivre le paiement](#pay-pay)).
 
-Chacun peut maintenant lire son bulletin dans Mon dossier RH.
+Chacun peut maintenant lire son bulletin dans [Mon dossier RH · Rémunération](#ws-my-hr-pay). Praxis ne
+l'annonce pas encore : l'e-mail part quand la paie est payée.
 
 Un mois antérieur à l'ouverture des comptes de votre société dans Praxis n'est pas comptabilisé, et la page
-indique **Before the Books** (« Avant l'ouverture des comptes »). C'est normal.
+indique **Before the Books** (« Avant l'ouverture des comptes »). C'est normal, et il n'y a rien à faire.
 
 [Vidéo : approuver, puis valider](video:emp4-pay-and-performance@01:51)
 
 ### Suivre le paiement {#pay-pay needs="MOD-17 approve"}
 
-Personne n'est payé depuis cette page. Valider la paie demande l'argent aux Finances, et les Finances paient.
+Personne n'est payé depuis cette page. Valider la paie crée une demande de décaissement pour son argent.
 
 ![Une paie validée, en attente de paiement](shot:pay-validated)
 
@@ -227,7 +334,20 @@ Personne n'est payé depuis cette page. Valider la paie demande l'argent aux Fin
 4. Appuyez sur les trois points, puis sur **Pay List** (« Liste de paie »), et donnez la liste à la personne qui
    fait les virements ([La liste de paie](#pay-list)).
 
-La paie devient **Paid** d'elle-même quand les Finances ont payé toute la demande.
+La suite se passe dans [Décaissements · Demandes de décaissement](/payments/requests), où la demande passe par
+ces statuts :
+
+| Statut de la demande | Qui agit |
+|---|---|
+| **To validate** (« À valider ») | Dans une entreprise qui démarre, le responsable hiérarchique de la personne qui a soumis la paie, puis le directeur général |
+| **To approve** (« À approuver ») | Dans une entreprise qui démarre, le directeur général |
+| **To disburse** (« À décaisser ») | Une personne qui peut payer. Dans une entreprise qui démarre, seul le directeur général le peut, tant qu'il n'a pas donné ce droit à quelqu'un des Finances, dans [Control · Roles](/control/roles) |
+| **Part paid** (« Payée en partie »), **Disbursed** (« Décaissé ») | Personne : une partie de l'argent, ou tout, est partie |
+
+La paie devient **Paid** d'elle-même quand toute la demande est payée.
+
+La demande ne porte que sur le net à payer. Ce qui est dû à la CNPS et aux impôts est inscrit dans les comptes, et n'est
+pas payé d'ici : donnez les montants de **Who Is Owed What** (« Qui reçoit quoi ») à votre comptable.
 
 [Vidéo : demander le paiement aux finances](video:emp4-pay-and-performance@02:03)
 
@@ -240,7 +360,8 @@ espèces.
 
 1. Ouvrez une paie **Validated** ou **Paid**, appuyez sur les trois points, puis sur **Pay List**.
 2. Cherchez **Not on the employee page** (« Absent de la fiche employé »). Cette personne n'a pas de compte
-   au dossier : ajoutez-le dans l'onglet **Pay** (« Rémunération ») de sa fiche, puis rouvrez la liste.
+   au dossier. Sur sa fiche, appuyez sur **Edit** (« Modifier »), remplissez **Paid By** (« Payé par ») et le compte ou
+   le **Mobile Money Number** (« Numéro Mobile Money »), puis enregistrez. Rouvrez ensuite la liste.
 3. Appuyez sur **Download Excel** (« Télécharger en Excel ») ou sur **Download PDF** (« Télécharger le
    PDF »).
 
@@ -254,13 +375,17 @@ exemple une saisie-arrêt. Il faut aussi le verser, à ce tiers.
 
 ### Envoyer les bulletins {#pay-emails needs="MOD-17 approve"}
 
-Les bulletins partent par e-mail quand la paie devient **Paid**. L'e-mail ne contient aucun montant : le
-bulletin est en pièce jointe. Un lien permet à la personne de confirmer qu'elle l'a reçu.
+Les bulletins partent d'eux-mêmes par e-mail quand la paie devient **Paid** : vous n'avez rien à faire.
+L'e-mail ne contient aucun montant : le bulletin est en pièce jointe. **Confirm Receipt** (« Confirmer la
+réception »), dans l'e-mail, permet à la personne de dire qu'elle l'a reçu.
 
 **Payslip Emails** (« Envoi des bulletins »), sur la page, compte les bulletins envoyés et confirmés, et
-nomme les personnes qui n'ont pas pu être jointes. Ajoutez leur e-mail sur leur fiche, puis appuyez sur
-**Send Payslips** (« Envoyer les bulletins »). Seules les personnes qui n'ont pas eu le leur le reçoivent.
-En mode TEST, personne ne reçoit rien.
+nomme les personnes qui n'ont pas pu être jointes. Praxis utilise le **Work Email** (« E-mail professionnel ») de
+leur fiche, jamais le **Personal Email** (« E-mail personnel »). Ajoutez-le, puis appuyez sur **Send Payslips**
+(« Envoyer les bulletins »). Seules les personnes qui n'ont pas eu le leur le reçoivent. En mode TEST, personne ne
+reçoit rien.
+
+Pour quelqu'un sans e-mail, ouvrez son bulletin, appuyez sur **Payslip PDF** (« Bulletin PDF »), et imprimez-le.
 
 #### Messages que vous pouvez voir
 
@@ -272,7 +397,8 @@ En mode TEST, personne ne reçoit rien.
 | The payroll was not posted (« La paie n'a pas été comptabilisée ») | La comptabilité l'a refusée, pour la raison donnée. Rien n'a changé | Donnez la raison à votre comptable, puis validez de nouveau |
 | Validated. The payslips are not sealed: you have not been given this company's seal. (« Validé. Les bulletins ne sont pas scellés : le cachet de cette société ne vous a pas été confié. ») | La paie est valable. Les bulletins ne portent pas de cachet | Demandez à la personne qui gère les signatures de vous donner le cachet ([Cachets des sociétés](#ws-company-seals)) |
 | The Pay List is ready once the payroll is validated. | Les montants peuvent encore changer | Validez d'abord |
-| Not posted to the ledger (« Non comptabilisée ») | Le mois est validé et n'est pas encore comptabilisé | Appuyez sur **Post to the Ledger** (« Comptabiliser ») |
+| Not posted to the ledger. This run was validated without its ledger entry. (« Non comptabilisée ») | Le mois est validé et n'est pas encore comptabilisé | Appuyez sur **Post to the Ledger** (« Comptabiliser ») |
+| Not posted to the ledger. *Month* is before your books start on *date*. | Vos comptes dans Praxis commencent après ce mois | Rien. Votre comptable le compte dans les soldes d'ouverture |
 
 ## Quand une paie est fausse {#pay-wrong screen=/hr/payroll}
 
@@ -283,6 +409,7 @@ Ce que vous pouvez faire dépend d'une question : quelqu'un a-t-il déjà été 
 | **Open** ou **Computed** (« Calculée ») | Corrigez le salaire, la présence ou la retenue, puis appuyez sur **Recompute** (« Recalculer ») |
 | **Submitted** (« Soumise ») ou **Approved** (« Approuvée ») | [Rejetez-la](#pay-approve), corrigez, puis relancez le mois. Si elle est revenue à **Computed**, appuyez sur **Recompute** |
 | **Validated** (« Validée »), rien de payé | [Annulez-la et refaites-la](#pay-cancel) |
+| **Validated**, et une partie est payée | Attendez. Elle ne peut plus être annulée, et ne peut être corrigée qu'une fois **Paid** |
 | **Paid** (« Payée ») | [Corrigez le prochain bulletin de la personne](#pay-correct). Un bulletin payé ne change jamais |
 
 ### Annuler une paie validée {#pay-cancel needs="MOD-17 approve"}
@@ -294,9 +421,12 @@ Ce que vous pouvez faire dépend d'une question : quelqu'un a-t-il déjà été 
 
 L'écriture comptable est contre-passée, la demande de décaissement est rejetée, les bulletins sont retirés, et
 ce qui avait été pris pour les avances est de nouveau dû. Le mois est **Open** : corrigez ce qui était faux,
-puis calculez-le.
+puis calculez-le. Il est soumis et approuvé de nouveau, comme toute paie.
 
-Si les Finances en ont déjà payé une partie, Praxis refuse. Corrigez plutôt le bulletin suivant.
+Les employés ne sont pas informés, et ils ont pu lire un bulletin qui n'est plus là : dites-le-leur vous-même.
+
+Si une partie en a déjà été payée, Praxis refuse. Attendez que la paie indique **Paid**, puis [corrigez le
+bulletin suivant](#pay-correct).
 
 [Vidéo : annuler une paie avant le paiement](video:emp4-pay-and-performance@02:33)
 
@@ -306,14 +436,20 @@ Si les Finances en ont déjà payé une partie, Praxis refuse. Corrigez plutôt 
 2. Appuyez sur **Correct This Pay** (« Corriger cette paie »). ![La correction d'une paie déjà payée](shot:pay-correct)
 3. Sous **What Was Wrong** (« Ce qui était faux »), choisissez :
    - **Paid too little: pay the rest** (« Payé trop peu : verser le reste »), et saisissez le montant brut
-     dû. Il est imposé comme du salaire.
+     dû, c'est-à-dire avant la CNPS et les impôts. Il est imposé comme du salaire.
    - **Paid too much: take it back** (« Payé en trop : le reprendre »), et saisissez le montant et le nombre
      de mois.
 4. Écrivez le **Reason**, puis appuyez sur **Correct on the Next Payslip** (« Corriger sur le prochain
    bulletin »).
 
-Le bulletin suivant porte une ligne qui nomme le mois corrigé. Tant que cette paie n'est pas validée, un
-montant dû peut être retiré avec **Take Back** (« Retirer ») sur le même bulletin.
+Le bulletin suivant porte une ligne qui nomme le mois corrigé. Praxis ne prévient pas la personne : dites-le-lui
+vous-même.
+
+Une erreur dans la correction ? Tant que la paie suivante n'est pas validée :
+
+- Un montant dû se retire sur le même bulletin, avec **Take Back** (« Retirer »), puis **Take Back Arrears**
+  (« Retirer le rappel »). Pour le changer, corrigez de nouveau la paie : le nouveau montant remplace le premier.
+- Un trop-perçu est une retenue : [annulez-la](#pay-deduction-change) sur **Deductions** (« Retenues »).
 
 [Vidéo : corriger un bulletin déjà payé](video:emp4-pay-and-performance@02:40)
 
@@ -322,7 +458,8 @@ montant dû peut être retiré avec **Take Back** (« Retirer ») sur le même b
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | This payroll is already paid. Correct it on the employee's next payslip instead. (« Cette paie est déjà payée. Corrigez-la plutôt sur le prochain bulletin de l'employé. ») | L'argent est parti | [Corrigez le bulletin suivant](#pay-correct) |
-| This payroll is not paid yet. Cancel it and run it again instead. (« Cette paie n'est pas encore payée. Annulez-la et relancez-la plutôt. ») | Personne n'a été payé | [Annulez-la](#pay-cancel) |
+| This payroll is not paid yet. Cancel it and run it again instead. (« Cette paie n'est pas encore payée. Annulez-la et relancez-la plutôt. ») | La paie n'est pas payée en entier | Si rien n'est payé, [annulez-la](#pay-cancel). Si une partie est payée, attendez qu'elle indique **Paid** |
+| Arrears for *month* were already paid to *name*. | Le montant dû pour ce mois est déjà parti | Rien, sauf si davantage est dû : mettez-le alors sur un mois plus récent |
 | You cannot correct your own pay. Ask somebody else who approves payroll. (« Vous ne pouvez pas corriger votre propre paie. Demandez à une autre personne qui approuve la paie. ») | C'est votre bulletin | Demandez à un collègue |
 | *Name* left before *month*, so no payroll will pay this. | La personne n'aura pas de prochain bulletin | Payez-la avec une demande de décaissement |
 
@@ -348,6 +485,13 @@ employés envoient depuis Mon dossier RH sont en haut.
 chercher un nom, ou choisir un **Kind** (« Type »). Appuyez sur une retenue pour l'ouvrir : tout se fait dans sa
 fenêtre.
 
+Deux colonnes de la liste demandent une explication :
+
+| Colonne | Ce qu'elle dit |
+|---|---|
+| **Money** (« Finances ») | Si la personne a reçu l'argent : **Not Paid Out** (« Non versée »), **Payment Asked** (« Paiement demandé », une demande de décaissement attend), **Part Paid Out** (« Versée en partie »), **Paid Out** (« Versée »), ou **Not Needed** (« Non requis ») quand il n'y a rien à remettre, par exemple pour un dommage |
+| **Authority** (« Fondement ») | Ce qui vous permet de prendre l'argent : **On File** (« Enregistré ») quand un fondement juridique est noté, **No Instrument** (« Pas d'acte signé ») sans accord signé, **No Court Order** (« Pas de décision de justice ») sans décision d'un tribunal |
+
 Il y en a sept types :
 
 | Type | Ce que c'est |
@@ -363,13 +507,13 @@ Il y en a sept types :
 Trois règles viennent de la loi, et Praxis les respecte :
 
 - Une amende est interdite. Retirer de la paie pour punir n'est pas permis.
-- Toutes les retenues d'un mois réunies ne prennent jamais plus que la part de la paie permise par la loi.
-  Ce qui n'entre pas attend.
+- Les retenues d'un mois réunies ne prennent jamais plus que la part de la paie permise par la loi. Ce qui
+  n'entre pas attend. Un acompte ne compte pas dans cette limite : il est repris en entier.
 - Reprendre de l'argent demande un papier : un accord signé par l'employé, ou une décision de justice. Sans
   lui, Praxis vous avertit et la retenue s'applique quand même.
 
 > **Tip:** La paie ne reprend rien pour une avance tant que l'argent n'a pas été versé. Si une avance
-> n'apparaît pas sur le bulletin, regardez **Money** (« Finances ») sur sa ligne.
+> n'apparaît pas sur le bulletin, regardez **Money** sur sa ligne.
 
 [Vidéo : les avances et les retenues](video:emp4-pay-and-performance@03:02)
 
@@ -384,8 +528,11 @@ d'avance](#ws-my-hr-advance-requests)).
    appuyez sur **Decline** (« Refuser ») et écrivez pourquoi : l'employé le lit.
    ![L'approbation d'une avance](shot:pay-advance-approve)
 
-L'approbation fait deux choses : la retenue est créée avec l'accord signé, et les Finances sont invitées à
-verser l'argent. Vous n'avez rien d'autre à faire.
+L'approbation fait trois choses : l'employé est informé, la retenue est créée avec l'accord signé, et une
+demande de décaissement est faite pour l'argent. Cette demande est approuvée et payée comme les autres ([Suivre
+le paiement](#pay-pay)). Vous n'avez rien d'autre à faire. Une approbation ne se reprend pas.
+
+La paie reprend la première part à partir du mois écrit dans l'accord, une fois l'argent versé.
 
 [Vidéo : accorder une avance sur un téléphone](video:emp4-pay-and-performance@03:19)
 
@@ -403,7 +550,10 @@ verser l'argent. Vous n'avez rien d'autre à faire.
 5. Ajoutez le scan sous **Signed Agreement** (« Accord signé »). Un acompte n'en a pas besoin.
 6. Appuyez sur **Record Advance** (« Enregistrer l'avance »). L'avance s'ouvre.
 7. Si la personne n'a pas encore l'argent, appuyez sur **Request Payment** (« Demander le paiement ») dans sa
-   fenêtre. Les Finances sont invitées à payer.
+   fenêtre. Une demande de décaissement est faite, à approuver et à payer.
+
+Praxis ne prévient pas la personne. Elle voit l'avance dans Mon dossier RH, sous **Advances and Deductions**
+(« Avances et retenues »).
 
 [Vidéo : une avance accordée sur papier](video:emp4-pay-and-performance@03:13)
 
@@ -417,6 +567,10 @@ verser l'argent. Vous n'avez rien d'autre à faire.
    volontaire ») quand l'employé a signé, **Court Order** (« Ordonnance du tribunal ») quand un juge a
    décidé. Donnez sa référence et ajoutez le scan sous **Evidence** (« Preuves »).
 5. Appuyez sur **Record Deduction** (« Enregistrer la retenue »).
+
+La retenue est **Active** tout de suite, et la paie prend sa première part le mois que vous avez choisi. Praxis
+ne prévient pas la personne : dites-le-lui vous-même avant son bulletin. Elle la voit dans Mon dossier RH, sous
+**Advances and Deductions**.
 
 ### Modifier, suspendre ou annuler une retenue {#pay-deduction-change needs="MOD-17 approve"}
 
@@ -434,7 +588,12 @@ Appuyez sur la retenue dans la liste pour l'ouvrir.
 - Si vous avez remis l'argent vous-même, hors de Praxis, appuyez sur les trois points, puis sur **Mark as
   Paid Out** (« Marquer comme versée »), et donnez le jour.
 
-Un changement après le calcul de la paie demande un **Recompute** (« Recalculer »).
+Changer les mois d'une retenue en pause propose **Save and Activate** (« Enregistrer et activer ») : les
+changements sont enregistrés, et la paie la prend de nouveau. Une retenue annulée, ou reprise en entier, ne peut
+plus être modifiée.
+
+Personne n'est informé de ces changements : dites-le vous-même à la personne. Un changement après le calcul de la
+paie demande un **Recompute** (« Recalculer »).
 
 #### Messages que vous pouvez voir
 
@@ -442,10 +601,12 @@ Un changement après le calcul de la paie demande un **Recompute** (« Recalcule
 |---|---|---|
 | No signed instrument on file (« Aucun acte signé au dossier ») | La retenue n'a ni accord ni décision de justice | Ouvrez la retenue, choisissez son **Legal Basis** et ajoutez le document sous **Evidence**, ou continuez en sachant qu'elle peut être contestée |
 | These instalments never clear the deduction. (« Ces échéances ne soldent jamais la retenue. ») | Le montant mensuel est trop petit pour le nombre de mois | Augmentez l'un des deux |
-| The employee has not signed this request yet (« L'employé n'a pas encore signé cette demande ») | Il manque sa signature, donc elle ne peut pas être approuvée | Demandez-lui de signer dans Mon dossier RH |
-| A payment request *number* already covers this advance. Marking it as paid outside would pay it twice. | Les Finances ont été sollicitées | Laissez les Finances payer |
+| The first deduction month on this agreement has passed. Decline it and ask the employee to request again. (« Le premier mois de retenue de cet accord est passé. Refusez-le et demandez à l'employé de refaire sa demande. ») | La demande a attendu trop longtemps | Appuyez sur **Decline** (« Refuser »), dites pourquoi, et demandez-lui d'en envoyer une nouvelle |
+| You cannot approve your own advance. Ask somebody else who approves payroll. (« Vous ne pouvez pas approuver votre propre avance. Adressez-vous à une autre personne qui approuve la paie. ») | C'est vous qui avez fait la demande | Demandez à un collègue |
+| Approved, but the payment was not requested: *reason* (« Approuvée, mais le paiement n'a pas été demandé : *motif* ») | L'avance est accordée, et sa demande de décaissement n'a pas pu être faite | Réglez ce que dit le motif, ouvrez l'avance, puis appuyez sur **Request Payment** |
+| A payment request *number* already covers this advance. Marking it as paid outside would pay it twice. | L'argent a déjà été demandé | Laissez payer cette demande |
 | You cannot record an advance for yourself. Ask somebody else who approves payroll. (« Vous ne pouvez pas enregistrer une avance pour vous-même. Adressez-vous à une autre personne qui approuve la paie. ») | C'est la vôtre | Demandez à un collègue |
-| Deductions waiting for a schedule (« Retenues en attente d'un échéancier ») | Des retenues sont en pause | Ouvrez chacune, vérifiez ses mois, puis appuyez sur **Save and Activate** (« Enregistrer et activer ») |
+| Deductions waiting for a schedule (« Retenues en attente d'un échéancier ») | Une ou plusieurs retenues sont en pause. La paie ne prend rien pour celles-là, et continue avec toutes les autres | Ouvrez chacune. Appuyez sur **Resume**, ou sur **Save and Activate** après un changement, quand elle doit continuer |
 
 ## Évaluations {#hr-appraisals screen=/hr/appraisals}
 
@@ -460,8 +621,18 @@ saisies, et le résultat lui est communiqué. Une prime peut suivre, versée ave
 | **Templates** (« Modèles ») | Les modèles d'indicateurs, un par intitulé de poste ([Modèles d'indicateurs](#hr-appraisal-templates)) |
 | **New Round** (« Nouvelle campagne ») | Lance une campagne ([Lancer une campagne](#hr-appraisal-new-round)) |
 | **Appraisals** (« Évaluations »), **Succession Plans** (« Plans de succession ») | Les deux vues de la page. La seconde est expliquée dans [Plans de succession](#hiring-succession) |
-| **Rounds** (« Campagnes ») | Les six dernières campagnes : l'étape, la période, et combien de personnes se sont notées ou ont été réglées. Un bouton affiche les plus anciennes |
+| **Rounds** (« Campagnes ») | Les six dernières campagnes : l'étape, la période, combien de personnes sont *self-assessed* (« auto-évalués » : elles se sont notées) et combien sont *settled* (« traitées » : elles ont pris acte de leur évaluation, ou reçu leur réponse). **Show All** (« Afficher ») fait venir les plus anciennes |
+| **Reviews** (« Évaluations ») | Sur une campagne : ouvre la liste de ses personnes, chacune avec le statut de son évaluation. **Hide Reviews** (« Masquer les évaluations ») la referme |
 | **Ratings** (« Notes ») | Chaque indicateur noté : la personne, la note sur 5, son score pondéré et une éventuelle prime. Les totaux **No Reward** (« Sans prime »), **Reward to Be Paid** (« Prime à payer ») et **Reward Paid** (« Prime payée ») filtrent la liste. Appuyez sur une ligne pour ouvrir l'évaluation |
+
+| Mot | Ce que c'est |
+|---|---|
+| Campagne | Une série d'évaluations, sur une période, pour tout le monde ou pour certaines personnes |
+| Indicateur (« KPI » en anglais) | Une chose sur laquelle une personne est notée |
+| Poids | Ce que l'indicateur compte dans le résultat. Les poids d'une personne totalisent 100 % |
+| **Evidence** (« Données ») | Une note que Praxis calcule d'après ce qu'il a enregistré, par exemple les jours d'arrivée en retard |
+| Résultat global | Le résultat de l'évaluation, sur 5 : chaque note, comptée selon son poids |
+| Les mots à côté | À partir de 4,5 *Outstanding* (« Exceptionnel »), de 3,5 *Exceeds expectations* (« Dépasse les attentes »), de 2,5 *Meets expectations* (« Répond aux attentes »), de 1,5 *Below expectations* (« En dessous des attentes »), et *Unsatisfactory* (« Insuffisant ») en dessous |
 
 Une campagne passe par quatre étapes, dans cet ordre, sans jamais revenir :
 
@@ -470,7 +641,7 @@ Une campagne passe par quatre étapes, dans cet ordre, sans jamais revenir :
 | **Open** (« Ouverte ») | Chaque personne de la campagne se note. Les RH peuvent encore modifier les indicateurs de chacun |
 | **Scoring** (« Notation ») | Les auto-évaluations sont verrouillées. Les notes sont saisies et chaque évaluation est soumise |
 | **Released** (« Publiée ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mon dossier RH |
-| **Closed** (« Clôturée ») | Les notes sont définitives. Une personne qui n'a pas répondu le peut encore |
+| **Closed** (« Clôturée ») | Aucune étape ne suit. Une personne qui n'a pas répondu le peut encore |
 
 Chaque responsable hiérarchique note les personnes qui lui sont rattachées, depuis son propre **My HR**
 (« Mon dossier RH »), et personne d'autre ([Noter votre équipe](#ws-rate-team)). Il est informé quand la notation
@@ -479,6 +650,20 @@ font avancer la campagne et publient les résultats.
 
 > **Tip:** Avant **Start Scoring**, vérifiez que chacun a le bon responsable sous **Reports To**
 > (« Rend compte à ») sur sa fiche. Une personne sans responsable hiérarchique est notée par les RH.
+
+Qui est informé, et ce qui peut être annulé :
+
+| Quand vous | Qui est informé | Peut-on revenir en arrière ? |
+|---|---|---|
+| Lancez une campagne | Chaque personne concernée qui a un accès | Non : une campagne ne se supprime pas. On peut en retirer des personnes une par une |
+| Commencez la notation | Chaque responsable hiérarchique, avec le nombre de personnes à noter | Non |
+| Soumettez une évaluation | Personne | Oui, avant la publication : **Send Back to Draft** (« Remettre en brouillon ») |
+| Remettez une évaluation en brouillon | Personne, pas même le responsable. Dites-le-lui vous-même | Soumettez-la de nouveau |
+| Retirez quelqu'un de la campagne | Personne | Non : ses indicateurs, ses notes, son évaluation et sa prime non payée sont supprimés |
+| Publiez | Chaque personne de la campagne qui a un accès, et les RH | Non |
+| Répondez à un désaccord | L'employé | Non : vous répondez une seule fois |
+| Clôturez la campagne | Personne | Non |
+| Recommandez une prime | Personne. La personne la voit sur son bulletin | Oui, tant qu'une paie validée ne l'a pas versée |
 
 ### Lancer une campagne {#hr-appraisal-new-round needs="MOD-13 approve"}
 
@@ -512,9 +697,10 @@ campagne. Modifier un modèle ensuite ne change pas une campagne déjà lancée.
 
 Seulement tant que la campagne est **Open**.
 
-1. Sur la campagne, appuyez sur **Reviews** (« Évaluations »), puis sur le nom de la personne.
+1. Sur la campagne, appuyez sur **Reviews**, puis sur le nom de la personne.
 2. Sur la page qui s'ouvre, appuyez sur **Add KPI** (« Ajouter un indicateur ») pour lui en donner un de plus,
-   sur la croix à côté d'un indicateur pour le retirer, ou saisissez un autre poids.
+   remplissez-le, puis appuyez sur **Add** (« Ajouter »). Appuyez sur la croix à côté d'un indicateur pour le
+   retirer, ou saisissez un autre poids.
 3. Ramenez les poids à 100 %. La notation ne commence pas tant que ceux de tous n'y sont pas.
 
 ### Faire passer une campagne à l'étape suivante {#hr-appraisal-stage needs="MOD-13 approve"}
@@ -525,10 +711,13 @@ Seulement tant que la campagne est **Open**.
      doivent totaliser 100 %.
    - **Release** (« Publier ») sur une campagne en cours de notation. Chaque évaluation doit d'abord être
      soumise.
-   - **Close Round** (« Clore la campagne ») sur une campagne publiée.
+   - **Close Round** (« Clore la campagne ») sur une campagne publiée. Répondez d'abord à chaque désaccord :
+     cherchez **Disputed** (« Contestée ») sous **Reviews**.
 3. Lisez ce qu'il fait, puis appuyez de nouveau sur le même bouton dans la confirmation.
 
-> **Important:** Une campagne ne fait qu'avancer. Une fois publiée, chacun voit son résultat.
+> **Important:** Une campagne ne fait qu'avancer. Une fois publiée, chacun voit son résultat. Rien ne vous
+> avertit quand vous la clôturez avec un désaccord encore ouvert : ensuite, seules les RH peuvent le retrouver et
+> y répondre.
 
 ### Noter une campagne d'après les données {#hr-appraisal-score needs="MOD-13 edit"}
 
@@ -557,7 +746,9 @@ donc appuyer de nouveau sans risque.
    est utilisée.
 4. Si votre note n'est pas celle que donnent les données, **Why differ from the evidence?** (« Pourquoi
    s'écarter des données ? ») s'ouvre. Écrivez une courte raison, puis appuyez sur **Save Rating**
-   (« Enregistrer la note »).
+   (« Enregistrer la note »). La ligne indique alors **Set by a person** (« Fixée par une personne ») au lieu de
+   **From the evidence** (« D'après les données »). La croix à côté de votre note l'efface, et la note des données
+   compte de nouveau.
 5. Si un indicateur indique **Reached** (« Atteint »), saisissez le chiffre atteint par la personne. Sa note est
    calculée à partir de l'objectif.
 6. Sous **Manager's Comments** (« Commentaires du responsable »), écrivez ce qui s'est bien passé, ce qui
@@ -603,8 +794,10 @@ répondez une seule fois : parlez-en avec elle avant d'écrire.
    avec le nom de la campagne.
 5. Appuyez sur **Recommend Reward**. La note affiche le montant et le mois qui le versera.
 
-Elle est ajoutée au salaire brut de la personne, et imposée. Si ce mois est déjà calculé, ouvrez la paie et
-appuyez sur **Recompute** (« Recalculer »).
+Personne d'autre ne doit l'approuver : la paie suivante la verse. Elle est ajoutée au salaire brut de la
+personne, et imposée. Si ce mois est déjà calculé, ouvrez la paie et appuyez sur **Recompute**
+(« Recalculer »). Personne n'est informé, et une prime donnée avant la publication peut arriver sur le bulletin
+avant que la personne voie son évaluation.
 
 Pour la modifier avant son versement, appuyez sur **Adjust Reward** (« Ajuster la prime »), puis changez le
 montant ou appuyez sur **Withdraw Reward** (« Retirer la prime »). Une fois versée par une paie validée,
@@ -623,6 +816,8 @@ elle affiche **Paid** (« Payée »), avec le montant et le mois, et ne peut plu
 | Rate every KPI before submitting. Still without a rating: *KPIs* (« Notez chaque indicateur avant de soumettre. Encore sans note : *indicateurs* ») | Ni vous ni les données n'avez donné de note. | Saisissez une note pour chacun. |
 | Say why you differ from the evidence (« Dites pourquoi vous vous écartez des données ») | Votre note n'est pas celle calculée d'après les données, et vous n'avez pas donné de raison. | Écrivez une courte raison. |
 | No attendance recorded (« Aucun pointage enregistré ») | Les données ne contiennent rien pour cet indicateur sur la période : il n'a pas de note calculée. | Notez-le vous-même. |
+| This is your own review. Ask a colleague who may rate appraisals to do it. (« C'est votre propre évaluation. Demandez à un collègue autorisé à noter de le faire. ») | Personne ne note son propre travail. | Demandez à un collègue des RH. |
+| The person has been able to read this review since the round was released, so it can no longer go back to draft (« La personne peut lire cette évaluation depuis la publication de la campagne : elle ne peut plus revenir en brouillon ») | La campagne est publiée. | Si la personne n'est pas d'accord, [corrigez la note quand vous répondez](#pay-dispute). |
 | Praxis AI could not write a draft just now. Write your comment, or try again later. (« L'IA Praxis n'a pas pu rédiger de brouillon pour le moment. Écrivez votre commentaire, ou réessayez plus tard. ») | L'IA n'était pas disponible. | Écrivez le commentaire vous-même. |
 | This reward was already paid in a validated payroll run and can't be changed (« Cette prime a déjà été payée dans une paie validée et ne peut plus être modifiée ») | La prime a été versée. | Rien. Une nouvelle prime peut être recommandée sur une autre note. |
 | No appraisal rounds yet (« Aucune campagne d'évaluation pour le moment ») | Aucune campagne n'a été lancée. | Appuyez sur **New Round**. |
@@ -662,7 +857,7 @@ deux types :
 | **Set by hand** (« Saisi à la main ») | Rien. Une personne le note |
 | **Punctuality** (« Ponctualité ») | Les jours où la personne est arrivée en retard |
 | **Absence** | Les jours où elle était absente sans raison |
-| **Rule Breaches** (« Infractions au règlement ») | Les règles enfreintes et les sanctions reçues |
+| **Rule Breaches** (« Infractions au règlement ») | Les règles enfreintes et les sanctions reçues. La première ne coûte rien, et chacune des suivantes coûte un cinquième de l'échelle |
 | **Training Completion** (« Formations suivies ») | Les séances de formation où elle était inscrite, et où elle est venue |
 | **Target Attainment** (« Objectifs atteints ») | Le chiffre atteint, que vous saisissez dans l'évaluation, comparé à l'objectif |
 | **Prospects Gained** (« Prospects gagnés ») | Les prospects dont elle est responsable, arrivés pendant la période |
