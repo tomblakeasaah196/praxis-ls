@@ -31,11 +31,12 @@ procedure and checklist: who created it, who changed it last, and when.
 > **Important:** Writing to a candidate also needs the right to send mail, which is given apart. The
 > Human Resources role has it, with the [Mail](/comms/mail) screen. HR still reads only the mailboxes it is given
 > access to. For a role without it, under **Mail** in [Control · Roles](/control/roles), the **Email** and
-> **Email Invite** buttons and the **Mail** tab are not drawn.
+> **Email Invite** buttons and the **Mail** tab are not drawn. Before you write your first email,
+> [connect your mailbox](#sc-setup-mine). Until then, call the candidate and tell them yourself.
 
 ## From the Advert to the First Day {#hiring-path needs="MOD-11 view"}
 
-Everything you do to bring in one new person, in order.
+Everything you do to bring in one new person, in order: a driver who starts on Monday, for example.
 
 | Step | What to do | Who does it, in a new company | Who is told |
 |---|---|---|---|
@@ -46,13 +47,17 @@ Everything you do to bring in one new person, in order.
 | 5 | [Give a verdict](#hiring-verdict) | Each member of the panel | Everybody who can open Recruitment |
 | 6 | [Write with an offer](#hiring-email), from the template *Job offer* | HR | The candidate, by your email |
 | 7 | [Hire them](#hiring-hire) | HR | Nobody: tell your colleagues yourself |
-| 8 | [Prepare the contract](#people-contract-new) and have it signed | HR, then the two people who sign | The new colleague by email, when you press **Send for Signature**. Ask whoever signs for the company yourself |
-| 9 | [Ask for their papers](#people-papers-request) | HR | The new colleague, by email |
-| 10 | [Set their pay](#people-pay) | HR | Nobody |
+| 8 | [Fill in their record](#people-edit) and [set their pay](#people-pay). The contract is written from both | HR | Nobody |
+| 9 | [Prepare the contract](#people-contract-new) and have it signed | HR, then the two people who sign | The new colleague by email, when you press **Send for Signature**. Ask whoever signs for the company yourself |
+| 10 | [Ask for their papers](#people-papers-request) | HR | The new colleague, by email |
 | 11 | [Give them a login](#ctl-user-new) | The CEO | The new colleague, by email |
-| 12 | [Follow their checklist](#hiring-checklist) | HR, with whoever does each step | Nobody: ask each person yourself |
+| 12 | [Close the role](#hiring-vacancy-close), or it keeps taking applications | HR | Nobody |
+| 13 | [Follow their checklist](#hiring-checklist) | HR, with whoever does each step | Nobody: ask each person yourself |
 
-On the first day their record becomes **Active** by itself.
+On the first day their record becomes **Active** by itself. The checklist stays open until its last step, which can be
+the end of their trial period, months later. That is normal.
+
+> **Tip:** Practising in TEST? Logins are made in LIVE only, and no email leaves TEST.
 
 ## Words About Hiring and Training {#hiring-words needs="MOD-11 view or MOD-18 view"}
 
@@ -167,7 +172,8 @@ department and a line of description, and leaves the advert for you to write.
 
 > **Important:** Read an advert the AI wrote as you would read a colleague's. **Drafted by Praxis AI** at
 > the top reminds you, and **Written without AI** says the AI could not be reached and the text was made
-> from your answers alone.
+> from your answers alone. Its last line then says so to you, not to the candidate: delete that line before you
+> publish.
 
 ### Open and Publish a Role {#hiring-publish needs="MOD-11 approve"}
 
@@ -362,6 +368,8 @@ To change it, open the **Interviews** tab:
 ### Give Your Verdict After an Interview {#hiring-verdict needs="MOD-11 edit"}
 
 1. On the candidate's page, open **Interviews**. ![An interview and the panel's verdict](shot:hiring-verdict)
+   You are on the panel and the invitation only opened your calendar? Find the candidate in
+   [Candidates](/hr/recruitment?view=list).
 2. Under **Add Your Feedback**, give your stars and choose **Hire**, **Unsure** or **No Hire**. Your answer is an
    opinion: **Hire** here hires nobody.
 3. Write what stood out.
@@ -432,8 +440,8 @@ stops it sooner. The candidate never sees a note.
 
 1. On the candidate's page, choose **Hired** in the list of stages. On the board, press **Hire…** on their
    card. ![Hiring a candidate](shot:hiring-hire)
-2. Enter the **Start Date**. It is required, because their leave, their pay and their checklist count from
-   it.
+2. Check the **Start Date**. It is already filled in when the role has a target date. It is required, because their
+   leave, their pay and their checklist count from it: while it is empty, **Hire** stays grey.
 3. Check the **Job Title** and the **Contract Type**. If the role names no company, choose it.
 4. Press **Hire**.
 
@@ -452,10 +460,15 @@ You have finished here when the window says that the person is hired. Praxis doe
 contract, does not ask for the papers, does not create a login, and does not copy the CV to their record. These are
 yours to do next, from **Open the Employee Record**:
 
-1. [Prepare their contract](#people-contract-new). It can be signed before the first day.
-2. [Ask for their papers](#people-papers-request).
-3. [Set their pay](#people-pay).
-4. Ask whoever manages users to [give them a login](#ctl-user-new).
+1. [Fill in their record](#people-edit): a line at the top counts the facts that their contract still needs, and
+   **Fill Them In** opens them. For somebody who will drive, tick **This person drives**, so that their licence is
+   asked for.
+2. [Set their pay](#people-pay).
+3. [Prepare their contract](#people-contract-new). It is written from the two steps before, and it can be signed
+   before the first day.
+4. [Ask for their papers](#people-papers-request).
+5. Ask whoever manages users to [give them a login](#ctl-user-new).
+6. [Close the role](#hiring-vacancy-close) when nobody else is needed.
 
 Hired the wrong person? On the role's board, press **Take Out of Hired** on their card: they go back to
 **Interviewed**.

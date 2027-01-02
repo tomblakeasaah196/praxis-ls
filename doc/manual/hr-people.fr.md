@@ -129,7 +129,7 @@ manque. **Fill Them In** (« Les compléter ») ouvre le formulaire. Quand il ne
 | **Contracts** | Tous les contrats qu'elle a eus |
 | **Payroll** (« Paie ») | Chaque mois où elle a été payée, avec **View** (« Voir ») pour le bulletin |
 | **Advances** (« Avances ») | Ses avances sur salaire : combien a été prêté, combien est remboursé, ce qui reste |
-| **Leave** (« Congés ») | Ses droits et ses demandes |
+| **Leave** (« Congés ») | Ses demandes. Le nombre de jours qui lui restent n'est pas ici : [voyez-le dans une demande de congé](#time-leave-left) |
 | **Attendance** (« Présences ») | Ses journées de travail |
 | **Sanctions** | Ses demandes d'explication et ses sanctions, et si on l'interroge sur ses retards ([Ne plus interroger quelqu'un sur ses retards](#people-lateness)) |
 | **Appraisals** (« Évaluations ») | Ses notes et ses primes |
@@ -267,7 +267,8 @@ Personne n'est informé, pas même la personne : dites-le-lui vous-même. Suspen
 3. Laissez les deux cases cochées, sauf si vous avez une raison de faire autrement :
    - **Close their login** (« Fermer son accès ») : la personne ne peut plus se connecter une fois partie.
      Cette case n'apparaît que pour quelqu'un qui a un accès, et seulement dans LIVE.
-   - **End their contract** (« Mettre fin à son contrat ») : le contrat en cours se termine le même jour.
+   - **End their contract** (« Mettre fin à son contrat ») : le contrat en cours se termine le même jour. Cette case
+     n'apparaît que pour quelqu'un qui en a un.
 4. Si des collègues lui rendent compte, ou si elle dirige un département, la fenêtre le dit. Appuyez sur
    **Open Organisation** (« Ouvrir l'organisation ») pour nommer qui prend la suite.
 5. Appuyez sur **Record Last Day** (« Enregistrer le dernier jour ») quand le jour est à venir, ou sur
@@ -278,8 +279,8 @@ de travailler ; le lendemain matin, Praxis la passe à **Has Left** (« Parti »
 coché. Une sanction de licenciement dans Discipline ouvre cette même fenêtre.
 
 D'ici là, la fiche indique la date du départ. Appuyez sur **Change** (« Modifier ») pour corriger la date
-ou le motif, ou sur **They Are Staying** pour l'annuler. Personne ne peut mettre
-fin à son propre emploi : demandez à un collègue des RH.
+ou le motif. La personne a démissionné, puis a changé d'avis ? Appuyez sur **They Are Staying** (« La personne reste ») :
+c'est comme si rien n'avait été enregistré. Personne ne peut mettre fin à son propre emploi : demandez à un collègue des RH.
 
 Ce qui s'arrête, et ce qui reste, une fois la personne partie :
 
@@ -287,17 +288,36 @@ Ce qui s'arrête, et ce qui reste, une fois la personne partie :
 |---|---|
 | La paie | Elle s'arrête après le dernier jour. La personne est sur la paie de ce mois pour les jours travaillés |
 | Les congés, les présences et les demandes pour retard | Ils s'arrêtent |
-| Les congés non pris | Le nombre de jours reste sur sa fiche. Praxis ne les paie pas : s'ils sont dus, ajoutez-les comme une indemnité pour **One Month Only** avant la dernière paie ([Fixer la rémunération d'une personne](#people-pay)) |
-| Une avance pas entièrement reprise | La dernière paie prend la part habituelle. Le reste est toujours dû, et aucune paie ne le prend ensuite. Pour prendre plus, [modifiez la retenue](#pay-deduction-change) avant la dernière paie |
+| Les congés non pris | Les jours qui lui restent ne bougent pas. Avant son départ, [voyez combien](#time-leave-left). Praxis ne les paie pas : s'ils sont dus, ajoutez l'argent comme une indemnité pour **One Month Only** avant la dernière paie ([Fixer la rémunération d'une personne](#people-pay)) |
+| Une avance pas entièrement reprise | La dernière paie prend la part habituelle. Le reste est toujours dû, et aucune paie ne le prend ensuite. Pour prendre plus, [modifiez la retenue](#pay-deduction-change) avant la dernière paie. Une retenue **On Hold** (« En pause ») ne prend rien : appuyez d'abord sur **Resume** (« Reprendre ») |
 | Son accès, si vous l'avez coché | Il se ferme : la personne ne peut plus ouvrir Mon dossier RH ni ses bulletins. Téléchargez d'abord ce dont elle a besoin. Les RH retrouvent chaque bulletin sur sa fiche, sous **Payroll** (« Paie ») |
 | Les demandes qui attendent sa réponse | Les nouvelles vont à la personne suivante. Celle déjà envoyée reste à son nom : le directeur général peut y répondre |
+| Les congés qu'elle a demandés et qui attendent une réponse | Ils restent. Demandez à la personne qui doit répondre de les rejeter |
 | Les personnes qui lui rendent compte | Elles gardent cette personne comme responsable tant que vous n'en nommez pas une autre |
 | Sa fiche, ses documents et son historique | Ils restent |
 
-Praxis ne prévient pas la personne : dites-le-lui vous-même. Un certificat de travail ou une lettre de
-licenciement se prépare [comme un contrat](#people-contract-new).
+Praxis ne prévient personne : ni la personne, ni son responsable, ni celui qui prépare la paie. Prévenez-les
+vous-même.
 
 [Vidéo : quand quelqu'un s'en va](video:emp1-your-people@03:29)
+
+### Remettre la lettre qui met fin à l'emploi {#people-end-letter needs="MOD-12 create"}
+
+Pour un licenciement, ou chaque fois que l'entreprise met fin à l'emploi. Pour un certificat de travail, choisissez
+**Certificate of Employment** (« Certificat de travail ») à l'étape 2 et laissez de côté l'étape 4.
+
+1. Ouvrez [Contrats](/hr/employees?view=contracts) et appuyez sur **New Contract** (« Nouveau contrat »).
+2. Choisissez la personne dans **Employee** (« Employé »). Dans **Kind** (« Type »), choisissez **Termination Letter**
+   (« Lettre de rupture »). Vérifiez la **Language** (« Langue »).
+3. Dans **End Date** (« Date de fin »), donnez son dernier jour de travail : il n'est pas rempli pour vous. Appuyez sur
+   **Create Draft** (« Créer le brouillon »).
+4. Écrivez pourquoi. Dans **Clauses**, appuyez sur **Add Clause** (« Ajouter une clause ») et donnez le motif avec vos
+   mots, comme dans le dossier. N'utilisez pas la clause **Reason** (« Motif ») qui est déjà là : elle indique **Does
+   Not Apply** (« Ne s'applique pas »), et ce que vous y écrivez n'est pas imprimé.
+5. Lisez toute la lettre à droite. Elle dit que le salaire dû et les congés non pris seront payés. Le motif y est-il ?
+6. [Émettez-la et faites-la signer](#people-contract-sign), comme un contrat. Une fois émise, elle ne se modifie plus.
+
+Vous avez fini quand la lettre signée est entre ses mains. Imprimez-la pour quelqu'un qui n'a pas d'accès.
 
 ### Faire revenir quelqu'un qui est parti {#people-return needs="MOD-02 edit"}
 
@@ -554,13 +574,17 @@ Qui est informé, et ce qui peut être annulé :
 Un contrat peut être préparé, envoyé et signé avant le premier jour de la personne. Elle reste tout de même
 **Pending** (« En attente ») jusqu'à ce jour.
 
+Le contrat est écrit à partir de la fiche de la personne. Commencez donc par [compléter la fiche](#people-edit) :
+naissance, pièce d'identité, responsable, lieu et horaires de travail, puis [sa rémunération](#people-pay). Vérifiez
+aussi l'**Employer Entity** (« Société employeur ») : c'est la société qui signe, et le cachet doit être le sien.
+
 1. Ouvrez [People & HR · Contracts](/hr/employees?view=contracts) et appuyez sur **New Contract**
    (« Nouveau contrat »).
 2. Choisissez l'employé sous **Employee** (« Employé »), le type sous **Kind** (« Type ») et la langue sous
    **Language** (« Langue ») : l'anglais, le français ou celle de votre entreprise par défaut.
    La langue n'est pas demandée quand les documents du personnel de votre entreprise sont dans une seule langue.
-3. Vérifiez la **Start Date** (« Date de début »). Pour un premier contrat, elle vient de la fiche. Donnez
-   une **End Date** (« Date de fin ») pour une durée déterminée.
+3. Vérifiez la **Start Date** (« Date de début »). Pour un premier contrat, elle vient de la fiche. Pour un deuxième,
+   saisissez-la. Donnez une **End Date** (« Date de fin ») pour une durée déterminée.
 4. Pour un avenant, **Contract Amendment** (« Avenant au contrat »), choisissez le **Contract to Amend**
    (« Contrat à modifier »). Ses conditions sont recopiées : vous ne changez que ce qui change.
 5. Appuyez sur **Create Draft** (« Créer le brouillon »). Le contrat s'ouvre, déjà rédigé.
@@ -579,7 +603,11 @@ Une personne partie peut encore recevoir une lettre de licenciement ou un certif
 3. Dans **Details** (« Détails »), complétez chaque champ. La petite étiquette à côté d'un champ dit d'où
    vient sa valeur : **Employee File** (« Dossier de l'employé »), **Company** (« Société »), **Contract
    Defaults** (« Valeurs des contrats »), **Standard** ou **Typed Here** (« Saisi ici »). **Draft with AI**
-   rédige les fonctions, que vous corrigez.
+   rédige les fonctions, que vous corrigez. Quand vous complétez la fiche de la personne, le brouillon ouvert suit.
+   - **Classification** est la catégorie et l'échelon de la personne dans votre convention collective,
+     `Category 4, step A`. Demandez à votre comptable si vous ne les connaissez pas.
+   - **Signing For the Company** (« Signataire pour la société ») est le nom de la personne qui signe. La case est
+     vide quand la fiche de votre société ne nomme aucun représentant légal : saisissez le nom.
 4. Dans **Clauses**, lisez le texte. Décochez **Include in the Document** (« Inclure dans le document ») pour
    laisser une clause de côté, appuyez sur **Add Clause** (« Ajouter une clause ») pour en écrire une, ou sur
    **Restore Standard** (« Rétablir le standard ») pour annuler vos changements.
@@ -602,7 +630,10 @@ avant de modifier une clause : une autre langue ramène les textes d'origine.
    pas partir par e-mail avant. Il porte votre signature et le cachet de la société : s'il vous manque l'un
    ou l'autre, une note dit lequel, et vous ne pouvez pas signer avant d'avoir les deux. **Open My Signature**
    (« Ouvrir Ma signature ») est l'endroit où préparer la vôtre. Si vous n'avez pas le cachet, demandez à un
-   collègue qui l'a d'ouvrir ce contrat et de le signer : Praxis ne le prévient pas.
+   collègue qui l'a d'ouvrir ce contrat et de le signer : Praxis ne le prévient pas, et ne vous prévient pas quand il a
+   signé. Ouvrez de nouveau le contrat pour le voir. Le cachet est celui de l'**Employer Entity** (« Société
+   employeur ») inscrite sur la fiche. Ce n'est pas la bonne société ? Un contrat émis ne se modifie pas :
+   [mettez-y fin](#people-contract-end), corrigez la fiche et préparez-en un autre.
    ![L'onglet Signing d'un contrat émis](shot:people-contract-signing)
 3. La personne signe de l'une de ces trois façons :
    - Dans **My HR** (« Mon dossier RH »), quand elle a un accès ([Contrats](#ws-my-hr-contracts)). Praxis ne lui dit

@@ -27,8 +27,8 @@ the section you want ([On a Phone](#gs-find-your-way-phone)).
 
 ## Where to Begin {#hr-begin screen=/hr}
 
-This is for a new HR manager. First what to set up, once. Then what to do each day, each week, each month and
-each year.
+You are new in HR and do not know where to start? Start here. This is the work of an HR manager: first what to set
+up, once, then what to do each day, each week, each month and each year.
 
 ### Set Up Your Company, Once {#hr-begin-setup}
 

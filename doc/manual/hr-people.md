@@ -125,7 +125,7 @@ nothing is missing, **Profile** says **Ready for a contract**.
 | **Contracts** | Every contract they have had |
 | **Payroll** | Each month they were paid, with **View** for the payslip |
 | **Advances** | Their salary advances: how much was lent, how much is taken back, what is left |
-| **Leave** | Their allowances and their requests |
+| **Leave** | Their requests. How many days they have left is not here: [see it in a leave request](#time-leave-left) |
 | **Attendance** | Their days at work |
 | **Sanctions** | Their queries and sanctions, and whether they are asked about lateness ([Stop Asking Someone About Lateness](#people-lateness)) |
 | **Appraisals** | Their ratings and rewards |
@@ -252,7 +252,7 @@ day, and it is as if it never happened.
 3. Leave both boxes ticked unless you have a reason not to:
    - **Close their login**: they can no longer sign in once they have left. It is there only for somebody
      who has a login, and only in LIVE.
-   - **End their contract**: the contract in force ends on the same day.
+   - **End their contract**: the contract in force ends on the same day. It is there only for somebody who has one.
 4. If people report to them, or they head a department, the window says so. Press **Open Organisation** to
    name who takes over.
 5. Press **Record Last Day** when the day is still ahead, or **End Employment** when it is today or past.
@@ -262,7 +262,7 @@ then; the next morning Praxis marks them **Has Left** and does what you ticked. 
 Discipline opens this same window.
 
 Until the day comes, their record says when they are leaving. Press **Change** to correct the date or the
-reason, or **They Are Staying** to forget it. Nobody can end their own employment: ask a colleague in HR.
+reason. They resigned and changed their mind? Press **They Are Staying**: it is as if nothing was recorded. Nobody can end their own employment: ask a colleague in HR.
 
 What stops, and what stays, once they have left:
 
@@ -270,17 +270,34 @@ What stops, and what stays, once they have left:
 |---|---|
 | Pay | It stops after their last day. They are on that month's payroll for the days they worked |
 | Leave, attendance and lateness queries | They stop |
-| Leave not taken | The number of days stays on their record. Praxis does not pay it: if it is owed, add it as an allowance for **One Month Only** before the last payroll ([Set a Person's Pay](#people-pay)) |
-| An advance not fully taken back | The last payroll takes the usual part. The rest stays owed, and no later payroll takes it. To take more, [change the deduction](#pay-deduction-change) before the last payroll |
+| Leave not taken | The days they have left stay as they are. Before they leave, [see how many](#time-leave-left). Praxis does not pay them: if they are owed, add the money as an allowance for **One Month Only** before the last payroll ([Set a Person's Pay](#people-pay)) |
+| An advance not fully taken back | The last payroll takes the usual part. The rest stays owed, and no later payroll takes it. To take more, [change the deduction](#pay-deduction-change) before the last payroll. One that is **On Hold** takes nothing: press **Resume** first |
 | Their login, if you ticked it | It closes: they can no longer open My HR or their payslips. Download what they need first. HR still finds every payslip on their record, under **Payroll** |
 | Requests waiting for their answer | New ones go to the next person. One already sent to them stays in their name: the CEO can answer it |
+| Leave they asked for, still waiting for an answer | It stays. Ask the person it waits for to reject it |
 | The people who report to them | They keep this person as manager until you name another |
 | Their record, papers and history | They stay |
 
-Praxis does not tell the person: tell them yourself. A certificate of employment or a termination letter is
-prepared [like a contract](#people-contract-new).
+Praxis tells nobody: not the person, not their manager, not whoever prepares the payroll. Tell them yourself.
 
 [Watch: when somebody leaves](video:emp1-your-people@03:29)
+
+### Give Someone the Letter That Ends Their Job {#people-end-letter needs="MOD-12 create"}
+
+For a dismissal, or whenever the company ends the job. For a certificate of employment, pick **Certificate of
+Employment** in step 2 and leave out step 4.
+
+1. Open [Contracts](/hr/employees?view=contracts) and press **New Contract**.
+2. Pick the **Employee**. In **Kind**, pick **Termination Letter**. Check the **Language**.
+3. In **End Date**, give their last working day: it is not filled in for you. Press **Create Draft**.
+4. Write why. On **Clauses**, press **Add Clause**, and give the reason in your own words, as it is in the case. Do
+   not use the clause **Reason** that is already there: it reads **Does Not Apply**, and what you write in it is not
+   printed.
+5. Read the whole letter on the right. It says that the salary due and the leave not taken will be paid. Is the reason
+   there?
+6. [Issue it and have it signed](#people-contract-sign), like a contract. Once issued, it cannot be changed.
+
+You have finished when the signed letter is in their hands. Print it for somebody who has no login.
 
 ### Bring Back Someone Who Left {#people-return needs="MOD-02 edit"}
 
@@ -514,11 +531,15 @@ Who is told, and what can be undone:
 A contract can be prepared, sent and signed before the person's first day. They stay **Pending** until
 that day all the same.
 
+The contract is written from the person's record. So first [complete the record](#people-edit): birth, identity
+document, manager, place of work and working hours, then [their pay](#people-pay). Check the **Employer Entity** too: it
+is the company that signs, and the seal must be the seal of that company.
+
 1. Open [People & HR · Contracts](/hr/employees?view=contracts) and press **New Contract**.
 2. Pick the **Employee**, the **Kind** and the **Language**: English, French or your company's default.
    The language is not asked when your company's staff papers are in one language only.
-3. Check the **Start Date**. For a first contract it comes from their record. Give an **End Date** for a
-   fixed term.
+3. Check the **Start Date**. For a first contract it comes from their record. For a second one, type it. Give an
+   **End Date** for a fixed term.
 4. For a **Contract Amendment**, pick the **Contract to Amend**. Its terms are copied, so you change only
    what changes.
 5. Press **Create Draft**. The contract opens, already written.
@@ -534,7 +555,11 @@ Somebody who has left can still be given a termination letter or a certificate o
 2. The line at the top counts what is left to complete, then what to check. Press one to go to it.
 3. On **Details**, complete each field. The small label beside a field says where its value came from:
    **Employee File**, **Company**, **Contract Defaults**, **Standard** or **Typed Here**. **Draft with
-   AI** writes the duties for you to correct.
+   AI** writes the duties for you to correct. When you complete the person's record, the open draft follows.
+   - **Classification** is the person's category and step in your collective agreement, `Category 4, step A`. Ask
+     your accountant if you do not know it.
+   - **Signing For the Company** is the name of the person who signs. It is empty when your company's file names no
+     legal representative: type the name.
 4. On **Clauses**, read the wording. Untick **Include in the Document** to leave a clause out, press
    **Add Clause** for one of your own, or **Restore Standard** to take back your changes.
 5. The document on the right is what will be printed. **View** opens it alone. On a phone, **Edit** and
@@ -555,7 +580,9 @@ words back.
    signature. Do it first: the contract cannot be sent by email before. It carries your signature and the company
    seal: when either is missing, a note says which, and you cannot sign until you have both. **Open My Signature** is
    where you set yours up. If you do not hold the seal, ask a colleague who does to open this contract and sign it:
-   Praxis does not tell them.
+   Praxis does not tell them, and does not tell you when they have signed. Open the contract again to see it.
+   The seal is the one of the **Employer Entity** on the person's record. Is that the wrong company? An issued
+   contract cannot be changed: [end it](#people-contract-end), correct the record and prepare another.
    ![The Signing tab of an issued contract](shot:people-contract-signing)
 3. The person signs in one of three ways:
    - In **My HR**, when they have a login ([Contracts](#ws-my-hr-contracts)). Praxis does not tell them it is
