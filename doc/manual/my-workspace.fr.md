@@ -232,7 +232,7 @@ qui l'a écrite et celle à qui elle est attribuée, quel que soit leur choix.
 | **To Do** (« À faire ») | Pas commencé |
 | **In Progress** (« En cours ») | En cours de travail |
 | **In Review** (« En revue ») | Fait par la personne à qui la tâche est attribuée, en attente de vérification |
-| **Done** (« Terminé ») | Terminé dans les 14 derniers jours. Appuyez sur son ⓘ pour le lire. Les tâches terminées plus anciennes sont dans la vue List |
+| **Done** (« Terminé ») | Terminé dans les 14 derniers jours. Les tâches terminées plus anciennes sont dans la vue List |
 
 Le nombre en haut d'une colonne est le nombre de tâches qu'elle contient. Dans une colonne, le travail urgent
 vient en premier, puis l'échéance la plus proche. Une tâche annulée n'est pas sur le tableau ; retrouvez-la
@@ -252,11 +252,12 @@ Une carte affiche, de gauche à droite :
 | ⛔ et une phrase | La note du blocage |
 | Un nom | La personne à qui elle est attribuée |
 | Une référence, par exemple *SBX-2026-0001* | Le dossier d'opérations sur lequel porte le travail, et le jalon quand il y en a un |
+| Une petite étiquette, par exemple *Lead* (« Prospect ») | La fiche sur laquelle porte la tâche, quand ce n'est pas un dossier d'opérations |
 
 La carte de la tâche ouverte est colorée, et son titre aussi.
 
-Le tableau contient jusqu'à 200 tâches. Quand il y en a plus, une note en dessous indique combien y tiennent,
-par exemple 200 of 230 tasks fit on the board (« 200 tâches sur 230 tiennent sur le tableau »), avec un lien **Open the List view** (« Ouvrez la vue Liste »).
+Le tableau contient jusqu'à 200 tâches, celles qui ne sont pas terminées d'abord. Pour être sûr de toutes les voir,
+appuyez sur **List** (« Liste »).
 
 [Vidéo : le tableau](video:ws1-your-day@01:55)
 
@@ -272,7 +273,9 @@ par exemple 200 of 230 tasks fit on the board (« 200 tâches sur 230 tiennent s
 
 La carte se déplace aussitôt. Les observateurs de la tâche, son auteur et la personne à qui elle est
 attribuée sont prévenus du déplacement. Une tâche qui attend quelque chose ne peut pas être déplacée dans
-**Done** (« Terminé ») : les messages à la fin de cette section expliquent pourquoi.
+**Done** (« Terminé ») : les messages à la fin de cette section expliquent pourquoi. Quand personne n'a
+encore pris une tâche ajoutée par Praxis, la déplacer dans **In Progress** (« En cours »), **In Review** (« En revue »)
+ou **Done** la met aussi à votre nom.
 
 > **Tip:** Une tâche qui est la prochaine étape d'un prospect se termine sur le prospect. La déplacer dans
 > **Done** ouvre le prospect, qui demande ce qui s'est passé et ce qui vient ensuite.
@@ -325,7 +328,8 @@ côté de **Assigned** (« Responsable »).
 
 1. Ouvrez la tâche depuis le message reçu dans [Chat](#sc-chat-task), ou depuis
    [My Workspace · Tasks](/workspace/tasks).
-2. Appuyez sur **Take It** (« Je m'en occupe »). La tâche est à vous, et les autres y voient votre nom.
+2. Appuyez sur **Take It** (« Je m'en occupe »). **This task is yours** (« Cette tâche est à vous ») s'affiche, et les autres y voient
+   votre nom.
 
 Si un collègue a été plus rapide, Praxis indique qui s'en occupe déjà. Quand la tâche porte sur un prospect,
 la prendre fait de vous le responsable de ce prospect.
@@ -463,9 +467,10 @@ affichés.
    apparaît dans sa colonne.
 
 La personne à qui vous l'attribuez la reçoit aussitôt : un message direct de votre part dans
-[Chat](#sc-chat-task), avec la tâche et son échéance, et une notification. La tâche apparaît sous son
+[Chat](#sc-chat-task), avec la tâche et son échéance, et une notification. Dans TEST, elle ne reçoit que la notification. La tâche apparaît sous son
 **My work** (« Mon travail »).
-Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
+Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today). Si la tâche dépasse son échéance sans
+être terminée, cette personne est prévenue une fois.
 
 [Vidéo : ajouter une tâche](video:ws1-your-day@02:50)
 
@@ -483,13 +488,17 @@ Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
 5. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Task updated** (« Tâche modifiée »)
    s'affiche.
 
+Quand vous confiez la tâche à quelqu'un d'autre, la nouvelle personne et l'ancienne sont prévenues. Quand vous changez
+son échéance ou sa priorité, la personne qui la fait est prévenue.
+
 ### Changer le statut d'une tâche {#ws-task-status needs="MOD-00A edit"}
 
 1. Ouvrez la tâche.
 2. Appuyez sur **Status** (« Statut ») et choisissez **To Do** (« À faire »), **In Progress** (« En cours »),
    **In Review** (« En revue »), **Done** (« Terminé ») ou **Cancelled** (« Annulé »).
-3. Quand vous marquez **Done** une tâche que quelqu'un d'autre vous a confiée, **What Was Done** (« Ce qui a
-   été fait ») s'ouvre. Écrivez une ligne, ou laissez le champ vide, et appuyez sur **Mark as Done**
+3. Quand vous marquez **Done** une tâche que quelqu'un d'autre vous a confiée, ou que Praxis a ajoutée, **Mark This Task
+   as Done?** (« Marquer cette tâche comme terminée ? ») s'ouvre. Écrivez une ligne dans **What Was Done** (« Ce qui a été fait »), ou laissez le champ
+   vide, et appuyez sur **Mark as Done**
    (« Marquer comme terminée »). La personne qui vous a confié la tâche la lit dans le message qui lui
    annonce qu'elle est terminée.
 
@@ -599,8 +608,8 @@ suivantes »). Une tâche enfant ne peut pas se répéter.
 
 ### Ajouter un observateur {#ws-task-watchers needs="MOD-00A edit"}
 
-Un observateur est prévenu quand la tâche change de colonne ou qu'un blocage sur elle est levé, et il peut
-recevoir une relance.
+Un observateur est prévenu quand la tâche change de colonne, quand une note est ajoutée et quand un blocage est signalé
+ou levé, et il peut recevoir une relance.
 
 1. Ouvrez la tâche.
 2. Sous **Watching** (« Observateurs »), tapez un nom dans **Add a Watcher** (« Ajouter un observateur ») et
@@ -643,10 +652,10 @@ retard, et le lever repousse l'échéance du temps pendant lequel vous avez ét�
 3. Dites dans le champ ce qui bloque le travail, par exemple `Held at customs, network down since Tuesday`.
 4. Si vous savez quand il devrait se lever, réglez **Expected to clear by (optional)** (« Levée prévue le
    (facultatif) »).
-5. Pour prévenir des personnes, tapez un nom dans **Add Person** (« Ajouter une personne ») et choisissez la
-   personne, une fois par personne. Elles reçoivent une notification qu'elles ne peuvent pas désactiver, et un
-   message dans Smart Comms (« Communications »). Appuyez sur la croix d'un nom pour le retirer.
-6. Pour le publier aussi dans un canal de Smart Comms, tapez son nom dans **Add Channel** (« Ajouter un
+5. La personne qui a écrit la tâche, celle qui la fait et ses observateurs sont prévenus de toute façon. Pour prévenir
+   quelqu'un d'autre, tapez un nom dans **Add Person** (« Ajouter une personne ») et choisissez la personne, une fois par
+   personne. Elle reçoit une notification qu'elle ne peut pas désactiver, et un message dans [Chat](/comms). Appuyez sur la croix d'un nom pour le retirer.
+6. Pour le publier aussi dans un groupe de votre chat, tapez son nom dans **Add Channel** (« Ajouter un
    canal »), sous Post to a SmartComm channel (« Publier dans un canal de Communications »), et choisissez-le.
    Seuls les canaux dont vous faites partie sont proposés. Appuyez sur la croix d'un canal pour le retirer.
 7. Appuyez sur **Register Blockage** (« Enregistrer le blocage »). La tâche affiche **Blocked** (« Bloquée »),
@@ -723,15 +732,17 @@ d'opérations que sa tâche parente, sauf si vous le changez.
    (« Ajouter la tâche enfant »).
 
 Le décompte à côté de **Child Tasks**, par exemple `1/3`, indique combien sont terminées, et combien ont été
-annulées. Appuyez sur le titre d'une tâche enfant pour l'ouvrir. Une tâche enfant ne peut pas avoir ses
+annulées. Appuyez sur le titre d'une tâche enfant pour l'ouvrir. Quand *1 child task, counted above but not yours to
+view.* (« 1 tâche enfant, comptée ci-dessus mais que vous ne pouvez pas voir. ») s'affiche, la tâche d'un collègue est
+dans le décompte, et vous ne pouvez pas l'ouvrir. Une tâche enfant ne peut pas avoir ses
 propres enfants : ajoutez plutôt une étape.
 
 [Vidéo : découper une tâche en tâches enfants](video:ws1-your-day@04:50)
 
 ### Supprimer une tâche {#ws-task-delete}
 
-Vous pouvez supprimer une tâche que vous avez écrite. La tâche de quelqu'un d'autre demande la permission de
-suppression. **Delete Task** (« Supprimer la tâche ») ne s'affiche que pour les personnes qui peuvent
+Vous pouvez supprimer une tâche que vous avez écrite, si vous pouvez modifier les tâches. La tâche de quelqu'un
+d'autre, ou une tâche ajoutée par Praxis, demande la permission de suppression. **Delete Task** (« Supprimer la tâche ») ne s'affiche que pour les personnes qui peuvent
 l'utiliser.
 
 1. Ouvrez la tâche.
@@ -762,7 +773,8 @@ l'utiliser.
 | No task matches that. (« Aucune tâche ne correspond. ») | Aucune tâche que vous pouvez voir ne contient ces mots. | Essayez un autre mot. |
 | There is nobody to ping. Assign the task or add a watcher first. (« Il n'y a personne à relancer. Attribuez la tâche ou ajoutez d'abord un observateur. ») | Personne d'autre que vous n'est sur la tâche. | Attribuez-la, ou ajoutez un observateur. |
 | Say what is blocking the work. A blockage with no note is a badge with nothing behind it. (« Dites ce qui bloque le travail. Un blocage sans note n'explique rien à personne. ») | Le champ du blocage est vide. | Dites ce qui bloque le travail. |
-| Blockage registered. The task now carries the hold. (« Blocage enregistré. La tâche est maintenant retenue. ») | Le blocage est enregistré. Quand vous avez ajouté des personnes, il indique aussi combien ont été prévenues. | Rien. |
+| Blockage registered. The task now carries the hold. (« Blocage enregistré. La tâche est maintenant retenue. ») | Le blocage est enregistré. Quand d'autres personnes ont été prévenues, il indique aussi combien. | Rien. |
+| Blockage registered. In TEST, people are told by notification and nothing is posted to chat. (« Blocage enregistré. En TEST, les personnes sont prévenues par notification et rien n'est publié dans les discussions. ») | Vous êtes dans TEST. | Rien. |
 | A finished task cannot be blocked. Reopen it first if the hold is real. (« Une tâche terminée ne peut pas être bloquée. Rouvrez-la d'abord si le blocage est réel. ») | La tâche est **Done** ou annulée. | Changez d'abord son statut. |
 | This task already has an active blockage. Resolve it before raising another. (« Cette tâche a déjà un blocage en cours. Levez-le avant d'en signaler un autre. ») | Une tâche ne porte qu'un blocage à la fois. | Levez le premier. |
 | Blockage resolved. The task is unblocked. (« Blocage levé. La tâche est débloquée. ») | Le blocage est clos. Quand l'échéance a été repoussée, il indique à quand. | Rien. |
@@ -861,6 +873,7 @@ où dans un jour pour l'ouvrir.
    lundi au dimanche, chacun avec ses événements et ses échéances et le lieu de chaque
    événement. ![Cette semaine, jour par jour](shot:ws-calendar-week)
 3. Appuyez sur un événement ou une échéance pour l'ouvrir. Appuyez sur le nom d'un jour pour ouvrir ce jour.
+   Une échéance sans heure à côté est due à 17:00.
 4. Sur un jour vide, appuyez sur **Nothing yet: open the day** (« Rien pour l'instant : ouvrir la journée »)
    pour l'ouvrir.
 5. Appuyez sur **Month** (« Mois ») pour revenir à la grille du mois.
@@ -880,8 +893,8 @@ où dans un jour pour l'ouvrir.
    | **Title** (« Titre ») | Ce que c'est, par exemple *Visit to the Kribi terminal*. Jusqu'à 200 caractères | Oui |
    | **Type** | **Meeting** (« Réunion »), **Call** (« Appel »), **Delivery** (« Livraison ») et les autres. **Meeting** sauf si vous en choisissez un autre | Oui |
    | **Where** (« Lieu ») | La salle ou le lieu. Deux événements prévus au même endroit à la même heure se chevauchent ([Prévoir malgré un chevauchement](#ws-calendar-clash)) | Non |
-   | **Starts** (« Début ») | Le jour et l'heure, par exemple `01/12/2026 09:00`. Aujourd'hui à 09:00 sauf si vous le changez | Oui |
-   | **Ends** (« Fin ») | Le jour et l'heure de fin. Une heure après le début sauf si vous le changez | Oui |
+   | **Starts** (« Début ») | Le jour et l'heure, par exemple `01/12/2026 09:00`. Depuis le calendrier, il commence à 09:00, aujourd'hui ou le jour sur lequel vous avez appuyé. Depuis la page Today (« Aujourd'hui »), il est vide | Oui |
+   | **Ends** (« Fin ») | Le jour et l'heure de fin. Depuis le calendrier, il est déjà à 10:00, et il ne bouge pas quand vous changez **Starts** : changez-le aussi. Quand il est vide, il se remplit de lui-même, une heure après le début | Oui |
    | **All day** (« Journée entière ») | Cochez-le pour ce qui prend toute la journée : les heures deviennent 00:00 à 23:59. Décochez-le et l'événement revient à 09:00 à 10:00 | Non |
    | **Reminders** (« Rappels ») | Jusqu'à trois ([Vous faire un rappel](#ws-calendar-reminders)) | Non |
    | **Repeats** (« Répétition ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle il revient ([Répéter un événement](#ws-calendar-repeat)) | Non |
@@ -902,7 +915,8 @@ Pour inviter des personnes, ouvrez l'événement une fois qu'il est prévu : voi
 ### Prévoir malgré un chevauchement {#ws-calendar-clash needs="MOD-00A create"}
 
 Quand un événement est prévu à un endroit déjà pris à cette heure-là, Praxis montre ce qui s'y trouve avant
-d'enregistrer.
+d'enregistrer. Il compare seulement le lieu, écrit de la même façon : il ne vérifie pas si les personnes invitées sont
+libres.
 
 1. Prévoyez l'événement, ou changez son lieu ou son heure, et appuyez sur **Add Event** (« Ajouter
    l'événement ») ou **Save Changes** (« Enregistrer les modifications »).
@@ -918,7 +932,7 @@ d'enregistrer.
 ### Vous faire un rappel {#ws-calendar-reminders needs="MOD-00A create"}
 
 Un événement peut porter jusqu'à trois rappels. Chacun arrive sous forme de notification, et aussi par e-mail
-si vous le demandez.
+si vous le demandez. Il arrive chez vous et chez chaque collègue invité, sauf ceux qui ont refusé.
 
 1. Dans le formulaire de l'événement, sous **Reminders** (« Rappels »), appuyez sur **Add a reminder**
    (« Ajouter un rappel »). Une ligne apparaît, réglée sur **1 Day Before** (« 1 jour avant »).
@@ -948,7 +962,8 @@ enregistrez n'arrive pas.
    le jour du mois dans **On Day** (« Le jour »). Un mois sans ce jour est sauté.
 4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu'au »). Laissez-le vide pour continuer à
    répéter.
-5. Enregistrez l'événement. L'occurrence suivante apparaît dans le calendrier au fur et à mesure.
+5. Enregistrez l'événement. Seule la première occurrence s'affiche dans le calendrier pour l'instant : la suivante est
+   ajoutée une fois que celle-ci a commencé. Ne prévoyez pas les autres vous-même.
 
 Quand vous modifiez une occurrence d'une série, **Apply Changes To** (« Appliquer les modifications à »)
 demande laquelle : **Just this one** (« Cette fois seulement »), ou **This and future occurrences** (« Cette
@@ -966,7 +981,7 @@ réponse si vous êtes invité.
    ses rappels. ![La vue de l'organisateur d'une réunion](shot:ws-calendar-edit)
 3. Changez ce qu'il faut.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Event updated** (« Événement modifié »)
-   s'affiche.
+   s'affiche. Vos invités ne sont pas prévenus du changement : prévenez-les vous-même.
 
 > **Tip:** Un événement dont quelqu'un vous envoie le lien, ou dont vous recevez une notification ou un
 > rappel, s'ouvre directement, où que soit le calendrier.
@@ -984,7 +999,7 @@ réponse si vous êtes invité.
    **Add** (« Ajouter »). Elle figure sur la liste avec *(outside the company)* (« (hors de l'entreprise) »).
    Elle n'est pas prévenue : prévenez-la vous-même.
 4. Pour retirer quelqu'un, appuyez sur **Remove** (« Retirer ») sur sa ligne. **Removed from the list** (« La
-   personne a été retirée de la liste ») s'affiche.
+   personne a été retirée de la liste ») s'affiche. Cette personne n'est pas prévenue.
 
 La ligne de chaque invité affiche sa réponse : **Invited** (« Invité ») tant qu'il n'a pas répondu, puis
 **Accepted** (« Accepté »), **Declined** (« Refusé ») ou **Maybe** (« Peut-être »). L'organisateur est marqué
@@ -1019,7 +1034,7 @@ pour les personnes qui peuvent l'utiliser.
 3. **Delete this event?** (« Supprimer cet événement ? ») vous demande de confirmer. Appuyez sur **Delete
    Event** (« Supprimer l'événement »), ou sur **Keep it** (« Conserver ») pour revenir en arrière.
 4. **Event deleted** (« Événement supprimé ») s'affiche, et l'événement disparaît du calendrier de tout le
-   monde.
+   monde. Vos invités ne sont pas prévenus : prévenez-les vous-même.
 
 > **Important:** Un événement supprimé ne peut pas être récupéré d'ici. Pour un événement qui se répète, les
 > occurrences déjà dans le calendrier restent.
@@ -1137,7 +1152,7 @@ heure, son lieu et ses participants, et vous écrivez en dessous.
 
 Avec un dossier d'opérations, un client, une facture, un bon de commande ou une facture fournisseur à l'écran, une
 note vierge propose **Link to** (« Lier à ») et son nom. Appuyez dessus, et la note porte sur cet élément. Pour une
-note déjà commencée, les deux se trouvent dans **Note Actions**.
+note déjà commencée, les deux se trouvent dans **Note Actions**, sous **Link to** suivi du nom.
 
 Sur un téléphone, l'élément ouvert recouvre le bouton flottant. Fermez-le, puis ouvrez My Notes : le lien vers cet
 élément est encore proposé pendant cinq minutes.
@@ -1156,7 +1171,8 @@ Un lien ne partage pas la note. Les liens ne sont proposés qu'en LIVE, car les 
 
 ### Transformer une ligne en tâche {#ws-notes-task needs="MOD-00A create"}
 
-1. Placez le curseur sur la ligne, puis appuyez sur **Make a Task** (« Créer une tâche »).
+1. Dans LIVE, placez le curseur sur la ligne, puis appuyez sur **Make a Task** (« Créer une tâche »). Le bouton ne
+   s'affiche pas dans TEST.
 2. Le formulaire de tâche s'ouvre avec la ligne comme **Title** (« Titre »), et avec le dossier d'opérations quand la
    note est liée à un dossier. Remplissez le reste comme dans [Ajouter une tâche](#ws-task-new), puis appuyez sur
    **Add Task** (« Ajouter la tâche »).
@@ -1183,10 +1199,11 @@ envoyé à ce sujet dit seulement que vous avez un rappel. Pour le supprimer, ro
 ### Envoyer une note ou la télécharger {#ws-notes-send}
 
 1. Appuyez sur **Note Actions**, puis sur **Send Note…** (« Envoyer la note… »).
-2. Choisissez **Whole Note** (« Toute la note ») ou **Only Starred Lines** (« Lignes étoilées seulement »). Lisez le
+2. Si vous avez étoilé des lignes, choisissez **Whole Note** (« Toute la note ») ou **Only Starred Lines** (« Lignes étoilées seulement »). Lisez le
    texte qui sera envoyé et modifiez-le à votre guise : votre note ne change pas.
 3. Appuyez sur **Send in Chat** (« Envoyer dans Discussions »), puis sur **Send** (« Envoyer ») à côté de la
    conversation. **Load More** (« Afficher plus ») montre les plus anciennes. Ou appuyez sur **Write an Email**, qui ouvre un nouveau message avec votre texte.
+   Vous ne voyez que les moyens que votre rôle peut utiliser. Sans aucun des deux, **Send Note…** n'est pas dans le menu.
 
 Le destinataire reçoit une copie du texte. Il ne peut pas ouvrir la note, et ce que vous y changez ensuite ne lui
 parvient pas.
@@ -1332,8 +1349,8 @@ Personne ne les lit entre-temps.
 
 Analytics compte le travail sur vos tâches : ce qui est ouvert, ce qui est en retard, combien de temps prennent
 les choses et ce qui attend autre chose. Chaque chiffre compte les mêmes tâches que celles listées dans
-[Tasks](/workspace/tasks), et chacun ouvre cette liste filtrée de la façon dont il a été compté. Il
-rend compte du travail qui avance. Ce n'est pas une note des personnes qui le font.
+[Tasks](/workspace/tasks), et les chiffres du haut ouvrent cette liste, filtrée de la façon dont ils ont été
+comptés. Il rend compte du travail qui avance. Ce n'est pas une note des personnes qui le font.
 
 ![Les chiffres des 30 derniers jours](shot:ws-analytics)
 
@@ -1382,7 +1399,8 @@ dans Tasks.
 
 Sur un téléphone, les onglets des sections sont en haut de la page, et les panneaux arrivent un par un.
 Chart 1 of 7 (« Graphique 1 sur 7 ») nomme celui qui est à l'écran. Appuyez sur **Next** (« Suivant ») ou **Previous**
-(« Précédent »), ou sur un point, pour changer de panneau.
+(« Précédent »), ou sur un point, pour changer de panneau. Quand un dossier est choisi, **Work by Milestone**
+(« Travail par jalon ») est en dessous.
 
 ![Un panneau à la fois sur un téléphone](shot:ws-analytics-phone)
 
@@ -1487,7 +1505,9 @@ My HR sous le titre défilent sur le côté.
      limite. Appuyez sur **Answer** (« Répondre ») : voir [Répondre à une demande d'explication](#ws-answer-query).
    - **Review** (« Évaluation ») : une campagne d'évaluation a besoin de vous. Appuyez sur **Rate Yourself**
      (« S'auto-évaluer ») tant que la campagne est ouverte, ou sur **Respond** (« Répondre ») une fois les
-     notes de votre responsable publiées. Les deux ouvrent [Évaluations](#ws-my-hr-reviews).
+     notes de votre responsable publiées. Les deux ouvrent [Évaluations](#ws-my-hr-reviews). Si vous dirigez une
+     équipe, **Rate Your Team** (« Noter votre équipe ») s'affiche quand ses évaluations vous attendent : voir
+     [Noter votre équipe](#ws-rate-team).
    - **Advance** (« Avance ») : une avance que vous avez demandée n'est pas encore signée, les RH ne la voient
      donc pas. Appuyez sur **Sign** (« Signer ») : voir [Demander une avance](#ws-request-advance).
    - **Document** : les RH vous ont demandé un document, ou vous en ont renvoyé un. Appuyez sur **Send**
@@ -1532,7 +1552,7 @@ chose dans Live et dans Test : il n'y a qu'une seule pointeuse.
 | **Punctuality** (« Ponctualité ») | La part des jours où vous êtes venu et où vous êtes arrivé à l'heure, avec le nombre de jours correspondant |
 | **Absences** | Les jours où vous étiez attendu et où vous n'avez pas pointé |
 | **Late** (« Retards ») | Les jours où vous êtes arrivé en retard, avec le retard total |
-| Les carrés de couleur | Un carré par jour, une colonne par semaine : vert présent, orange en retard, rouge absent, bleu en congé, gris un jour férié ou un jour où vous n'êtes pas attendu. Un carré en pointillés est un jour pas encore arrêté |
+| Les carrés de couleur | Un carré par jour, une colonne par semaine : vert présent, jaune en retard, rouge absent, bleu en congé ou en mission, orange suspendu, gris un jour férié ou un jour où vous n'êtes pas attendu. Un carré en pointillés est un jour pas encore arrêté |
 | Le tableau | Une ligne par jour, du plus récent au plus ancien. **Times in Douala time** (« Heure de Douala ») indique sur quelle horloge les heures sont lues |
 | **Where you clocked in** (« Où vous avez pointé ») | Une carte de vos pointages de la période, quand ils portaient une position |
 
@@ -1556,8 +1576,8 @@ Le tableau affiche 25 jours à la fois. Appuyez sur **Next** (« Suivant ») et 
 Le produit vous rappelle de pointer au début et à la fin de votre propre journée. Les heures sont les vôtres : les heures ouvrées de votre fiche, dans le fuseau horaire de votre site de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
 
 1. Au début de votre journée, une notification arrive sur chaque appareil sur lequel vous vous êtes connecté. Touchez-la et l'application s'ouvre, prête à enregistrer votre entrée.
-2. Avec l'application ouverte, une fenêtre couvre l'écran avec un seul bouton, **Clock In** (« Pointer (entrée) »). Elle ne peut pas être fermée : appuyez sur le bouton.
-3. À la fin de votre journée, la même chose se produit avec **Clock Out** (« Pointer (sortie) »). Si vous travaillez encore, appuyez sur **Still Working** (« Je travaille encore »), puis choisissez **30 minutes** ou **1 hour** (« 1 heure »), et le rappel revient plus tard.
+2. Avec l'application ouverte, une fenêtre couvre l'écran avec un seul bouton, **Clock In** (« Pointer »). Elle ne peut pas être fermée : appuyez sur le bouton.
+3. À la fin de votre journée, la même chose se produit avec **Clock Out** (« Pointer la sortie ») : appuyez dessus, puis confirmez. Si vous travaillez encore, appuyez sur **30 minutes** ou **1 hour** (« 1 heure ») sous **Still Working** (« Je travaille encore ») : le rappel revient à ce moment-là.
 4. Si vous oubliez de pointer à la sortie, le système clôt votre service environ deux heures après la fin de votre journée, au dernier moment où vous étiez actif, et le marque **Auto Closed** (« Clôturé automatiquement »). Une personne qui n'a jamais pointé à l'entrée n'est pas pointée à la sortie ; ce jour reste une absence.
 
 Votre pointage d'entrée s'affiche dans ce tableau dès que vous le faites.
@@ -1629,7 +1649,7 @@ Comment vous obtenez vos jours :
    (« Cette demande utilise 4 jours de 2026, il en restera 18,5. »), et l'origine de vos jours.
 4. Appuyez sur **Send Request** (« Envoyer la demande »). **Leave request sent to HR.** (« Demande de congé envoyée aux RH. ») s'affiche, et la
    demande se trouve sous **My Leave Requests** (« Mes demandes de congé ») avec le statut **Requested** (« Demandé »). Les
-   RH sont prévenues.
+   RH sont prévenues. La demande montre qui doit répondre, en général d'abord votre responsable.
 
 Les week-ends et les jours fériés compris dans les dates ne sont pas comptés. Quand un type de congé exige un
 document, par exemple un certificat médical pour un congé de maternité, le formulaire ajoute **Supporting
@@ -1648,9 +1668,9 @@ aucun document.
 |---|---|---|
 | The leave ends before it starts. (« Le congé se termine avant de commencer. ») | **To** est avant **From**. | Changez l'une des deux dates. |
 | Overlaps leave already requested from 21/12/2026 to 24/12/2026. (« Un congé est déjà demandé du 21/12/2026 au 24/12/2026, et ces dates le chevauchent. ») | Vous avez déjà demandé, ou obtenu, un congé sur certains de ces jours. | Changez les dates, ou retirez d'abord l'autre demande ([Retirer ou annuler un congé](#ws-cancel-leave)). |
-| Only 22.5 days of annual leave are left for 2026. (« Solde insuffisant pour 2026 (congé annuel) : il reste 22,5 jours. ») | Vous avez demandé plus de jours qu'il ne vous en reste pour ce type. | Demandez moins de jours, ou choisissez un autre type. |
-| Annual leave can be taken from 14/01/2027, one year after starting on 14/01/2026. (« Le congé annuel peut être pris à partir du 14/01/2027, un an après l'embauche du 14/01/2026. ») | Vous êtes dans votre première année de service. Vos jours continuent de s'acquérir chaque mois. | Choisissez des dates à partir de ce jour, ou demandez un autre type de congé. |
-| Un message indiquant que les dates ne contiennent que des week-ends et des jours fériés | Chaque jour choisi est un week-end ou un jour férié. | Vérifiez les dates. |
+| This uses 20 days of 2026, -2 left. (« Cette demande utilise 20 jours de 2026, il en restera -2. », en rouge, avec un signe moins) | Vous avez demandé plus de jours qu'il ne vous en reste pour ce type. Vous pouvez envoyer la demande, mais elle ne peut pas être approuvée. | Demandez moins de jours, ou choisissez un autre type. |
+| Annual leave can be taken from 14/01/2027. Days are still earned every month until then. (« Le congé annuel peut être pris à partir du 14/01/2027. D'ici là, les jours s'acquièrent quand même chaque mois. ») | Vous êtes dans votre première année de service. | Choisissez des dates à partir de ce jour, ou demandez un autre type de congé. |
+| Every day in that span is a day off or a public holiday. Check the dates. (« Tous les jours de cette période sont des jours de repos ou fériés. Vérifiez les dates. ») | Chaque jour choisi est un week-end ou un jour férié. | Vérifiez les dates. |
 | No employee record on this account (« Aucune fiche employé sur ce compte ») | Votre compte n'est lié à aucun employé. | Demandez aux RH de le lier. |
 
 ## Mes demandes de congé {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
@@ -1681,8 +1701,9 @@ ancien, 25 à la fois.
 2. Sur la demande, appuyez sur **Withdraw Request** (« Retirer la demande ») (pas encore de réponse) ou sur
    **Cancel Leave** (« Annuler le congé ») (approuvé).
 3. **Withdraw this request?** (« Retirer cette demande ? ») ou **Cancel this leave?** (« Annuler ce congé ? »)
-   s'ouvre et indique combien de jours reviennent dans votre solde. Tapez la raison dans **Reason for
-   Cancelling** (« Motif de l'annulation »), en quelques mots.
+   s'ouvre. Pour un congé approuvé, la fenêtre indique combien de jours reviennent dans votre solde. Tapez la raison dans
+   **Reason for Withdrawing** (« Motif du retrait ») ou **Reason for Cancelling** (« Motif de l'annulation »), en
+   quelques mots.
 4. Appuyez sur **Withdraw Request** ou **Cancel Leave**. **Request withdrawn** (« Demande retirée ») ou
    **Leave cancelled** (« Congé annulé ») s'affiche, et les RH sont prévenues. Appuyez sur **Keep Request**
    (« Garder la demande ») ou **Keep Leave** (« Garder le congé ») pour ne rien changer.
@@ -1793,7 +1814,7 @@ ne pouvez avoir qu'une demande ouverte à la fois.
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
    | **Amount** (« Montant ») | Le montant que vous demandez, en XAF, `150000` | Oui |
-   | **Months to Repay** (« Durée (mois) ») | Le nombre de mois sur lesquels il est repris, de 1 à 60 | Oui |
+   | **Months to Repay** (« Durée (mois) ») | Le nombre de mois sur lesquels il est repris, de 1 à 60. Il commence à 1 | Oui |
    | **First Deduction** (« Première retenue ») | Le premier mois où il est repris sur votre salaire : ce mois-ci ou un mois suivant | Oui |
 
    Sous le formulaire, le montant mensuel s'affiche, par exemple *3 × 50,000 XAF*.
@@ -1810,7 +1831,8 @@ ne pouvez avoir qu'une demande ouverte à la fois.
 6. Appuyez sur **Apply My Signature** (« Apposer ma signature »), et confirmez que c'est vous
    ([Confirmer que c'est vous](#ws-confirm-its-you)).
 7. **Signed and sent to HR.** (« Signée et envoyée aux RH. ») s'affiche. La demande est **With HR**, et les
-   RH sont prévenues.
+   RH sont prévenues. On vous informe de la réponse, et rien n'est retenu sur votre salaire avant que l'argent vous soit
+   versé.
 
 > **Tip:** Appuyez sur **Later** (« Plus tard ») pour signer une autre fois. La demande attend sous **Waiting
 > on You** (« En attente de vous »), dans Overview, avec le statut **Awaiting Your Signature**, et
@@ -1963,10 +1985,10 @@ séance est dans votre [Calendrier](#ws-calendar).
 | **Coming Up** (« À venir ») | Chaque séance à venir : son titre, quand elle commence et se termine, où elle a lieu et qui l'anime. **Open the session link** (« Ouvrir le lien de la séance ») permet de rejoindre une séance en ligne |
 | **Past Sessions** (« Séances passées ») | Les séances passées |
 | Le statut | **Booked** (« Inscrit »), **Attended** (« Présent ») une fois que le formateur a coché que vous étiez là, ou **Cancelled** (« Annulée ») |
-| Votre habilitation | Pour une formation exigée par votre poste, jusqu'à quand elle compte, par exemple *Forklift Safety, valid until 14/01/2028*, avec **Current** (« À jour »), **Expiring** (« Expire bientôt ») ou **Expired** (« Expirée ») |
+| Votre habilitation | Pour une formation exigée par votre poste, jusqu'à quand elle compte, par exemple *Forklift Safety, valid until 14/01/2028*, avec **Current** (« À jour »), **Expiring** (« Expire bientôt ») ou **Expired** (« Expirée ») à la place de **Attended**. Une habilitation sans date de fin affiche *never lapses* (« n'expire jamais ») |
 
 **No trainings yet** (« Aucune formation ») s'affiche quand on ne vous a jamais inscrit. Si une séance
-n'affiche pas **Attended** alors que vous étiez là, demandez aux RH de vous cocher.
+n'affiche ni **Attended** ni habilitation alors que vous étiez là, demandez aux RH de vous cocher.
 
 ## Contrats {#ws-my-hr-contracts screen=/workspace/my-hr?tab=contracts}
 
@@ -1975,7 +1997,7 @@ Vous lisez chacun ici, et vous signez celui que les RH vous ont envoyé.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| La nature | Par exemple *Employment* (« Contrat de travail ») ou *Amendment* (« Avenant au contrat ») |
+| Le nom | Le titre du contrat, ou sa nature, par exemple *Employment Contract* (« Contrat de travail ») ou *Contract Amendment* (« Avenant au contrat ») |
 | Le statut | **Draft** (« Brouillon »), **Issued** (« Émis ») (en attente de votre signature), **Signed** (« Signé »), **Ended** (« Terminé ») ou **Terminated** (« Résilié ») |
 | Les dates | Sa date de début et, s'il en a une, sa date de fin |
 | **Read and Sign** (« Lire et signer ») | Sur un contrat émis : l'ouvre pour le signer |
@@ -2158,6 +2180,19 @@ La rangée d'onglets sous le titre contient **Payment** (« Paiement ») et **Pu
 Appuyez sur une ligne pour ouvrir la feuille de la demande : ses lignes, ce qui a été payé, et les étapes
 que vous pouvez faire.
 
+**Status** dit où en est la demande :
+
+| Statut | Ce qu'il signifie |
+|---|---|
+| **Draft** (« Brouillon ») | Pas encore envoyée. Ouvrez-la et appuyez sur **Submit** (« Envoyer ») |
+| **To validate** (« À valider »), **To approve** (« À approuver ») | Chez les Finances, pour le premier contrôle, puis pour le second |
+| **To disburse** (« À décaisser ») | Approuvée, et pas encore payée |
+| **Part paid** (« Payée en partie ») | Une partie de l'argent a été payée |
+| **Disbursed** (« Décaissée ») | Payée en totalité |
+| **Settled short** (« Soldée à moindre montant ») | Les Finances l'ont close à ce qui a été payé. Le reste ne viendra pas |
+| **Justified** (« Justifiée ») | La dépense est confirmée. Il ne reste rien à faire |
+| **Rejected** (« Rejetée ») | Refusée. Le motif est sur la demande |
+
 ### Demander un paiement {#ws-my-requests-new}
 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests) et appuyez sur **New Payment Request**
@@ -2168,16 +2203,23 @@ que vous pouvez faire.
    dossiers dont vous êtes responsable et ceux où vous avez une tâche ouverte. Le budget du dossier s'affiche en
    dessous : l'argent d'un dossier est payé sur son chiffrage approuvé. Si le chiffrage n'est pas encore
    approuvé, vous pouvez créer la demande maintenant, comme brouillon, et l'envoyer une fois le chiffrage approuvé.
-4. Remplissez **Beneficiary** (« Bénéficiaire »), et pour une demande de frais généraux **Cost Centre**
-   (« Centre de coût ») et **Justification**. **Remarks** (« Remarques ») reçoit les instructions à imprimer sur la
-   demande. Choisissez un **Disbursement Method** (« Mode de paiement ») et remplissez ce qu'il demande.
-5. Appuyez sur **Create and Open** (« Créer et ouvrir »). La demande est un brouillon, et sa feuille s'ouvre.
-6. Sur une demande d'opérations, les lignes du chiffrage approuvé sont déjà là, chacune avec ce qu'il reste à son
+4. Dans **Beneficiary** (« Bénéficiaire »), saisissez la personne ou l'entreprise à payer. Pour une demande de frais
+   généraux, remplissez aussi **Cost Centre** (« Centre de coût »), le service ou l'activité qui supporte la dépense, et
+   **Justification**, la raison de la dépense. Les deux sont obligatoires. Si vous ne connaissez pas le centre de coût,
+   demandez à votre responsable ou aux Finances. **Remarks** (« Remarques ») reçoit les instructions à imprimer sur la
+   demande.
+5. Choisissez un **Disbursement Method** (« Mode de paiement ») : **Cash** (« Espèces »), **Bank Transfer** (« Virement
+   bancaire »), **Cheque** (« Chèque ») ou **Mobile Money**. Tous sauf **Cash** demandent ensuite le compte ou le numéro à
+   payer.
+6. Appuyez sur **Create and Open** (« Créer et ouvrir »). La demande est un brouillon, et sa feuille s'ouvre.
+7. Sur une demande d'opérations, les lignes du chiffrage approuvé sont déjà là, chacune avec ce qu'il reste à son
    budget. Si elles n'y sont pas, appuyez sur **Load From Budget** (« Reprendre le budget »). Décochez les lignes que
    vous ne demandez pas, et corrigez la quantité et le coût unitaire. Sur une demande de frais généraux, appuyez sur
    **Add Line** (« Ajouter une ligne ») pour chaque chose que l'argent paie, et saisissez sa description, sa
-   quantité et son coût.
-7. Appuyez sur **Save** (« Enregistrer »), puis sur **Submit** (« Envoyer »), et confirmez. La demande part aux
+   quantité et son coût. **Unit cost (TTC)** (« Coût unitaire (TTC) ») est le prix avec les taxes. Cochez **Receipt**
+   (« Reçu ») sur une ligne quand un reçu doit revenir pour elle.
+8. Si vous avez modifié une ligne, appuyez sur **Save** (« Enregistrer »). Appuyez ensuite sur **Submit** (« Envoyer »),
+   et confirmez. La demande part aux
    Finances. Elle reçoit son numéro quand elle est approuvée.
 
 Si vous fermez le formulaire avant que la demande soit créée, ce navigateur garde ce que vous avez tapé et vous le
@@ -2200,17 +2242,19 @@ propose la prochaine fois que vous appuyez sur **New Payment Request**.
 
 ### Justifier une avance de bureau {#ws-my-requests-justify}
 
-Une demande de frais généraux payée comme avance se justifie sur la demande elle-même. Une avance sur un
-dossier d'opérations se justifie plutôt sur la page « Prévu et réel par dossier ».
+L'argent de bureau, payé sur une demande **Overhead** (« Frais généraux »), se justifie sur la demande elle-même, comme
+ci-dessous. Pour l'argent dépensé sur un dossier d'opérations, [enregistrez plutôt chaque
+reçu](#ws-my-requests-receipt).
 
-1. Ouvrez la demande payée et appuyez sur **Justify** (« Justifier »). **Submit Justification** (« Soumettre la
+1. S'il vous reste de l'argent, rendez-le d'abord ([Rendre l'argent non dépensé](#ws-my-requests-return)). Vous n'avez
+   pas à attendre que les Finances le confirment.
+2. Ouvrez la demande payée et appuyez sur **Justify** (« Justifier »). **Submit Justification** (« Soumettre la
    justification ») s'ouvre.
-2. Pour chaque ligne, saisissez sous **Spent** (« Dépensé ») ce qui a vraiment été dépensé.
-3. Pour chaque ligne qui a dépensé de l'argent, appuyez sur **Attach Receipt** (« Joindre le reçu ») et
+3. Sous **Spent** (« Dépensé »), chaque ligne contient déjà le montant prévu. Remplacez-le par ce que vous avez
+   vraiment dépensé.
+4. Pour chaque ligne qui a dépensé de l'argent, appuyez sur **Attach Receipt** (« Joindre le reçu ») et
    choisissez le reçu : un PDF, une image, un Word ou un Excel, jusqu'à 15 Mo. **Submit for Checking**
    (« Soumettre pour vérification ») reste grisé tant qu'une de ces lignes n'en a pas.
-4. Si vous avez dépensé moins que ce que vous avez reçu, déclarez d'abord le reste comme rendu
-   ([Rendre l'argent non dépensé](#ws-my-requests-return)).
 5. Appuyez sur **Submit for Checking**. **With Finance for checking** (« En vérification aux Finances »)
    s'affiche sur la demande.
 
@@ -2218,12 +2262,20 @@ Rien n'est encore enregistré. Une personne des Finances autre que vous vérifie
 Quand elle confirme, l'avance est soldée. Si elle la renvoie, son motif s'affiche sous **Justification sent
 back** (« Justification renvoyée ») : corrigez et appuyez sur **Justify Again** (« Justifier à nouveau »).
 
+Quand *50,000 XAF of this advance is not accounted for. Return the unspent cash on the advance first, then submit.*
+(« Il reste 50 000 XAF à justifier sur cette avance. Rendez d'abord l'argent non dépensé sur l'avance, puis envoyez. »)
+s'affiche, le total de vos lignes n'atteint pas l'argent reçu. Rendez le reste comme à l'étape 1, puis envoyez à nouveau.
+
 ## Avances à justifier {#ws-my-requests-advances screen=/workspace/my-requests?view=advances}
 
 **Cash Advances** (« Avances à justifier ») liste l'argent qui vous a été remis et que vous devez encore
 justifier : sa **Reference** (« Référence »), la date où il a été **Issued** (« Versée le »), ce qu'il reste
 **To Justify** (« À justifier »), et la **Window** (« Délai ») avant qu'il soit en retard. Appuyez sur une
 ligne pour ouvrir l'avance : ce qui a été remis, justifié et rendu, et chaque reçu ou retour enregistré.
+
+La **Window** affiche *5 days left* (« 5 jours restants »), *Due today* (« À justifier aujourd'hui ») ou *3 days overdue*
+(« 3 jours de retard »). Vous avez 7 jours, sauf si votre entreprise a fixé un autre nombre. **Aged** (« Non justifiée à
+temps ») signifie que le délai est passé et que l'argent compte comme dû par vous : vous pouvez encore le justifier.
 
 Un reçu ou un retour que vous déclarez est vérifié par les Finances avant d'être enregistré. En attendant, il
 s'affiche sous **Declarations** (« Déclarations ») comme **Waiting for Finance** (« En attente des Finances »), et vous ne pouvez déclarer que ce qui reste après lui. Les Finances le confirment, et il passe
@@ -2233,7 +2285,8 @@ dans le **Retirement Ledger** (« Historique des justifications »), ou le renvo
 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests), appuyez sur **Payment** (« Paiement »), puis
    sur **Cash Advances** (« Avances à justifier »), et appuyez sur l'avance.
-2. Appuyez sur **Justify** (« Justifier »). Saisissez le **Amount** (« Montant ») que couvre le reçu.
+2. Appuyez sur **Justify** (« Justifier »). **Justify With a Receipt** (« Justifier par un reçu ») s'ouvre. **Amount**
+   (« Montant ») contient tout ce qui reste : tapez ce que couvre ce reçu.
 3. Dans **Operations File** (« Dossier d'opérations »), trouvez le dossier sur lequel l'argent a été
    dépensé. La liste contient les dossiers sur lesquels vous travaillez.
 4. Sous **Proof Document** (« Pièce justificative »), appuyez sur **Attach the receipt or invoice**
@@ -2245,6 +2298,11 @@ dans le **Retirement Ledger** (« Historique des justifications »), ou le renvo
 
 Une pièce que vous avez classée s'affiche comme **Filed** (« Classée »). Les Finances l'ouvrent depuis leur
 propre registre.
+
+L'argent d'une dépense de bureau se justifie sur sa demande, pas ici : voir
+[Justifier une avance de bureau](#ws-my-requests-justify). Quand *Only 20,000 XAF of this advance is left to account for,
+once what you already declared is counted.* (« Compte tenu de ce que vous avez déjà déclaré, il ne reste que 20 000 XAF à
+justifier sur cette avance. ») s'affiche, tapez un montant plus petit.
 
 ### Rendre l'argent non dépensé {#ws-my-requests-return}
 
@@ -2265,6 +2323,15 @@ ils ne vous sont donc pas proposés ici.
 **Justification**, le nombre d'**Items** (« Articles »), le **Amount** (« Montant »), le **Status**
 (« Statut ») et la date où il a été **Raised** (« Émise le »). Une demande affiche **Not yet numbered** (« Pas
 encore numérotée ») jusqu'à son approbation. **Load More** (« Afficher plus ») montre les plus anciennes.
+
+| Statut | Ce qu'il signifie |
+|---|---|
+| **Draft** (« Brouillon ») | Pas encore envoyée |
+| **Submitted** (« Soumise ») | En attente de la décision des Achats |
+| **Approved** (« Approuvée ») | Acceptée, et pas encore commandée |
+| **Partly Ordered** (« Commandée en partie »), **Ordered** (« Commandée ») | Une partie, ou tout, a été commandé à un fournisseur. Ce n'est peut-être pas encore arrivé |
+| **Sent Back** (« Renvoyée ») | Les Achats demandent une modification. Le motif est sur la demande |
+| **Cancelled** (« Annulée ») | Arrêtée. Rien n'est acheté |
 
 ### Demander un achat {#ws-my-requests-purchase-new}
 
@@ -2540,7 +2607,7 @@ La liste :
 | **Notification** | Le titre, et le message en dessous. En gras quand elle n'est pas lue. Un titre sur lequel vous pouvez appuyer ouvre ce que la notification concerne. **Opens the list** (« Ouvre la liste ») en dessous signifie qu'il ouvre la liste qui contient la fiche, pas la fiche elle-même |
 | **Priority** | **High** (en rouge) ou **Normal**. Un changement de la sécurité de votre propre compte arrive toujours en **High** |
 | **Category** | Le type de notification |
-| **When** (« Date ») | Le jour où elle est arrivée |
+| **When** (« Date ») | Le jour et l'heure où elle est arrivée |
 | La dernière colonne | **Mark Read** (« Marquer comme lu ») tant qu'elle n'est pas lue, **Read** (« Lue ») une fois lue |
 
 Les plus récentes en premier, 25 à la fois. Sous la liste, Showing 25 of 60 compte ce que vos filtres ont
@@ -2646,6 +2713,8 @@ recevoir de lui-même, appuyez sur **Reconnect** (« Reconnecter »).
 | No matching notifications (« Aucune notification correspondante ») | Rien ne correspond à votre recherche ou à vos filtres. | Appuyez sur **Clear Filters**. |
 | Notification not found or not yours (« Notification introuvable, ou elle n'est pas la vôtre ») | La notification n'existe plus. | Rechargez la page. |
 | Notifications are blocked in your browser settings. (« Les notifications sont bloquées dans les réglages de votre navigateur. ») | Votre navigateur refuse les notifications de Praxis. | Autorisez les notifications pour ce site dans les réglages de votre navigateur, puis appuyez de nouveau sur **Enable**. |
+| Blocked in your browser settings. Allow notifications for this site to enable. (« Bloquées dans les réglages de votre navigateur. Autorisez les notifications pour ce site afin de les activer. ») | La même chose, quand vous revenez sur la page. | De même. |
+| Not available yet: your administrator hasn't configured push delivery. (« Pas encore disponible : votre administrateur n'a pas configuré l'envoi des notifications push. ») | Votre entreprise n'a pas configuré les alertes sur les appareils. | Demandez à la personne qui gère Praxis dans votre entreprise. |
 | Permission wasn't granted. (« L'autorisation n'a pas été accordée. ») | Vous avez fermé la question du navigateur sans l'autoriser. | Appuyez sur **Enable** et autorisez les notifications. |
 | Couldn't register this device. Try again in a moment. (« Cet appareil n'a pas pu être enregistré. Réessayez dans un instant. ») | Cet appareil n'a pas pu être configuré pour les alertes push. | Attendez un instant et appuyez de nouveau sur **Enable**. |
 | Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. (« Ce navigateur ne prend pas en charge les notifications push. Installez l'application ou utilisez un navigateur récent pour les activer. ») | Ce navigateur ne peut pas recevoir d'alertes push. | Ajoutez Praxis à votre écran d'accueil, ou utilisez un autre navigateur. |
@@ -2669,15 +2738,22 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 |---|---|
 | **Text size** (« Taille du texte ») | Agrandit ou réduit ensemble le texte, les lignes et les boutons : **Small** (« Petit »), **Default** (« Par défaut »), **Large** (« Grand ») ou **Largest** (« Très grand ») |
 | **Typography** (« Typographie ») | La **Display Font** (« Police des titres »), la **Body Font** (« Police du texte ») et la **Mono Font** (« Police des chiffres et références ») dans lesquelles vous lisez Praxis. Laissée sur la valeur par défaut, chacune suit la marque de votre entreprise |
-| **Preview** (« Aperçu ») | L'effet de vos choix, avant de les enregistrer |
+| **Preview** (« Aperçu ») | L'effet de vos polices, avant de les enregistrer |
+| **Rail shortcuts** (« Raccourcis de la barre de gauche ») | Les domaines dans la bande d'icônes à gauche de chaque écran. Cochez-en 10 au plus |
+| **Control Tower shortcuts** (« Raccourcis de la Tour de contrôle ») | Les cartes qui viennent en premier sous **Applications** sur votre écran d'accueil. Cochez-en 11 au plus |
 
 ### Changer l'apparence de Praxis pour vous {#ws-my-appearance-change}
 
 1. Appuyez sur **Monitor** (« Pilotage »), puis sur **My Workspace** (« Mon espace de travail »), puis sur
    **My Appearance** (« Mon apparence »).
-2. Choisissez une taille de texte, ou une police dans **Typography** (« Typographie »).
-3. Vérifiez **Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les modifications »).
-   La taille du texte est enregistrée dès que vous la choisissez.
+2. Choisissez une taille de texte, cochez les raccourcis voulus, ou choisissez une police dans **Typography**
+   (« Typographie »). Une taille de texte ou un raccourci est enregistré aussitôt. Quand une liste de raccourcis est
+   pleine, décochez-en un pour en ajouter un autre.
+3. Pour une police, vérifiez **Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les
+   modifications »).
+
+**Reset to defaults** (« Rétablir ») remet les raccourcis du départ. **Reset to workspace fonts** (« Revenir aux polices
+de l'entreprise »), qui s'affiche une fois que vous avez choisi une police, remet les polices de votre entreprise.
 
 ## Ma sécurité {#ws-my-security screen=/workspace/my-security}
 
@@ -2699,8 +2775,8 @@ que vous. Cette page se trouve aussi sous votre nom, en haut à droite, **My sec
 Une clé d'accès et un Quick PIN sont les moyens les plus rapides d'entrer : voir
 [Se connecter plus vite](#gs-quicker-ways). Votre mot de passe fonctionne toujours, lui aussi.
 
-Si vous vous êtes connecté il y a un moment, ajouter ou retirer un moyen d'entrer demande d'abord votre mot de
-passe : **Confirm it's you** (« Confirmez que c'est vous ») s'ouvre. Tapez-le dans **Current Password** (« Mot de
+Si vous vous êtes connecté il y a un moment, configurer une clé d'accès, un code PIN rapide ou l'application
+d'authentification, ou désactiver cette application, demande d'abord votre mot de passe : **Confirm it's you** (« Confirmez que c'est vous ») s'ouvre. Tapez-le dans **Current Password** (« Mot de
 passe actuel ») et appuyez sur **Confirm** (« Confirmer »). Cela
 empêche quelqu'un, devant un poste que vous avez laissé ouvert, de changer la façon d'accéder à votre compte.
 
@@ -2773,7 +2849,8 @@ ordinateur copie sur vos autres appareils.
    les respectez : au moins 8 caractères, une majuscule et une minuscule, un chiffre et un symbole.
 4. Tapez-le de nouveau dans **Confirm New Password** (« Confirmer le nouveau mot de passe »).
 5. Appuyez sur **Change Password** (« Changer le mot de passe »). **Password changed. You're still signed in
-   here.** (« Mot de passe modifié. Votre session reste ouverte ici. ») s'affiche.
+   here.** (« Mot de passe modifié. Votre session reste ouverte ici. ») s'affiche. Si vous étiez aussi connecté ailleurs, le
+   message dit combien d'autres sessions ont été fermées.
 
 > **Important:** Un nouveau mot de passe déconnecte toutes les autres sessions de votre compte, sur tous vos
 > appareils. Celle-ci reste ouverte.
