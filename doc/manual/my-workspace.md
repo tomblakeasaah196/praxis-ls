@@ -210,7 +210,7 @@ assigned to, whichever choice they make.
 | **To Do** | Not started |
 | **In Progress** | Being worked on |
 | **In Review** | Done by the assignee, waiting to be checked |
-| **Done** | Finished in the last 14 days. Press its ⓘ to read this. Older finished tasks are in the List view |
+| **Done** | Finished in the last 14 days. Older finished tasks are in the List view |
 
 The number at the top of a column is how many tasks it holds. In a column, urgent work comes first, then
 the soonest due. A cancelled task is not on the board; find it in the List view with **Status** set to
@@ -230,11 +230,11 @@ A card shows, from left to right:
 | ⛔ and a sentence | The blockage's note |
 | A name | Who it is assigned to |
 | A reference, such as *SBX-2026-0001* | The operations file the work is on, and the stage when there is one |
+| A small label, such as *Lead* | The record the task is about, when it is not an operations file |
 
 The open task's card is coloured, and so is its title.
 
-The board holds up to 200 tasks. When there are more, a note under it says how many fit, such as 200 of 230
-tasks fit on the board, with a link to **Open the List view**.
+The board holds up to 200 tasks, the unfinished ones first. To be sure you see them all, press **List**.
 
 [Watch: the board](video:ws1-your-day@01:55)
 
@@ -247,7 +247,8 @@ tasks fit on the board, with a link to **Open the List view**.
    column with the arrow keys and press `Space` again.
 
 The card moves at once. The task's watchers, its author and its assignee are told it moved. A task that
-waits on something cannot be moved to **Done**: the messages at the end of this section say why.
+waits on something cannot be moved to **Done**: the messages at the end of this section say why. When nobody has
+taken a task that Praxis added, moving it to **In Progress**, **In Review** or **Done** also makes it yours.
 
 > **Tip:** A task that is a lead's next step is finished on the lead. Moving it to **Done** opens the lead,
 > which asks what happened and what comes next.
@@ -294,7 +295,7 @@ work. It belongs to the first person who takes it. Until then it is under **My w
 **Nobody yet** beside **Assigned**.
 
 1. Open the task from the message in [Chat](#sc-chat-task), or from [My Workspace · Tasks](/workspace/tasks).
-2. Press **Take It**. The task is yours, and the others see your name on it.
+2. Press **Take It**. **This task is yours** shows, and the others see your name on it.
 
 If a colleague was faster, Praxis says who already took it. When the task is about a lead, taking it makes you
 the owner of the lead.
@@ -424,8 +425,8 @@ Without the edit permission you can read all of it, but the buttons that change 
 4. Press **Add Task**. **Task added** shows, and the card appears in its column.
 
 The person you assign it to gets it at once: a direct message from you in [Chat](#sc-chat-task), with the
-task and its due date, and a notification. It appears under their **My work**. A task due today also appears
-on their [Today](#ws-today).
+task and its due date, and a notification. In TEST they get the notification only. It appears under their **My work**. A task due today also appears
+on their [Today](#ws-today). If it passes its due date unfinished, they are told once.
 
 [Watch: adding a task](video:ws1-your-day@02:50)
 
@@ -440,12 +441,15 @@ on their [Today](#ws-today).
    occurrences**.
 5. Press **Save Changes**. **Task updated** shows.
 
+When you hand the task over, the new person and the former one are told. When you change its due date or its
+priority, the person doing it is told.
+
 ### Change a Task's Status {#ws-task-status needs="MOD-00A edit"}
 
 1. Open the task.
 2. Press **Status** and pick **To Do**, **In Progress**, **In Review**, **Done** or **Cancelled**.
-3. When you mark **Done** a task somebody else gave you, **What Was Done** opens. Type a line about it, or
-   leave it empty, and press **Mark as Done**. The person who gave you the task reads it in the message
+3. When you mark **Done** a task somebody else gave you, or one Praxis added, **Mark This Task as Done?** opens. Type
+   a line in **What Was Done**, or leave it empty, and press **Mark as Done**. The person who gave you the task reads it in the message
    that tells them it is done.
 
 The task moves to its column on the board at once. A cancelled task leaves the board; it stays in the List
@@ -534,7 +538,8 @@ appears with the same steps, whether or not this one was finished. To stop a ser
 
 ### Add a Watcher {#ws-task-watchers needs="MOD-00A edit"}
 
-A watcher is told when the task moves or a blockage on it is resolved, and can be pinged.
+A watcher is told when the task moves, when a note is added and when a blockage is registered or resolved, and can be
+pinged.
 
 1. Open the task.
 2. Under **Watching**, type a name in **Add a Watcher** and pick the person. They are added to the list.
@@ -570,9 +575,10 @@ moves the due date forward by the time you were blocked. The ⓘ beside **Blocka
 2. Under **Blockages**, press **Add Blockage**.
 3. Say what blocks the work in the box, such as `Held at customs, network down since Tuesday`.
 4. If you know when it should clear, set **Expected to clear by (optional)**.
-5. To tell people, type a name in **Add Person** and pick them, once per person. They get a notification
-   they cannot turn off, and a SmartComm message. Press the cross on a name to take it off.
-6. To post it to a SmartComm channel as well, type its name in **Add Channel**, under Post to a SmartComm
+5. Whoever wrote the task, whoever is doing it and its watchers are told anyway. To tell someone else, type a name in
+   **Add Person** and pick them, once per person. They get a notification they cannot turn off, and a message in
+   [Chat](/comms). Press the cross on a name to take it off.
+6. To post it to a group of your chat as well, type its name in **Add Channel**, under Post to a SmartComm
    channel, and pick it. Only the channels you are in are offered. Press the cross on a channel to take it off.
 7. Press **Register Blockage**. The task shows **Blocked**, and the board card shows the note.
 
@@ -636,13 +642,15 @@ you change it.
    **New Child Task** opens: fill it in as in [Add a Task](#ws-task-new) and press **Add Child Task**.
 
 The count beside **Child Tasks**, such as `1/3`, is how many are finished, with how many were cancelled.
-Press a child's title to open it. A child task cannot have children of its own: add a step instead.
+Press a child's title to open it. When *1 child task, counted above but not yours to view.* shows, a colleague's task is
+in the count, and you may not open it. A child task cannot have children of its own: add a step instead.
 
 [Watch: splitting a task into child tasks](video:ws1-your-day@04:50)
 
 ### Delete a Task {#ws-task-delete}
 
-You can delete a task you wrote. Anyone else's task needs the delete permission. **Delete Task** shows only
+You can delete a task you wrote, if you may edit tasks. Anyone else's task, or one Praxis added, needs the delete
+permission. **Delete Task** shows only
 to those who may use it.
 
 1. Open the task.
@@ -670,7 +678,8 @@ to those who may use it.
 | No task matches that. | No task you can see has those words. | Try another word. |
 | There is nobody to ping. Assign the task or add a watcher first. | Nobody but you is on the task. | Assign it, or add a watcher. |
 | Say what is blocking the work. A blockage with no note is a badge with nothing behind it. | The blockage box is empty. | Say what blocks the work. |
-| Blockage registered. The task now carries the hold. | The blockage is saved. When you added people, it also says how many were told. | Nothing. |
+| Blockage registered. The task now carries the hold. | The blockage is saved. When other people were told, it also says how many. | Nothing. |
+| Blockage registered. In TEST, people are told by notification and nothing is posted to chat. | You are in TEST. | Nothing. |
 | A finished task cannot be blocked. Reopen it first if the hold is real. | The task is **Done** or cancelled. | Change its status first. |
 | This task already has an active blockage. Resolve it before raising another. | A task carries one blockage at a time. | Resolve the first one. |
 | Blockage resolved. The task is unblocked. | The blockage is closed. When the due date moved, it says to when. | Nothing. |
@@ -762,7 +771,8 @@ that day.
 1. Open [My Workspace · Calendar](/workspace/calendar).
 2. Press **Week**. The seven days of this week show as a list, Monday to Sunday, each with its events and
    deadlines and the place of each event. ![This week, day by day](shot:ws-calendar-week)
-3. Press an event or a deadline to open it. Press a day's name to open that day.
+3. Press an event or a deadline to open it. Press a day's name to open that day. A deadline with no time beside it
+   is due at 17:00.
 4. On an empty day, press **Nothing yet: open the day** to open it.
 5. Press **Month** to go back to the month grid.
 
@@ -780,8 +790,8 @@ that day.
    | **Title** | What it is, such as *Visit to the Kribi terminal*. Up to 200 characters | Yes |
    | **Type** | **Meeting**, **Call**, **Delivery** and the others. **Meeting** unless you choose another | Yes |
    | **Where** | The room or the place. Two events booked at the same place at the same time clash ([Book Over a Clash](#ws-calendar-clash)) | No |
-   | **Starts** | The day and time, such as `01/12/2026 09:00`. Today at 09:00 unless you change it | Yes |
-   | **Ends** | The day and time it ends. One hour after the start unless you change it | Yes |
+   | **Starts** | The day and time, such as `01/12/2026 09:00`. From the Calendar it starts at 09:00, today or on the day you pressed. From Today it starts empty | Yes |
+   | **Ends** | The day and time it ends. From the Calendar it is already 10:00, and it does not move when you change **Starts**: change it too. When it is empty, it fills in by itself, one hour after the start | Yes |
    | **All day** | Tick it for something that takes the whole day: the times become 00:00 to 23:59. Untick it and the event goes back to 09:00 to 10:00 | No |
    | **Reminders** | Up to three ([Remind Yourself](#ws-calendar-reminders)) | No |
    | **Repeats** | **Does Not Repeat**, or how often it comes back ([Repeat an Event](#ws-calendar-repeat)) | No |
@@ -800,7 +810,7 @@ To invite people, open the event once it is booked: see [Invite People](#ws-cale
 ### Book Over a Clash {#ws-calendar-clash needs="MOD-00A create"}
 
 When an event is booked at a place that is already taken at that time, Praxis shows what is there before
-it saves.
+it saves. It compares the place only, written the same way: it does not check whether the people you invite are free.
 
 1. Book the event, or change its place or time, and press **Add Event** or **Save Changes**.
 2. **Something is already booked** shows at the top of the form, with each event already there: its day
@@ -813,7 +823,7 @@ it saves.
 ### Remind Yourself {#ws-calendar-reminders needs="MOD-00A create"}
 
 An event can carry up to three reminders. Each one arrives as a notification, and by email too if you
-ask for it.
+ask for it. It goes to you and to every colleague you invited, except those who declined.
 
 1. In the event's form, under **Reminders**, press **Add a reminder**. A row appears, set to
    **1 Day Before**.
@@ -835,7 +845,8 @@ reminders move with it and arrive again. For an event that lasts all day, a remi
 3. For a weekly event, pick the day in **On**. For a monthly one, type the day of the month in **On Day**.
    A month without that day is skipped.
 4. To stop the series on a date, fill in **Until**. Leave it empty to keep repeating.
-5. Save the event. The next occurrence appears on the calendar as each one comes round.
+5. Save the event. Only the first one shows on the calendar for now: the next one is added once this one has started.
+   Do not book the others yourself.
 
 When you change one occurrence of a series, **Apply Changes To** asks which: **Just this one**, or
 **This and future occurrences**. Each occurrence keeps its own day and time.
@@ -850,7 +861,7 @@ with your own answer if you are invited.
 2. Press the event. **Edit Event** opens with its details, its guests under Who's Coming and its
    reminders. ![The organiser's view of a meeting](shot:ws-calendar-edit)
 3. Change what you need.
-4. Press **Save Changes**. **Event updated** shows.
+4. Press **Save Changes**. **Event updated** shows. Your guests are not told of the change: tell them yourself.
 
 > **Tip:** An event someone sends you a link to, or a notification or reminder about, opens straight
 > away, wherever the calendar is.
@@ -866,6 +877,7 @@ with your own answer if you are invited.
 3. For someone outside your company, type their name in the box under **Invite** and press **Add**. They
    are on the list with *(outside the company)*. They are not told: tell them yourself.
 4. To take someone off, press **Remove** on their row. **Removed from the list** shows.
+   They are not told.
 
 Each guest's row shows their answer: **Invited** until they answer, then **Accepted**, **Declined** or
 **Maybe**. The organiser is marked **Organiser**. When a guest answers, the organiser gets a
@@ -893,7 +905,7 @@ access to everyone's events. **Delete** shows only to those who may use it.
 1. Open the event.
 2. Press **Delete**.
 3. **Delete this event?** asks you to confirm. Press **Delete Event**, or **Keep it** to go back.
-4. **Event deleted** shows, and the event leaves everyone's calendar.
+4. **Event deleted** shows, and the event leaves everyone's calendar. Your guests are not told: tell them yourself.
 
 > **Important:** A deleted event cannot be brought back from here. For an event that repeats, the
 > occurrences already on the calendar stay.
@@ -1005,7 +1017,7 @@ it, and you write under that.
 
 With an operations file, a client, an invoice, a purchase order or a supplier invoice on screen, a blank note
 offers **Link to** and its name. Press it, and the note is about that record. For a note you have already
-begun, both are in **Note Actions**.
+begun, both are in **Note Actions**, as **Link to** and the name.
 
 On a phone, the record covers the floating button. Close the record, then open My Notes: the link to it is still
 offered for five minutes.
@@ -1024,7 +1036,7 @@ A link does not share the note. Links are offered in LIVE only, because the file
 
 ### Make a Line into a Task {#ws-notes-task needs="MOD-00A create"}
 
-1. Put the cursor on the line, then press **Make a Task**.
+1. In LIVE, put the cursor on the line, then press **Make a Task**. The button does not show in TEST.
 2. The task form opens with the line as its **Title**, and with the operations file when the note is linked to
    one. Fill in the rest as in [Add a Task](#ws-task-new), then press **Add Task**.
 
@@ -1048,10 +1060,10 @@ that you have a reminder. To take it off, open **Remind Me…** again and press 
 ### Send a Note or Download It {#ws-notes-send}
 
 1. Press **Note Actions**, then **Send Note…**.
-2. Choose **Whole Note** or **Only Starred Lines**. Read what they will read, and change it as you like: your
+2. If you starred lines, choose **Whole Note** or **Only Starred Lines**. Read what they will read, and change it as you like: your
    note stays as it is.
 3. Press **Send in Chat**, then **Send** beside the conversation. **Load More** shows older ones. Or press **Write an Email**, which opens a new
-   message with the words in it.
+   message with the words in it. You see only the ways your role may use. With neither, **Send Note…** is not in the menu.
 
 They receive a copy of the words. They cannot open the note, and what you change in it later does not reach them.
 
@@ -1188,7 +1200,7 @@ reads them in between.
 
 Analytics counts the work on your tasks: what is open, what is late, how long things take and what is
 waiting on something else. Every figure is the same tasks [Tasks](/workspace/tasks) lists, counted, and
-each one opens that list filtered the way it was counted. It reports on work moving. It is not a rating
+the figures at the top open that list filtered the way they were counted. It reports on work moving. It is not a rating
 of the people doing it.
 
 ![The figures for the last 30 days](shot:ws-analytics)
@@ -1236,7 +1248,8 @@ Showing 25 of 31 shows under it, with **Open the List** to see them all in Tasks
 ### On a Phone {#ws-analytics-phone}
 
 On a phone the section tabs sit at the top of the page, and the panels come one at a time. Chart 1 of
-7 names the one on screen. Press **Next** or **Previous**, or a dot, to change panel.
+7 names the one on screen. Press **Next** or **Previous**, or a dot, to change panel. When a file is picked,
+**Work by Milestone** is under them.
 
 ![One panel at a time on a phone](shot:ws-analytics-phone)
 
@@ -1332,7 +1345,8 @@ title scroll sideways.
    - **Query**: HR has asked you to explain something. **Answer by** shows the deadline. Press
      **Answer** and see [Answer a Query](#ws-answer-query).
    - **Review**: an appraisal round needs you. Press **Rate Yourself** while the round is open, or
-     **Respond** once your manager's ratings are released. Both open [Reviews](#ws-my-hr-reviews).
+     **Respond** once your manager's ratings are released. Both open [Reviews](#ws-my-hr-reviews). If you manage
+     people, **Rate Your Team** shows when their reviews wait for you: see [Rate Your Team](#ws-rate-team).
    - **Advance**: an advance you asked for is not signed yet, so HR cannot see it. Press **Sign** and see
      [Request an Advance](#ws-request-advance).
    - **Document**: HR has asked you for a document, or sent one back. Press **Send** to open
@@ -1376,7 +1390,7 @@ leave. Today appears the moment you clock in, and it is the same in Live and Tes
 | **Punctuality** | The share of the days you came in that you arrived on time, with how many days that is |
 | **Absences** | The days you were expected and did not clock in |
 | **Late** | The days you arrived late, with the time late in all |
-| The coloured squares | One square a day, one column a week: green present, amber late, red absent, blue on leave, grey a holiday or a day you are not expected. A dashed square is a day not settled yet |
+| The coloured squares | One square a day, one column a week: green present, amber late, red absent, blue on leave or on a mission, orange suspended, grey a holiday or a day you are not expected. A dashed square is a day not settled yet |
 | The table | One row a day, newest first. **Times in Douala time** says which clock the times are read on |
 | **Where you clocked in** | A map of your clock-ins in the window, when they carried a location |
 
@@ -1401,7 +1415,7 @@ The product reminds you at the start and the end of your own day. The times are 
 
 1. At the start of your day, a notification arrives on every device you have signed in on. Tap it and the app opens ready to clock you in.
 2. With the app open, a window covers the screen with one button, **Clock In**. It cannot be closed: press the button.
-3. At the end of your day the same happens with **Clock Out**. If you are still working, press **Still Working**, then choose **30 minutes** or **1 hour**, and the reminder comes back later.
+3. At the end of your day the same happens with **Clock Out**: press it, and confirm. If you are still working, press **30 minutes** or **1 hour** under **Still Working**: the reminder comes back then.
 4. If you forget to clock out, the system closes your shift about two hours after your day ends, at the last moment you were active, and marks it **Auto Closed**. Someone who never clocked in is not clocked out; that day stays an absence.
 
 Your clock-in shows in this table the moment you make it.
@@ -1465,7 +1479,7 @@ How you get your days:
    Under the dates, Praxis says what the leave uses, such as *This uses 4 days of 2026, 18.5 left.*, and
    where your days come from.
 4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Leave Requests**
-   as **Requested**. HR is told.
+   as **Requested**. HR is told. The request shows who has to answer, usually the person you report to first.
 
 Weekends and public holidays inside the dates are not counted. When a type of leave needs a document,
 such as a medical certificate for maternity leave, the form adds **Supporting Document**. Press
@@ -1483,9 +1497,9 @@ needs no document.
 |---|---|---|
 | The leave ends before it starts. | **To** is before **From**. | Change one of the dates. |
 | Overlaps leave already requested from 21/12/2026 to 24/12/2026. | You already asked for, or were given, leave on some of these days. | Change the dates, or withdraw the other request first ([Withdraw or Cancel Leave](#ws-cancel-leave)). |
-| Only 22.5 days of annual leave are left for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
-| Annual leave can be taken from 14/01/2027, one year after starting on 14/01/2026. | You are in your first year of service. Your days are still earned every month. | Choose dates from that day, or ask for another type of leave. |
-| A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
+| This uses 20 days of 2026, -2 left. (in red, with a minus) | You asked for more days than you have left of that type. You can send it, but it cannot be approved. | Ask for fewer days, or choose another type. |
+| Annual leave can be taken from 14/01/2027. Days are still earned every month until then. | You are in your first year of service. | Choose dates from that day, or ask for another type of leave. |
+| Every day in that span is a day off or a public holiday. Check the dates. | Every day you chose is a weekend or a holiday. | Check the dates. |
 | No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
 
 ## My Leave Requests {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
@@ -1512,8 +1526,8 @@ needs no document.
 
 1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Leave Requests**.
 2. On the request, press **Withdraw Request** (not answered yet) or **Cancel Leave** (approved).
-3. **Withdraw this request?** or **Cancel this leave?** opens and says how many days go back to your
-   balance. Type why in **Reason for Cancelling**, in a few words.
+3. **Withdraw this request?** or **Cancel this leave?** opens. For approved leave, it says how many days go back to
+   your balance. Type why in **Reason for Withdrawing** or **Reason for Cancelling**, in a few words.
 4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows, and
    HR is told. Press **Keep Request** or **Keep Leave** to change nothing.
 
@@ -1616,7 +1630,7 @@ open at a time.
    | Field | What to enter | Needed |
    |---|---|---|
    | **Amount** | The amount you ask for, in XAF, `150000` | Yes |
-   | **Months to Repay** | Over how many months it is taken back, from 1 to 60 | Yes |
+   | **Months to Repay** | Over how many months it is taken back, from 1 to 60. It starts at 1 | Yes |
    | **First Deduction** | The first month it is taken from your pay: this month or a later one | Yes |
 
    Under the form, the monthly amount shows, such as *3 × 50,000 XAF*.
@@ -1628,7 +1642,8 @@ open at a time.
 5. Under **Your Signature**, check your saved signature. If you have a name stamp, tick **Add My Name
    Stamp** to print it beside your signature.
 6. Press **Apply My Signature**, and confirm it's you ([Confirm It's You](#ws-confirm-its-you)).
-7. **Signed and sent to HR.** shows. The request is **With HR**, and HR is told.
+7. **Signed and sent to HR.** shows. The request is **With HR**, and HR is told. You are told of the answer, and
+   nothing is taken from your pay before the money is paid to you.
 
 > **Tip:** Press **Later** to sign another time. The request waits under **Waiting on You** on Overview, as
 > **Awaiting Your Signature**, and **Request an Advance** opens it again at the signature.
@@ -1763,9 +1778,9 @@ Trainings lists the sessions HR booked you on. You are told when you are booked,
 | **Coming Up** | Each session to come: its title, when it starts and ends, where it is, and who leads it. **Open the session link** joins an online session |
 | **Past Sessions** | The sessions that have passed |
 | The status | **Booked**, **Attended** once the trainer has ticked that you came, or **Cancelled** |
-| Your pass | For a training your job requires, until when it counts, such as *Forklift Safety, valid until 14/01/2028*, with **Current**, **Expiring** or **Expired** |
+| Your pass | For a training your job requires, until when it counts, such as *Forklift Safety, valid until 14/01/2028*, with **Current**, **Expiring** or **Expired** in place of **Attended**. A pass with no end date says *never lapses* |
 
-**No trainings yet** shows when you have never been booked. If a session shows no **Attended** although you
+**No trainings yet** shows when you have never been booked. If a session shows neither **Attended** nor a pass although you
 came, ask HR to tick you.
 
 ## Contracts {#ws-my-hr-contracts screen=/workspace/my-hr?tab=contracts}
@@ -1775,7 +1790,7 @@ each one here, and sign the one HR has sent you.
 
 | Part | What it shows |
 |---|---|
-| The kind | Such as *Employment* or *Amendment* |
+| The name | The contract's title, or its kind, such as *Employment Contract* or *Contract Amendment* |
 | The status | **Draft**, **Issued** (waiting for your signature), **Signed**, **Ended** or **Terminated** |
 | The dates | When it starts and, if it has one, when it ends |
 | **Read and Sign** | On an issued contract: opens it to sign |
@@ -1939,9 +1954,22 @@ The row of tabs under the title holds **Payment** and **Purchase**. **Payment** 
 | **Approved, Not Paid** | Your approved requests not paid yet, or paid in part |
 | **Paid** | Your requests paid in full |
 | **New Payment Request** | Asks Finance to pay for something ([Ask for a Payment](#ws-my-requests-new)) |
-| **Reference**, **For**, **Amount**, **Status** and **Raised** | One row per request, newest first, fifty at a time: press **Load More** for older ones. A request gets its number when it is approved. Until then its file, or who it pays, names it, such as *Payment request for SBX-2026-0001, 250 000 XAF* |
+| **Reference**, **For**, **Amount**, **Status** and **Raised** | One row per request, newest first, fifty at a time: press **Load More** for older ones. A request gets its number when it is approved. Until then its file, or who it pays, names it, such as *Payment request for SBX-2026-0001, 250,000 XAF* |
 
 Press a row to open the request's worksheet: its lines, what has been paid, and the steps you can take.
+
+**Status** says where the request stands:
+
+| Status | What it means |
+|---|---|
+| **Draft** | Not sent yet. Open it and press **Submit** |
+| **To validate**, **To approve** | With Finance, for the first check, then for the second |
+| **To disburse** | Approved, and not paid yet |
+| **Part paid** | Some of the money was paid |
+| **Disbursed** | Paid in full |
+| **Settled short** | Finance closed it at what was paid. The rest will not come |
+| **Justified** | What was spent is confirmed. Nothing is left to do |
+| **Rejected** | Refused. The reason is on the request |
 
 ### Ask for a Payment {#ws-my-requests-new}
 
@@ -1952,14 +1980,19 @@ Press a row to open the request's worksheet: its lines, what has been paid, and 
    where you have an open task. The file's budget shows under it: money on a file is paid from its approved
    costing. If the costing is not approved yet, you can create the request now as a draft, and submit it once the
    costing is approved.
-4. Fill in **Beneficiary**, and for an overhead request **Cost Centre** and **Justification**. **Remarks** holds
-   instructions that print on the request. Choose a **Disbursement Method** and fill in what it asks for.
-5. Press **Create and Open**. The request is a draft, and its worksheet opens.
-6. On an operations request, the lines of the approved costing are already there, each with what is left of its
+4. In **Beneficiary**, enter the person or the company to be paid. For an overhead request, also fill in **Cost
+   Centre**, the department or activity that bears the cost, and **Justification**, why it is needed. Both are
+   required. If you do not know the cost centre, ask the person you report to, or Finance. **Remarks** holds
+   instructions that print on the request.
+5. Choose a **Disbursement Method**: **Cash**, **Bank Transfer**, **Cheque** or **Mobile Money**. All but **Cash** then
+   ask for the account or the number to pay.
+6. Press **Create and Open**. The request is a draft, and its worksheet opens.
+7. On an operations request, the lines of the approved costing are already there, each with what is left of its
    budget. If they are not, press **Load From Budget**. Untick the lines you are not asking for, and correct the
    quantity and the unit cost. On an overhead request, press **Add Line** for each thing the money is for, and
-   fill in its description, quantity and cost.
-7. Press **Save**, then **Submit**, and confirm. The request goes to Finance. It gets its number when it is
+   fill in its description, quantity and cost. **Unit cost (TTC)** is the price with tax. Tick **Receipt** on a line
+   when a receipt must come back for it.
+8. If you changed a line, press **Save**. Then press **Submit**, and confirm. The request goes to Finance. It gets its number when it is
    approved.
 
 If you close the form before the request is created, this browser keeps what you typed and offers it the next
@@ -1981,26 +2014,32 @@ time you press **New Payment Request**.
 
 ### Justify an Office Advance {#ws-my-requests-justify}
 
-An overhead request paid as a cash advance is accounted for on the request itself. An advance on an
-operations file is accounted for on the file's budget reconciliation instead.
+Office money, paid on an **Overhead** request, is accounted for on the request itself, as below. For money spent on an
+operations file, [record each receipt](#ws-my-requests-receipt) instead.
 
-1. Open the paid request and press **Justify**. **Submit Justification** opens.
-2. For each line, enter what was actually spent under **Spent**.
-3. For each line that spent money, press **Attach Receipt** and choose the receipt: a PDF, an image, Word
+1. If you have cash left, return it first ([Return Unspent Cash](#ws-my-requests-return)). You do not have to wait for
+   Finance to confirm it.
+2. Open the paid request and press **Justify**. **Submit Justification** opens.
+3. Under **Spent**, each line already holds the amount planned for it. Change it to what you really spent.
+4. For each line that spent money, press **Attach Receipt** and choose the receipt: a PDF, an image, Word
    or Excel, up to 15 MB. **Submit for Checking** stays greyed out until every such line has one.
-4. If you spent less than you were given, declare the rest as returned first
-   ([Return Unspent Cash](#ws-my-requests-return)).
 5. Press **Submit for Checking**. **With Finance for checking** shows on the request.
 
 Nothing is recorded yet. Someone in Finance other than you checks each line against its receipt. When they
 confirm it, the advance is cleared. If they send it back, their reason shows under
 **Justification sent back**: correct it and press **Justify Again**.
 
+When *50,000 XAF of this advance is not accounted for. Return the unspent cash on the advance first, then submit.*
+shows, your lines do not add up to the cash you were given. Return the rest as in step 1, then submit again.
+
 ## Cash Advances {#ws-my-requests-advances screen=/workspace/my-requests?view=advances}
 
 **Cash Advances** lists the cash you were given and have still to account for: its **Reference**, when it
 was **Issued**, what is left **To Justify**, and the **Window** before it is overdue. Press a row to open
 the advance: what was issued, justified and returned, and every receipt or return recorded on it.
+
+The **Window** reads *5 days left*, *Due today* or *3 days overdue*. You have 7 days unless your company set another
+number. **Aged** means the time has passed and the money counts as owed by you: you can still account for it.
 
 A receipt or a return you declare is checked by Finance before it is recorded. Until then it shows under
 **Declarations** as **Waiting for Finance**, and you can declare only what is left after it. Finance then
@@ -2010,7 +2049,8 @@ confirms it, and it moves to the **Retirement Ledger**, or sends it back as **Se
 
 1. Open [My Workspace · My Requests](/workspace/my-requests), press **Payment**, then **Cash Advances**,
    and press the advance.
-2. Press **Justify**. Enter the **Amount** the receipt covers.
+2. Press **Justify**. **Justify With a Receipt** opens. **Amount** holds all that is left: type what this receipt
+   covers.
 3. In **Operations File**, find the file the money was spent on. The list holds the files you work on.
 4. Under **Proof Document**, press **Attach the receipt or invoice** and choose the file: a PDF, an image,
    Word or Excel, up to 15 MB.
@@ -2019,6 +2059,10 @@ confirms it, and it moves to the **Retirement Ledger**, or sends it back as **Se
    goes down when Finance confirms it.
 
 A proof you filed shows as **Filed**. Finance opens it from its own register.
+
+Cash for an office expense is accounted for on its request, not here: see
+[Justify an Office Advance](#ws-my-requests-justify). When *Only 20,000 XAF of this advance is left to account for, once
+what you already declared is counted.* shows, type a smaller amount.
 
 ### Return Unspent Cash {#ws-my-requests-return}
 
@@ -2036,6 +2080,15 @@ offered to you here.
 **Purchase** lists the purchases you asked for: the **Reference**, the **Justification**, the number of
 **Items**, the **Amount**, the **Status** and when it was **Raised**. A request reads **Not yet numbered** until
 it is approved. **Load More** shows older ones.
+
+| Status | What it means |
+|---|---|
+| **Draft** | Not sent yet |
+| **Submitted** | Waiting for Procurement to decide |
+| **Approved** | Accepted, and not ordered yet |
+| **Partly Ordered**, **Ordered** | Some or all of it was ordered from a supplier. It may not have arrived yet |
+| **Sent Back** | Procurement wants something changed. The reason is on the request |
+| **Cancelled** | Stopped. Nothing is bought |
 
 ### Ask for a Purchase {#ws-my-requests-purchase-new}
 
@@ -2290,7 +2343,7 @@ The list:
 | **Notification** | The title, and the message under it. Bold means unread. A title you can press opens what the notification is about. **Opens the list** under it means it opens the list that holds the record, not the record itself |
 | **Priority** | **High** (in red) or **Normal**. A change to your own account's security always arrives as **High** |
 | **Category** | The kind of notification |
-| **When** | The day it arrived |
+| **When** | The day and time it arrived |
 | The last column | **Mark Read** while it is unread, **Read** once it is read |
 
 Newest first, 25 at a time. Under the list, Showing 25 of 60 counts what your filters found. Press
@@ -2390,6 +2443,8 @@ press **Reconnect**.
 | No matching notifications | Nothing matches your search or filters. | Press **Clear Filters**. |
 | Notification not found or not yours | The notification no longer exists. | Reload the page. |
 | Notifications are blocked in your browser settings. | Your browser refuses notifications from Praxis. | Allow notifications for this site in your browser's settings, then press **Enable** again. |
+| Blocked in your browser settings. Allow notifications for this site to enable. | The same, when you come back to the page. | The same. |
+| Not available yet: your administrator hasn't configured push delivery. | Your company has not set up alerts on devices. | Ask the person who manages Praxis at your company. |
 | Permission wasn't granted. | You closed the browser's question without allowing it. | Press **Enable** and allow notifications. |
 | Couldn't register this device. Try again in a moment. | This device could not be set up for push alerts. | Wait a moment and press **Enable** again. |
 | Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. | This browser cannot receive push alerts. | Add Praxis to your home screen, or use another browser. |
@@ -2412,13 +2467,19 @@ follows you to every device you sign in on, and changes nothing for your colleag
 |---|---|
 | **Text size** | Makes text, rows and buttons larger or smaller together: **Small**, **Default**, **Large** or **Largest** |
 | **Typography** | The **Display Font**, **Body Font** and **Mono Font** you read Praxis in. Left on the default, each one follows your company's brand |
-| **Preview** | How your choices read, before you save them |
+| **Preview** | How your fonts read, before you save them |
+| **Rail shortcuts** | The areas in the strip of icons on the left of every screen. Tick up to 10 |
+| **Control Tower shortcuts** | The cards that come first under **Applications** on your home screen. Tick up to 11 |
 
 ### Change How Praxis Looks to You {#ws-my-appearance-change}
 
 1. Press **Monitor**, then **My Workspace**, then **My Appearance**.
-2. Pick a text size, or a font in **Typography**.
-3. Check **Preview**, then press **Save Changes**. The text size is saved the moment you pick it.
+2. Pick a text size, tick the shortcuts you want, or choose a font in **Typography**. A text size or a shortcut is
+   saved at once. When a list of shortcuts is full, untick one to add another.
+3. For a font, check **Preview**, then press **Save Changes**.
+
+**Reset to defaults** brings back the shortcuts you started with. **Reset to workspace fonts**, which shows once you
+have chosen a font, brings back your company's fonts.
 
 ## My Security {#ws-my-security screen=/workspace/my-security}
 
@@ -2440,8 +2501,8 @@ your name at the top right, **My security**.
 A passkey and a Quick PIN are the quicker ways in: see [Quicker Ways In](#gs-quicker-ways). Your
 password always works too.
 
-If you signed in a while ago, adding or removing a way in first asks for your password: **Confirm it's
-you** opens. Type it in **Current Password** and press **Confirm**. It stops someone at a desk you left
+If you signed in a while ago, setting up a passkey, a Quick PIN or the authenticator app, or turning the
+authenticator app off, first asks for your password: **Confirm it's you** opens. Type it in **Current Password** and press **Confirm**. It stops someone at a desk you left
 open from changing how your account is reached.
 
 On a phone, the section tabs sit at the top of the page and the cards follow one under the other.
@@ -2506,7 +2567,8 @@ other devices.
 3. Type the new one in **New Password**. The rules under the boxes tick as you meet them: at least 8
    characters, an uppercase and a lowercase letter, a number and a symbol.
 4. Type it again in **Confirm New Password**.
-5. Press **Change Password**. **Password changed. You're still signed in here.** shows.
+5. Press **Change Password**. **Password changed. You're still signed in here.** shows. If you were signed in
+   elsewhere too, it says how many other sessions were signed out.
 
 > **Important:** A new password signs out every other session on your account, on every device. This one
 > stays.

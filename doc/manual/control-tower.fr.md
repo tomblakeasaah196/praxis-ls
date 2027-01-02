@@ -10,7 +10,13 @@ actions. Les équipes des opérations y tiennent leur réunion du matin ; pour l
 d'accueil.
 
 Ce que vous voyez dépend des accès que votre entreprise vous a donnés : un indicateur, un bouton ou un
-panneau qui concerne un module que vous ne pouvez pas ouvrir n'est pas affiché.
+panneau qui concerne un module que vous ne pouvez pas ouvrir n'est pas affiché. Les filtres, la carte,
+**Live Shipments** (« Expéditions en cours ») et **Meeting View** (« Vue réunion ») ne s'affichent que si vous pouvez
+ouvrir [Operations · Files](/operations/files) : sans eux, vos indicateurs viennent en premier.
+
+Quelques mots utilisés sur cet écran : un tronçon est une partie d'un trajet, par exemple de port à port ; un
+itinéraire est l'ensemble des tronçons d'un dossier, dans l'ordre ; un jalon est une étape du travail, par exemple le
+dédouanement ; un indicateur est un chiffre clé.
 
 ## Votre réseau {#ct-overview screen=/}
 
@@ -26,10 +32,10 @@ Le haut de l'écran vous salue et indique quelles données vous regardez : **liv
 | La ligne en dessous | Le nombre de dossiers d'opérations actifs et le nombre de tâches qui attendent votre approbation. Chaque nombre ne s'affiche que si vous pouvez ouvrir ce qu'il compte. Les approbations sont les vôtres : celles qui attendent votre rôle, vous nommément, ou un module que vous approuvez |
 | **Operations Files** (« Dossiers d'opérations ») | Ouvre [Operations · Files](/operations/files), la liste complète |
 | **Invoices** (« Factures ») | Ouvre [Billing · Invoices](/billing/invoices) |
-| **Meeting View** (« Vue réunion ») | La tour en plein écran, pour une réunion ([Vue réunion](#ct-meeting-view)) |
+| **Meeting View** (« Vue réunion ») | Plus bas, entre les filtres et la carte, à droite : la tour en plein écran, pour une réunion ([Vue réunion](#ct-meeting-view)) |
 
 Une carte peut vous proposer d'ajouter une clé d'accès, un moyen plus rapide de vous connecter. Appuyez sur
-**Dismiss** (« Fermer ») pour la masquer, ou suivez-la ([Se connecter plus vite](#gs-quicker-ways)).
+**Show me where** (« Me montrer où ») pour le faire, ou sur **Dismiss** (« Fermer ») pour la masquer ([Se connecter plus vite](#gs-quicker-ways)).
 
 Sur un téléphone, le haut de l'écran est le même, et les filtres se replient sur une seule ligne en dessous.
 
@@ -49,7 +55,7 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 | **Transport Mode** (« Mode de transport ») | **All Modes** (« Tous les modes »), **Air** (« Aérien »), **Sea** (« Maritime »), **Land** (« Route »), **Rail** (« Ferroviaire »), ou **No Transport** (« Sans transport ») pour un travail qui ne déplace rien, par exemple l'entreposage ou le dédouanement |
 | **Territory** (« Territoire ») | Un code de pays, par exemple `CM` |
 | **Service Type** (« Type de service ») | L'un des types de service de votre entreprise, ou **All Service Types** (« Tous les types de service ») |
-| **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« Du ») et **To** (« Au ») : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
+| **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« Du ») et **To** (« Au »). Ce filtre ne change rien tant qu'aucun des deux n'a de date : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
 | **From** et **To** | La période, le jour en premier, par exemple `01/12/2026` |
 | **Layer** (« Situation ») | **Everything** (« Tout »), **On the Move** (« En mouvement ») (les dossiers qui ont un trajet à tracer) ou **At a Facility** (« Sur site ») (un travail fait en un seul lieu) |
 | **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu manque ou n'est pas encore vérifié |
@@ -62,7 +68,8 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 2. Appuyez sur **Apply Filters** (« Appliquer les filtres »). La carte et la liste changent. Les filtres
    choisis s'affichent en petites étiquettes à côté de **Filter Operations** (« Filtrer les opérations »),
    par exemple **Sea** ou **Including Completed** (« Terminés inclus »).
-3. Pour tout afficher à nouveau, appuyez sur **Reset** (« Réinitialiser »).
+3. Pour tout afficher à nouveau, appuyez sur **Reset** (« Réinitialiser »). Les filtres s'effacent aussi quand vous quittez la
+   tour de contrôle.
 
 Quand il y a plus de dossiers qu'une page n'en contient, une ligne sous les filtres indique combien une page
 en affiche, par exemple : Showing up to 50 operations (« Jusqu'à 50 dossiers affichés »). Appuyez sur **Next Page** (« Page suivante ») pour les
@@ -70,7 +77,9 @@ dossiers suivants, et sur **First Page** (« Première page ») pour revenir au 
 
 Sur un téléphone, appuyez sur **Filters** (« Filtres »). Les filtres s'ouvrent par-dessus l'écran, en quatre groupes :
 **Transport**, **Place & Status** (« Lieu et statut »), **Dates** et **Results** (« Résultats »). Appuyez sur
-**Apply Filters**. **Clear** (« Effacer ») les vide, et **Next** (« Suivant ») et **First** (« Début ») changent de page.
+**Apply Filters**. Pour tout afficher à nouveau, appuyez sur **Reset** (« Réinitialiser ») à côté de **Filters**, ou
+appuyez sur **Clear** (« Effacer »), qui vide les champs, puis sur **Apply Filters**. **Next** (« Suivant ») et
+**First** (« Début ») changent de page.
 
 ![Les filtres sur un téléphone](shot:ct-filters-phone)
 
@@ -92,7 +101,7 @@ départ à sa destination, colorée selon le mode de transport. **Live Shipments
 | Les lignes | Une par tronçon. Le maritime, le routier, l'aérien et le ferroviaire ont chacun leur couleur et leur icône dans la légende sous la carte |
 | Un repère | Un lieu. Sa forme indique le type de lieu : un navire pour un port maritime, un avion pour un aéroport, des toits pour une ville, un entrepôt pour un terminal ou un dépôt |
 | Un repère creux | Un point proche de l'adresse réelle, qui la remplace sur la carte. Le dossier garde l'adresse exacte |
-| **Updated** (« Mis à jour ») | L'heure de la dernière actualisation de la carte. Elle s'actualise d'elle-même |
+| **Updated** (« Mis à jour ») | L'heure de ce que vous voyez. Praxis relit la carte quand vous revenez sur cet écran. Pour la relire tout de suite, appuyez sur l'anneau sous les deux flèches, en haut à gauche |
 | **Full Screen** (« Plein écran ») | La carte seule, sur tout l'écran. Appuyez sur **Exit Full Screen** (« Quitter le plein écran ») ou sur `Esc` pour revenir |
 | **Live Shipments** | Les dossiers ouverts de cette page, avec leur nombre à côté du titre, par exemple 12 shown (« 12 affichées ») |
 
@@ -135,14 +144,15 @@ ou n'est pas encore vérifié. Ils sont listés sous la carte à la place, pour 
 | Un nombre, par exemple 3 to fix (« 3 à corriger ») | Le nombre de dossiers qui attendent un lieu |
 | **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les ajouter ou les vérifier |
 
-Appuyez sur un dossier pour le sélectionner sur la carte, comme dans [Suivre un dossier](#ct-itinerary).
-Quand tous les dossiers ouverts peuvent être tracés, ce panneau n'est pas affiché.
+Appuyez sur un dossier pour ouvrir son itinéraire, à côté de la carte au-dessus ([Suivre un dossier](#ct-itinerary)).
+Appuyez à nouveau dessus pour le fermer. Quand tous les dossiers ouverts peuvent être tracés, ce panneau n'est pas affiché.
 
 [Vidéo : ce qui n'est pas sur la carte](video:mt1-control-tower@02:20)
 
 ## Votre bandeau d'indicateurs {#ct-kpi-band screen=/}
 
-Quatre indicateurs clés se trouvent sous la carte, choisis pour votre rôle. Appuyez sur l'un d'eux pour voir
+Quatre indicateurs clés au plus, choisis pour votre rôle, se trouvent sous la carte, ou en haut quand vous n'avez pas
+de carte. Appuyez sur l'un d'eux pour voir
 ce qu'il compte.
 
 ![Votre bandeau d'indicateurs](shot:ct-kpi-band)
@@ -158,14 +168,16 @@ taux affiche un tiret et n'est pas compté dans le total.
 
 1. Appuyez sur **Edit Tiles** (« Modifier les tuiles ») sous les indicateurs. **Your KPI Band** (« Votre
    bandeau d'indicateurs ») s'ouvre. ![Choisir vos indicateurs](shot:ct-kpi-picker)
-2. Vos quatre emplacements sont en haut, de gauche à droite. Appuyez sur `←` ou `→` pour déplacer un
-   indicateur, et sur `✕` pour le retirer.
+2. Vos emplacements sont en haut, de gauche à droite, quatre au plus. Appuyez sur `✕` sur l'indicateur dont vous ne
+   voulez plus : tant que les quatre emplacements sont pris, les indicateurs de la liste sont grisés et ne peuvent pas
+   être ajoutés.
 3. Tapez dans **Search metrics…** (« Rechercher un indicateur… ») pour trouver un indicateur, et appuyez
-   dessus pour l'ajouter.
-4. Appuyez sur **Apply** (« Appliquer »). La bande change pour vous seul.
+   dessus pour l'ajouter. Appuyez sur `←` ou `→` sur un indicateur du haut pour le déplacer.
+4. Appuyez sur **Apply** (« Appliquer »). Le bandeau change pour vous seul.
 
-**Restore Role Default** (« Rétablir le choix du rôle ») remet les indicateurs choisis pour votre rôle.
-**Clear My Choice** (« Effacer mon choix ») oublie votre choix. Un indicateur marqué **Locked by your role**
+**Restore Role Default** (« Rétablir le choix du rôle ») remet les indicateurs choisis pour votre rôle : appuyez sur
+**Apply** pour les garder. **Clear My Choice** (« Effacer mon choix ») oublie le vôtre tout de suite et ferme la
+fenêtre. Chacun des deux ne s'affiche que s'il a quelque chose à faire. Un indicateur marqué **Locked by your role**
 (« Verrouillé par votre rôle ») ne peut pas être retiré. Seuls les indicateurs que votre rôle peut lire sont
 proposés.
 
@@ -174,7 +186,8 @@ proposés.
 ## Synthèse {#ct-briefing screen=/}
 
 **Briefing** (« Synthèse »), sous vos indicateurs, montre ce qui attend : les dossiers d'opérations actifs,
-ce qui attend une approbation, les alertes de conformité ouvertes et les écritures non comptabilisées.
+ce qui attend une approbation, les alertes de conformité ouvertes (un papier d'un client, d'un fournisseur ou d'un employé qui
+manque ou n'est plus à jour) et les écritures non comptabilisées (pas encore passées dans les comptes).
 Chacun est un lien vers sa liste, et ne s'affiche que s'il y a quelque chose à compter et que vous pouvez
 ouvrir la liste. **Nothing is waiting on you.** (« Rien ne vous attend. ») s'affiche quand il n'y a rien.
 
@@ -187,12 +200,16 @@ ouvrir le domaine, ou sur une page qui y figure pour y aller directement. **More
 **Less** (« Moins ») les masque à nouveau. **Browse everything** (« Tout parcourir ») ouvre la recherche
 ([Rechercher avec Ctrl+K](#gs-search)).
 
+Pour choisir les cartes qui viennent en premier, appuyez sur votre nom, puis sur **My appearance** (« Mon apparence »), et cochez
+les domaines sous **Control Tower shortcuts** (« Raccourcis de la Tour de contrôle »).
+
 ![La synthèse et les applications](shot:ct-briefing)
 
 ## Activité récente {#ct-recent-activity screen=/}
 
 **Recent Activity** (« Activité récente ») montre vos propres dernières actions dans Praxis : ce que vous avez
-créé, modifié, approuvé ou exporté. Utilisez les flèches en dessous pour voir les plus anciennes.
+créé, modifié, approuvé ou exporté. Appuyez sur une ligne pour voir ses détails, et sur **Previous** (« Précédent »)
+ou **Next** (« Suivant ») sous la liste pour en voir d'autres.
 **No activity yet** (« Aucune activité pour l'instant ») s'affiche tant que vous n'avez rien fait.
 
 ## Vue réunion {#ct-meeting-view screen=/}
@@ -222,9 +239,10 @@ réunion.
 ## Premiers pas {#ct-getting-started screen=/}
 
 Dans LIVE, avant le premier dossier d'opérations de votre entreprise, la carte et la liste n'ont rien à
-afficher. Une liste **Getting started** (« Premiers pas ») prend leur place : les étapes qui préparent votre
-espace de travail, chacune marquée **Done** (« Terminé ») ou **To do** (« À faire »). Appuyez sur une étape
-pour la faire. La liste disparaît dès que le premier dossier est ouvert. TEST a ses données d'exemple dès le
+afficher. Une liste **Getting started** (« Premiers pas ») prend leur place, et celle de vos indicateurs et de **Briefing**
+(« Synthèse ») : les étapes qui préparent votre espace de travail, par exemple créer un client ou inviter votre
+équipe. Vous ne voyez que celles que vous pouvez faire. Appuyez sur une étape marquée **To do** (« À faire ») pour la
+faire. Praxis la marque lui-même **Done** (« Terminé ») une fois qu'elle est faite. La liste disparaît dès que le premier dossier est ouvert. TEST a ses données d'exemple dès le
 départ.
 
 #### Messages que vous pouvez voir
