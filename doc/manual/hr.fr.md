@@ -27,8 +27,9 @@ Une section que vous ne pouvez pas ouvrir n'est pas dans la rangée. Sur un tél
 
 ## Par où commencer {#hr-begin screen=/hr}
 
-Cette partie est pour un nouveau responsable RH. D'abord ce qu'il faut préparer, une seule fois. Puis ce qu'il faut
-faire chaque jour, chaque semaine, chaque mois et chaque année.
+Vous débutez aux RH et ne savez pas par où commencer ? Commencez ici. C'est le travail d'un responsable RH : d'abord
+ce qu'il faut préparer, une seule fois, puis ce qu'il faut faire chaque jour, chaque semaine, chaque mois et chaque
+année.
 
 ### Préparer votre entreprise, une seule fois {#hr-begin-setup}
 

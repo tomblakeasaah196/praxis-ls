@@ -57,7 +57,7 @@ must do it. The CEO is the one exception, and it is written in the [Audit Log](#
 
 ## Attendance {#time-attendance screen=/hr/attendance}
 
-Attendance opens on **Today**: who has clocked in, who has not, and what waits for you.
+Attendance opens on **Today**: who is at work and has clocked in, who is missing, and what waits for you.
 
 ![Attendance this morning](shot:time-attendance)
 
@@ -116,7 +116,7 @@ Reminders](#ws-my-hr-clock-reminders)).
 
 ### Decide a Held Clock-In {#time-held needs="MOD-14 approve"}
 
-A clock-in from a blocked device is always held. So is one whose time cannot be right, for example sent
+A clock-in that is held is blocked until you answer. A clock-in from a blocked device is always held. So is one whose time cannot be right, for example sent
 by a phone more than a day later. Your company can also have clock-ins held when they are away from
 every worksite, or from a device nobody has approved ([Clock-In Rules](#time-clock-rules)).
 
@@ -171,7 +171,9 @@ Approve the devices you know before you hold the new ones: otherwise everybody w
 A worksite is a point on the map and a circle around it. A clock-in inside the circle is **On-site**.
 
 1. Beside **Worksites**, press **New Worksite**. ![A new worksite](shot:time-worksite)
-2. In **Find the Location**, type an address or a place, `Bonabéri, Douala`, and pick it. If you are
+2. In **Find the Location**, type an address or a place, `Bonabéri, Douala`, and pick it. When your company has no
+   address search, Praxis says that it is not set up: type the **Latitude** and the **Longitude** yourself, two
+   numbers that any map on a phone gives you. If you are
    standing there, press **Use My Current Location**.
 3. Give the **Name** people know, `Douala Yard`, and the **Radius (M)**: `150` for an office, more for a
    yard or a port.
@@ -263,11 +265,11 @@ clocked in today can be changed from tomorrow.
 
 ### Change a Day {#time-day-change needs="MOD-14 approve"}
 
-For a day that is not what really happened: somebody worked and forgot to clock in, or was at home with
-an agreement nobody recorded.
+For a day that is not what really happened: somebody was marked absent by mistake, worked and forgot to clock in, or
+was at home with an agreement nobody recorded.
 
 1. In **History**, find the day, then press **Change**. ![Changing what a day says](shot:time-day-change)
-2. In **Change To**, pick what it was:
+2. In **Change To**, pick what it was. Look before you save: for any day that was not absent, it starts on **Absent**.
 
    | Choice | What it does |
    |---|---|
@@ -290,7 +292,8 @@ Made a mistake? Press **Change** again, then **Undo Change**: it puts back what 
 
 The day stays late or absent, and costs nothing.
 
-1. In **History**, find the day. **Waive** is there only when the day has a cost.
+1. In **History**, find the day. **Waive** is there only when the day has a cost. No **Waive**? Then the day takes
+   nothing from the pay. If Praxis sent the person a question about it, [close the query](#time-query-close).
 2. Press **Waive**, say **Why**, then press **Waive Day**.
 3. To charge it after all, press **Uphold**.
 
@@ -306,7 +309,8 @@ itself. Use it after you changed a holiday or somebody's working days.
 1. In **History**, press **More Actions**, then **Run a Day Again**.
 2. Pick the **Day**, then press **Run Day**.
 
-Days you changed or waived keep your decision.
+Days you changed or waived keep your decision. A late or absent day you run again follows the rules that are on today:
+it can take money, and send the person a question, even for a day from before you turned them on.
 
 ### Charge for Lateness and Absence {#time-charge needs="MOD-14 approve"}
 
@@ -369,7 +373,8 @@ To change the marks or the amount, press **Change**. Names already confirmed kee
 
 ## House Rules {#time-rules screen=/hr/training?view=rules}
 
-A house rule says, once and for everyone, what a late or absent day does. It can ask the employee a
+A house rule says, once and for everyone, what a late or absent day does. It is how your company deducts pay from
+people who come late. It can ask the employee a
 question, or take a share of the day's pay.
 
 ![The house rules](shot:time-rules)
@@ -399,10 +404,10 @@ apart: they leave all the same ([The Lateness Queries Praxis Sends](#time-latene
 
 ### Write a New Rule {#time-rule-new needs="MOD-16 approve"}
 
-For example, a softer lateness rule for drivers who start at the port.
+For example, a softer lateness rule to replace the first one.
 
 1. Press **New Rule**.
-2. Give it a **Code**, `LATE_DRIVERS`, and a **Name**, `Lateness, drivers`. The code cannot be changed
+2. Give it a **Code**, `LATE_2027`, and a **Name**, `Lateness from 2027`. The code cannot be changed
    later.
 3. Pick the **Kind**, **Lateness** or **Absence**, and what the rule does under **Effect**.
 4. For an absence, type under **Amount / Percentage** the share of the day to take, such as `100`. For a lateness,
@@ -477,6 +482,8 @@ Somebody with no manager goes straight to the CEO. A manager who does not answer
 
 ### Answer a Request {#time-leave-decide}
 
+To approve or refuse the holiday somebody asked for.
+
 1. Open the request. If you are the person's manager, press the alert, or open [Approvals](/control/approvals)
    and press **Review**. If you can open People & HR, open [Leave](/hr/leave) and press the request. ![A request, ready to be decided](shot:time-leave-decide)
 2. Read the dates, the reason, the balance after it, and open the document if there is one.
@@ -494,6 +501,9 @@ Attendance reads **On Leave** for those days. You have finished when the request
 
 An answer cannot be taken back. After a **Reject** by mistake, the employee asks again. Leave approved by mistake is
 [cancelled](#time-leave-cancel) by HR.
+
+When more requests wait for you, the next one opens in the same window. Read the name and the kind of request before
+you press again, or press **Close**.
 
 > **Tip:** A sick note or a maternity certificate can be opened only by people who can open Leave, and by
 > whoever has to decide.
@@ -515,9 +525,22 @@ For a colleague who asked by phone, or was sent on a mission.
 
 It is approved like any other request, but never by the person who recorded it: when that is their manager, it goes
 straight to the CEO. The employee is not told until the answer. To take back a request you recorded by mistake, ask
-the person who answers to reject it.
+the person who answers to reject it, or the employee to withdraw it in My HR.
 
 [Watch: recording leave for a colleague](video:emp3-time-and-conduct@03:29)
+
+### See How Many Days of Leave Somebody Has Left {#time-leave-left needs="MOD-15 create"}
+
+For example when somebody leaves, and the leave not taken must be paid.
+
+1. In [Leave](/hr/leave), press **New Request**. You will not send it.
+2. Pick the **Employee**, and the **Leave Type**, **Annual leave**.
+3. In **From** and **To**, give the same day: their last day, or today. Praxis writes, for example, *17 days available
+   for 2026: 18 earned, 1 taken*.
+4. Close the window without pressing **Submit Request**. Nothing is recorded, and nobody is told.
+
+A request that waits for an answer shows the same number, under **Leave Balance**. The employee sees their own days in
+[My HR](#ws-my-hr).
 
 ### End Leave Early or Cancel It {#time-leave-cancel needs="MOD-15 edit"}
 
@@ -539,7 +562,7 @@ It cannot be undone: if the leave was right after all, [record it again](#time-l
 
 | Message | What it means | What to do |
 |---|---|---|
-| Approving this would overdraw the balance, so it will be refused. | They do not have enough days | Reject it, or agree on fewer days or unpaid leave |
+| Approving this would overdraw the balance, so it will be refused. | They do not have enough days. Praxis accepts the request and the manager's yes: only the last yes is refused | Reject it, or agree on fewer days or unpaid leave |
 | Not enough annual leave: *days* available, *days* requested | The same, at the moment of approving | As above. You can also give them [their own allowance](#time-leave-allowance) |
 | Annual leave can be taken from *date*, one year after starting on *date*. | They have less than a year of service | Use another type of leave, or wait for that date |
 | This overlaps leave already booked for that person | They have a request on some of these days | Cancel the other one first |
@@ -595,11 +618,12 @@ from what their record says.
 
 ### Give One Person Their Own Allowance {#time-leave-allowance needs="MOD-15 edit"}
 
-For long service, or for what was promised when they were hired.
+To give somebody more days off than the others: for long service, or for what was promised when they were hired.
 
 1. Beside **Personal Allowances**, press **Add Allowance**.
 2. Pick the **Employee** and the **Leave Type**.
-3. Give the days, and the date it counts **From**. A past date adds the missing days for the months of
+3. Give all the days they get, not only the extra ones: when everybody has `1.5` a month and this person gets one more,
+   type `2.5`. Then give the date it counts **From**. A past date adds the missing days for the months of
    this year since then.
 4. Say why in **Reason**, then press **Save**. Their balance changes at once.
 
@@ -657,7 +681,8 @@ only prepared by Praxis. Their manager sees nothing and is not told.
 3. Give a **Subject** they will recognise, `Truck left unlocked at the depot`.
 4. In **Details**, say what happened, when and where, and what you want explained. Keep to the facts:
    this is what they will read.
-5. Pick the **Severity**: **Info**, **Warning** or **Serious**.
+5. Pick the **Severity**: **Info**, **Warning** or **Serious**. It says how serious the question is, and the employee
+   sees it. **Warning** here is not a sanction: nothing goes on their file yet.
 6. Check **Answer By**. It gives them two days or a little more, and always falls on one of their working
    days.
 7. Press **Send Query**.
@@ -687,7 +712,7 @@ A query that has been sent cannot be changed. Sent by mistake? [Close it](#time-
 2. Press the three dots, then **Close Without Sanction**.
 3. If the day had cost them something, the box that waives the deduction is already ticked. Untick it to keep the
    deduction.
-4. Add a **Note** if you want to, then press **Close Query**.
+4. Add a **Note** if you want to. HR reads it on the case, the employee does not. Then press **Close Query**.
 
 The case reads **Closed**, and this cannot be undone. Praxis does not tell the employee: tell them yourself.
 
@@ -702,12 +727,14 @@ The case reads **Closed**, and this cannot be undone. Praxis does not tell the e
    | Sanction | What it does |
    |---|---|
    | **Warning**, **Reprimand**, **Demotion** | Goes on their file. It changes nothing else: a new job title or a new pay is changed on their record |
-   | **Suspension** | They are away from **From** to **Until**. Attendance reads **Suspended**, and it ends by itself. Their pay is not cut: for that, [suspend them on their record](#people-suspend) |
+   | **Suspension** | They are away from **From** to **Until**, that day included. Attendance reads **Suspended**, and it ends by itself. Their pay is not cut: for that, [suspend them on their record](#people-suspend) |
    | **Dismissal** | Goes on their file, then [End Employment](#people-end) opens for the last day, the login and the contract. Until they have left, **End Employment** is the main button of the case |
 
 3. Give the **Reason**. The employee reads it.
-4. If they can still answer the query, say **Why This Cannot Wait**. It is kept on the file.
-5. Press **Record Sanction**. The employee is told in My HR.
+4. If they can still answer the query, it is fairer to wait. If you cannot, say **Why This Cannot Wait**. It is kept on
+   the file. Once you record the sanction, the query closes and they can no longer answer it.
+5. Press **Record Sanction**. The employee is told in My HR. Somebody with no login is not told by Praxis: give it to
+   them on paper.
 
 A sanction cannot be changed once it is recorded. If it is wrong, [lift it](#time-sanction-lift) and record another.
 
@@ -754,7 +781,9 @@ counts. The employee knows nothing of it: it is for HR to issue it, change it or
 
 1. In **To Decide**, open the case marked **prepared**. The three queries are there, with their answers.
    ![A warning prepared from three queries](shot:time-prepared)
-2. Press **Review and Issue**. Change the words, or choose another sanction.
+2. Look at the date of the last query. If the employee can still answer it, wait until then. To go on before, say
+   **Why This Cannot Wait**, and correct the words: they may already say that no answer was given.
+   Press **Review and Issue**. Change the words, or choose another sanction.
 3. Press **Issue Sanction**. The queries behind it close with it.
 4. If the answers convince you, press the three dots, then **Drop Warning**, and say why. Nothing goes on their file, and the
    count starts again from zero.

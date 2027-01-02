@@ -57,7 +57,7 @@ vous est adressée : quelqu'un d'autre doit s'en charger. Le directeur général
 
 ## Présences {#time-attendance screen=/hr/attendance}
 
-La page s'ouvre sur **Today** (« Aujourd'hui ») : qui a pointé, qui n'a pas pointé, et ce qui vous attend.
+La page s'ouvre sur **Today** (« Aujourd'hui ») : qui est au travail et a pointé, qui manque, et ce qui vous attend.
 
 ![Les présences de ce matin](shot:time-attendance)
 
@@ -118,7 +118,8 @@ pointage](#ws-my-hr-clock-reminders)).
 
 ### Décider d'un pointage en attente {#time-held needs="MOD-14 approve"}
 
-Un pointage fait depuis un appareil bloqué est toujours mis en attente. Celui dont l'heure ne peut pas être
+Un pointage en attente est bloqué tant que vous n'avez pas répondu. Un pointage fait depuis un appareil bloqué est
+toujours mis en attente. Celui dont l'heure ne peut pas être
 juste aussi, par exemple quand un téléphone l'envoie plus d'un jour après. Votre entreprise peut aussi faire
 mettre en attente les pointages faits loin de tous les sites, ou depuis un appareil que personne n'a
 approuvé ([Règles de pointage](#time-clock-rules)).
@@ -183,7 +184,9 @@ Un site est un point sur la carte avec un cercle autour. Un pointage fait dans l
 
 1. À côté de **Worksites**, appuyez sur **New Worksite** (« Nouveau site de travail »). ![Un nouveau site](shot:time-worksite)
 2. Dans **Find the Location** (« Trouver le lieu »), tapez une adresse ou un endroit, `Bonabéri, Douala`, et
-   choisissez-le. Si vous y êtes, appuyez sur **Use My Current Location** (« Utiliser ma position
+   choisissez-le. Quand votre entreprise n'a pas de recherche d'adresse, Praxis dit qu'elle n'est pas configurée :
+   saisissez vous-même la **Latitude** et la **Longitude**, deux nombres que donne n'importe quelle carte sur un
+   téléphone. Si vous y êtes, appuyez sur **Use My Current Location** (« Utiliser ma position
    actuelle »).
 3. Donnez le **Name** (« Nom ») que tout le monde connaît, `Douala Yard`, et le **Radius (M)** (« Rayon
    (m) ») : `150` pour un bureau, plus pour un parc ou un port.
@@ -281,11 +284,12 @@ personnes qui ont pointé. Celle qui n'a pas pointé aujourd'hui peut être modi
 
 ### Modifier une journée {#time-day-change needs="MOD-14 approve"}
 
-Pour une journée qui ne dit pas ce qui s'est vraiment passé : quelqu'un a travaillé et a oublié de pointer, ou
-était chez lui avec un accord que personne n'a enregistré.
+Pour une journée qui ne dit pas ce qui s'est vraiment passé : quelqu'un a été marqué absent par erreur, a travaillé et
+a oublié de pointer, ou était chez lui avec un accord que personne n'a enregistré.
 
 1. Dans **History**, trouvez la journée, puis appuyez sur **Change** (« Modifier »). ![Modifier ce que dit une journée](shot:time-day-change)
-2. Dans **Change To** (« Remplacer par »), choisissez ce qu'elle était :
+2. Dans **Change To** (« Remplacer par »), choisissez ce qu'elle était. Regardez avant d'enregistrer : pour toute
+   journée qui n'était pas absente, la liste commence sur **Absent** :
 
    | Choix | Ce qu'il fait |
    |---|---|
@@ -309,7 +313,8 @@ ce que disait l'horloge.
 
 La journée reste en retard ou absente, et ne coûte rien.
 
-1. Dans **History**, trouvez la journée. **Waive** (« Annuler la retenue ») n'est là que si la journée a un coût.
+1. Dans **History**, trouvez la journée. **Waive** (« Annuler la retenue ») n'est là que si la journée a un coût. Pas de **Waive** ? Alors la journée ne retire rien de la paie. Si Praxis a
+   posé une question à la personne à ce sujet, [clôturez la demande](#time-query-close).
 2. Appuyez sur **Waive**, dites pourquoi dans **Why**, puis appuyez sur **Waive Day** (« Annuler la
    retenue »).
 3. Pour la retenir finalement, appuyez sur **Uphold** (« Maintenir »).
@@ -326,7 +331,9 @@ déjà. Servez-vous-en après avoir changé un jour férié ou les jours travail
 1. Dans **History**, appuyez sur **More Actions**, puis sur **Run a Day Again**.
 2. Choisissez le jour dans **Day**, puis appuyez sur **Run Day** (« Recalculer »).
 
-Les journées que vous avez modifiées ou dispensées gardent votre décision.
+Les journées que vous avez modifiées ou dispensées gardent votre décision. Une journée de retard ou d'absence que vous
+recalculez suit les règles activées aujourd'hui : elle peut retirer de l'argent, et envoyer une question à la personne,
+même pour un jour d'avant leur activation.
 
 ### Retenir les retards et les absences {#time-charge needs="MOD-14 approve"}
 
@@ -398,7 +405,8 @@ leur montant.
 
 ## Règlement intérieur {#time-rules screen=/hr/training?view=rules}
 
-Une règle dit, une fois pour toutes et pour tout le monde, ce qu'entraîne une journée de retard ou d'absence.
+Une règle dit, une fois pour toutes et pour tout le monde, ce qu'entraîne une journée de retard ou d'absence. C'est
+ainsi que votre entreprise retire de la paie à ceux qui arrivent en retard.
 Elle peut poser une question à l'employé, ou retenir une part de la journée.
 
 ![Le règlement intérieur](shot:time-rules)
@@ -435,10 +443,10 @@ sont à part : elles partent quand même ([Les demandes d'explication envoyées 
 
 ### Écrire une nouvelle règle {#time-rule-new needs="MOD-16 approve"}
 
-Par exemple, une règle plus souple pour les chauffeurs qui commencent au port.
+Par exemple, une règle plus souple sur les retards, pour remplacer la première.
 
 1. Appuyez sur **New Rule** (« Nouvelle règle »).
-2. Donnez un **Code**, `LATE_DRIVERS`, et un **Name** (« Nom »), `Lateness, drivers`. Le code ne se change
+2. Donnez un **Code**, `LATE_2027`, et un **Name** (« Nom »), `Lateness from 2027`. Le code ne se change
    plus ensuite.
 3. Dans **Kind** (« Type »), choisissez **Lateness** (« Retard ») ou **Absence**, et ce que fait la règle sous
    **Effect** (« Effet »).
@@ -522,6 +530,8 @@ heures. Après 48, le directeur général est prévenu, et peut répondre pour l
 
 ### Répondre à une demande {#time-leave-decide}
 
+Pour approuver ou refuser le congé que quelqu'un a demandé.
+
 1. Ouvrez la demande. Si vous êtes le responsable de la personne, appuyez sur l'alerte, ou ouvrez
    [Approbations](/control/approvals) et appuyez sur **Review** (« Examiner »). Si vous pouvez ouvrir Personnel et RH,
    ouvrez [Leave](/hr/leave) et appuyez sur la demande. ![Une demande prête à être décidée](shot:time-leave-decide)
@@ -540,6 +550,9 @@ Attendance indique **On Leave** (« En congé ») pour ces jours. Vous avez fini
 
 Une réponse ne se reprend pas. Après un **Reject** par erreur, l'employé refait sa demande. Un congé approuvé par
 erreur est [annulé](#time-leave-cancel) par les RH.
+
+Quand d'autres demandes vous attendent, la suivante s'ouvre dans la même fenêtre. Lisez le nom et le type de demande
+avant d'appuyer de nouveau, ou appuyez sur **Close** (« Fermer »).
 
 > **Tip:** Un certificat médical ou un certificat de maternité ne peut être ouvert que par les personnes qui
 > ouvrent Leave, et par celle qui doit décider.
@@ -563,9 +576,25 @@ Pour un collègue qui a demandé par téléphone, ou qui part en mission.
 
 Elle est approuvée comme toutes les autres, mais jamais par la personne qui l'a enregistrée : quand c'est son
 responsable, elle passe directement au directeur général. L'employé n'est pas prévenu avant la réponse. Pour reprendre une demande
-enregistrée par erreur, demandez à la personne qui répond de la rejeter.
+enregistrée par erreur, demandez à la personne qui répond de la rejeter, ou à l'employé de la retirer dans Mon dossier
+RH.
 
 [Vidéo : enregistrer un congé pour un collègue](video:emp3-time-and-conduct@03:29)
+
+### Voir combien de jours de congé il reste à quelqu'un {#time-leave-left needs="MOD-15 create"}
+
+Par exemple quand quelqu'un part, et que les congés non pris doivent être payés.
+
+1. Dans [Congés](/hr/leave), appuyez sur **New Request** (« Nouvelle demande »). Vous ne l'enverrez pas.
+2. Choisissez la personne dans **Employee** (« Employé »), et le **Leave Type** (« Type de congé »), **Annual leave** (« Congé annuel »).
+3. Dans **From** (« De ») et **To** (« À »), donnez le même jour : son dernier jour, ou aujourd'hui. Praxis écrit, par
+   exemple, *17 days available for 2026: 18 earned, 1 taken*, c'est-à-dire 17 jours disponibles pour 2026, 18 acquis et
+   1 pris.
+4. Fermez la fenêtre sans appuyer sur **Submit Request** (« Soumettre la demande »). Rien n'est enregistré, et personne n'est
+   prévenu.
+
+Une demande qui attend une réponse montre le même nombre, sous **Leave Balance** (« Solde de congés »). L'employé voit ses
+propres jours dans [Mon dossier RH](#ws-my-hr).
 
 ### Terminer un congé plus tôt ou l'annuler {#time-leave-cancel needs="MOD-15 edit"}
 
@@ -588,7 +617,7 @@ Cela ne s'annule pas : si le congé était bon finalement, [enregistrez-le de no
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Approving this would overdraw the balance, so it will be refused. | La personne n'a pas assez de jours | Rejetez, ou convenez de moins de jours ou d'un congé sans solde |
+| Approving this would overdraw the balance, so it will be refused. | La personne n'a pas assez de jours. Praxis accepte la demande et le oui du responsable : seul le dernier oui est refusé | Rejetez, ou convenez de moins de jours ou d'un congé sans solde |
 | Not enough annual leave: *days* available, *days* requested | La même chose, au moment d'approuver | Comme ci-dessus. Vous pouvez aussi lui donner [son propre droit](#time-leave-allowance) |
 | Annual leave can be taken from *date*, one year after starting on *date*. | La personne a moins d'un an de service | Utilisez un autre type de congé, ou attendez cette date |
 | This overlaps leave already booked for that person | Elle a déjà une demande sur certains de ces jours | Annulez d'abord l'autre |
@@ -645,12 +674,14 @@ paternité aux hommes, d'après ce que dit leur fiche.
 
 ### Donner à une personne son propre droit {#time-leave-allowance needs="MOD-15 edit"}
 
-Pour l'ancienneté, ou pour ce qui a été promis à l'embauche.
+Pour donner à quelqu'un plus de jours de congé qu'aux autres : pour l'ancienneté, ou pour ce qui a été promis à
+l'embauche.
 
 1. À côté de **Personal Allowances** (« Droits personnels »), appuyez sur **Add Allowance** (« Ajouter un
    droit »).
 2. Choisissez la personne dans **Employee** (« Employé ») et le **Leave Type** (« Type de congé »).
-3. Donnez les jours, et la date à partir de laquelle ils comptent dans **From** (« De »). Une date passée
+3. Donnez tous les jours que la personne reçoit, pas seulement ceux en plus : quand tout le monde a `1.5` par mois et
+   qu'elle en a un de plus, saisissez `2.5`. Donnez aussi la date à partir de laquelle ils comptent dans **From** (« De »). Une date passée
    ajoute les jours manquants pour les mois de cette année écoulés depuis.
 4. Dites pourquoi dans **Reason** (« Motif »), puis appuyez sur **Save**. Son solde change aussitôt.
 
@@ -714,7 +745,8 @@ responsable ne voit rien et n'est pas prévenu.
 4. Dans **Details** (« Détails »), dites ce qui s'est passé, quand et où, et ce que vous voulez qu'elle
    explique. Restez sur les faits : c'est ce qu'elle lira.
 5. Choisissez la **Severity** (« Gravité ») : **Info**, **Warning** (« Avertissement ») ou **Serious**
-   (« Grave »).
+   (« Grave »). Elle dit si la question est sérieuse, et l'employé la voit. **Warning** n'est pas ici une sanction :
+   rien ne va encore à son dossier.
 6. Vérifiez **Answer By** (« Répondre avant le »). Elle a deux jours ou un peu plus, et la date
    tombe toujours un de ses jours travaillés.
 7. Appuyez sur **Send Query** (« Envoyer la demande »).
@@ -745,7 +777,8 @@ Une demande envoyée ne se modifie pas. Envoyée par erreur ? [Clôturez-la](#ti
 2. Appuyez sur les trois points, puis sur **Close Without Sanction** (« Clôturer sans sanction »).
 3. Si la journée avait coûté quelque chose à la personne, la case qui annule la retenue est déjà cochée. Décochez-la
    pour garder la retenue.
-4. Ajoutez une **Note** si vous le souhaitez, puis appuyez sur **Close Query** (« Clôturer la demande »).
+4. Ajoutez une **Note** si vous le souhaitez. Les RH la lisent dans le dossier, l'employé non. Puis appuyez sur
+   **Close Query** (« Clôturer la demande »).
 
 Le dossier indique **Closed**, et cela ne s'annule pas. Praxis ne prévient pas l'employé : dites-le-lui vous-même.
 
@@ -760,13 +793,15 @@ Le dossier indique **Closed**, et cela ne s'annule pas. Praxis ne prévient pas 
    | Sanction | Ce qu'elle fait |
    |---|---|
    | **Warning** (« Avertissement »), **Reprimand** (« Blâme »), **Demotion** (« Rétrogradation ») | Va au dossier. Elle ne change rien d'autre : un nouveau poste ou un nouveau salaire se change sur sa fiche |
-   | **Suspension** | La personne est absente de **From** (« De ») à **Until** (« Jusqu'au »). Attendance indique **Suspended** (« Suspendu »), et la suspension se termine toute seule. Son salaire n'est pas réduit : pour cela, [suspendez-la sur sa fiche](#people-suspend) |
+   | **Suspension** | La personne est absente de **From** (« De ») à **Until** (« Jusqu'au »), ce jour compris. Attendance indique **Suspended** (« Suspendu »), et la suspension se termine toute seule. Son salaire n'est pas réduit : pour cela, [suspendez-la sur sa fiche](#people-suspend) |
    | **Dismissal** (« Licenciement ») | Va au dossier, puis [End Employment](#people-end) s'ouvre pour le dernier jour, l'accès et le contrat. Tant que la personne n'est pas partie, **End Employment** (« Mettre fin à l'emploi ») est le bouton principal du dossier |
 
 3. Donnez le motif dans **Reason** (« Motif »). L'employé le lit.
-4. Si la personne peut encore répondre à la demande, dites **Why This Cannot Wait** (« Pourquoi cela ne peut
-   pas attendre »). C'est gardé au dossier.
-5. Appuyez sur **Record Sanction**. L'employé est prévenu dans My HR.
+4. Si la personne peut encore répondre à la demande, il est plus juste d'attendre. Si vous ne pouvez pas, dites **Why
+   This Cannot Wait** (« Pourquoi cela ne peut pas attendre »). C'est gardé au dossier. Une fois la sanction
+   enregistrée, la demande se clôture et la personne ne peut plus y répondre.
+5. Appuyez sur **Record Sanction**. L'employé est prévenu dans Mon dossier RH. Quelqu'un sans accès n'est pas prévenu
+   par Praxis : remettez-la-lui sur papier.
 
 Une sanction ne se modifie plus une fois enregistrée. Si elle est fausse, [levez-la](#time-sanction-lift) et
 enregistrez-en une autre.
@@ -815,8 +850,10 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 
 1. Dans **To Decide**, ouvrez le dossier marqué **prepared** (préparé). Les trois demandes y sont, avec leurs
    réponses. ![Un avertissement préparé après trois demandes](shot:time-prepared)
-2. Appuyez sur **Review and Issue** (« Vérifier et émettre »). Changez les mots, ou choisissez une autre
-   sanction.
+2. Regardez la date de la dernière demande. Si l'employé peut encore y répondre, attendez ce jour. Pour continuer avant,
+   dites **Why This Cannot Wait** (« Pourquoi cela ne peut pas attendre »), et corrigez les mots : ils disent peut-être
+   déjà qu'il n'y a pas eu de réponse. Appuyez sur **Review and Issue** (« Vérifier et émettre »). Changez les mots, ou
+   choisissez une autre sanction.
 3. Appuyez sur **Issue Sanction** (« Émettre la sanction »). Les demandes d'explication à l'origine se
    clôturent avec elle.
 4. Si les réponses vous convainquent, appuyez sur les trois points, puis sur **Drop Warning** (« Abandonner

@@ -31,11 +31,13 @@ fin de chaque poste, candidat, séance, procédure et liste : qui l'a créé, qu
 > part. Le rôle Human Resources l'a, avec l'écran [Mail](/comms/mail). Les RH ne lisent toujours que les boîtes
 > auxquelles on leur donne accès. Pour un rôle qui ne l'a pas, sous **Mail** (« Messagerie ») dans
 > [Control · Roles](/control/roles), les boutons **Email** (« E-mail ») et **Email Invite** (« Envoyer
-> l'invitation ») et l'onglet **Mail** ne sont pas affichés.
+> l'invitation ») et l'onglet **Mail** ne sont pas affichés. Avant d'écrire votre premier e-mail,
+> [connectez votre boîte](#sc-setup-mine). D'ici là, appelez le candidat et prévenez-le vous-même.
 
 ## De l'annonce au premier jour {#hiring-path needs="MOD-11 view"}
 
-Tout ce que l'on fait pour faire entrer une nouvelle personne, dans l'ordre.
+Tout ce que l'on fait pour faire entrer une nouvelle personne, dans l'ordre : un chauffeur qui commence lundi, par
+exemple.
 
 | Étape | Ce qu'il faut faire | Qui le fait, dans une entreprise qui démarre | Qui est prévenu |
 |---|---|---|---|
@@ -46,13 +48,17 @@ Tout ce que l'on fait pour faire entrer une nouvelle personne, dans l'ordre.
 | 5 | [Donner un avis](#hiring-verdict) | Chaque membre du jury | Tous ceux qui peuvent ouvrir le recrutement |
 | 6 | [Écrire avec une offre](#hiring-email), à partir du modèle *Offre d'emploi* | Les RH | Le candidat, par votre e-mail |
 | 7 | [L'embaucher](#hiring-hire) | Les RH | Personne : prévenez vous-même vos collègues |
-| 8 | [Préparer le contrat](#people-contract-new) et le faire signer | Les RH, puis les deux personnes qui signent | Le nouveau collègue par e-mail, quand vous appuyez sur **Send for Signature** (« Envoyer pour signature »). Demandez vous-même à la personne qui signe pour la société |
-| 9 | [Demander ses documents](#people-papers-request) | Les RH | Le nouveau collègue, par e-mail |
-| 10 | [Fixer sa rémunération](#people-pay) | Les RH | Personne |
+| 8 | [Compléter sa fiche](#people-edit) et [fixer sa rémunération](#people-pay). Le contrat est écrit à partir des deux | Les RH | Personne |
+| 9 | [Préparer le contrat](#people-contract-new) et le faire signer | Les RH, puis les deux personnes qui signent | Le nouveau collègue par e-mail, quand vous appuyez sur **Send for Signature** (« Envoyer pour signature »). Demandez vous-même à la personne qui signe pour la société |
+| 10 | [Demander ses documents](#people-papers-request) | Les RH | Le nouveau collègue, par e-mail |
 | 11 | [Lui donner un accès](#ctl-user-new) | Le directeur général | Le nouveau collègue, par e-mail |
-| 12 | [Suivre sa liste](#hiring-checklist) | Les RH, avec ceux qui font chaque étape | Personne : demandez vous-même à chacun |
+| 12 | [Clôturer le poste](#hiring-vacancy-close), sinon il continue d'accepter des candidatures | Les RH | Personne |
+| 13 | [Suivre sa liste](#hiring-checklist) | Les RH, avec ceux qui font chaque étape | Personne : demandez vous-même à chacun |
 
-Le premier jour, sa fiche passe toute seule à **Active** (« Actif »).
+Le premier jour, sa fiche passe toute seule à **Active** (« Actif »). La liste reste ouverte jusqu'à sa dernière étape,
+qui peut être la fin de la période d'essai, des mois plus tard. C'est normal.
+
+> **Tip:** Vous vous exercez dans TEST ? Les accès ne se créent que dans LIVE, et aucun e-mail ne part de TEST.
 
 ## Les mots de l'embauche et de la formation {#hiring-words needs="MOD-11 view or MOD-18 view"}
 
@@ -170,7 +176,8 @@ ligne de description, et vous laisse écrire l'annonce.
 
 > **Important:** Relisez une annonce écrite par l'IA comme vous reliriez celle d'un collègue. **Drafted by
 > Praxis AI** (« Rédigé par l'IA Praxis »), en haut, vous le rappelle. **Written without AI** (« Rédigé sans
-> l'IA ») indique que l'IA n'était pas joignable et que le texte vient de vos seules réponses.
+> l'IA ») indique que l'IA n'était pas joignable et que le texte vient de vos seules réponses. Sa dernière ligne le dit
+> alors à vous, pas au candidat : effacez cette ligne avant de publier.
 
 ### Ouvrir et publier un poste {#hiring-publish needs="MOD-11 approve"}
 
@@ -386,6 +393,8 @@ Pour le modifier, ouvrez l'onglet **Interviews** :
 ### Donner votre avis après un entretien {#hiring-verdict needs="MOD-11 edit"}
 
 1. Sur la page du candidat, ouvrez **Interviews**. ![Un entretien et l'avis du jury](shot:hiring-verdict)
+   Vous êtes dans le jury et l'invitation n'a ouvert que votre agenda ? Trouvez le candidat dans
+   [Candidats](/hr/recruitment?view=list).
 2. Sous **Add Your Feedback** (« Donner votre avis »), mettez vos étoiles et choisissez **Hire**
    (« Embaucher »), **Unsure** (« Indécis ») ou **No Hire** (« Ne pas embaucher »). Votre réponse est un avis : ici,
    **Hire** n'embauche personne.
@@ -461,11 +470,12 @@ fin à l'accès ») l'arrête plus tôt. Le candidat ne voit jamais une note.
 
 1. Sur la page du candidat, choisissez **Hired** (« Embauché ») dans la liste des étapes. Sur le tableau,
    appuyez sur **Hire…** (« Embaucher… ») sur sa carte. ![L'embauche d'un candidat](shot:hiring-hire)
-2. Saisissez la **Start Date** (« Date de début »). Elle est obligatoire, car ses congés, sa paie et sa liste
-   d'intégration comptent à partir d'elle.
+2. Vérifiez la **Start Date** (« Date de début »). Elle est déjà remplie quand le poste a une date souhaitée. Elle est
+   obligatoire, car ses congés, sa paie et sa liste d'intégration comptent à partir d'elle : tant qu'elle est vide,
+   **Hire** (« Embaucher ») reste gris.
 3. Vérifiez le **Job Title** (« Intitulé du poste ») et le **Contract Type** (« Type de contrat »). Si le poste
    ne nomme aucune société, choisissez-la.
-4. Appuyez sur **Hire** (« Embaucher »).
+4. Appuyez sur **Hire**.
 
 Praxis fait alors quatre choses :
 
@@ -484,10 +494,15 @@ Vous avez fini ici quand la fenêtre dit que la personne est embauchée. Praxis 
 contrat, ne demande pas les documents, ne crée pas d'accès, et ne copie pas le CV dans sa fiche. C'est à vous de le
 faire ensuite, depuis **Open the Employee Record** (« Ouvrir le dossier de l'employé ») :
 
-1. [Préparez son contrat](#people-contract-new). Il peut être signé avant le premier jour.
-2. [Demandez ses documents](#people-papers-request).
-3. [Fixez sa rémunération](#people-pay).
-4. Demandez à la personne qui gère les utilisateurs de [lui donner un accès](#ctl-user-new).
+1. [Complétez sa fiche](#people-edit) : une ligne en haut compte les informations que son contrat attend encore, et
+   **Fill Them In** (« Les compléter ») les ouvre. Pour quelqu'un qui va conduire, cochez **This person drives**
+   (« Cette personne conduit »), pour que son permis soit demandé.
+2. [Fixez sa rémunération](#people-pay).
+3. [Préparez son contrat](#people-contract-new). Il est écrit à partir des deux étapes précédentes, et il peut être
+   signé avant le premier jour.
+4. [Demandez ses documents](#people-papers-request).
+5. Demandez à la personne qui gère les utilisateurs de [lui donner un accès](#ctl-user-new).
+6. [Clôturez le poste](#hiring-vacancy-close) quand vous n'avez plus besoin de personne.
 
 Vous avez embauché la mauvaise personne ? Sur le tableau du poste, appuyez sur **Take Out of Hired** (« Retirer des
 embauchés ») sur sa carte : elle retourne à **Interviewed** (« Entretien passé »).
