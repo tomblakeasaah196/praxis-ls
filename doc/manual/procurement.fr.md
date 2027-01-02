@@ -12,8 +12,10 @@ Les Achats sont la façon dont votre entreprise achète. Ils utilisent trois pap
 Ensuite, le fournisseur envoie une facture, et les Finances la paient dans
 [Payments · Payables](/payments/payables).
 
-Pour les trouver, appuyez sur **Engage** (« Commercial ») dans la barre du haut, puis sur **Procurement**
-(« Achats ») dans la ligne en dessous.
+Pour les trouver, appuyez sur **Engage** (« Commercial ») dans la barre du haut. Si la ligne en dessous commence par
+**Sales & CRM** (« Ventes & CRM »), appuyez sur ce nom et choisissez **Procurement** (« Achats »). Si la ligne montre
+**Requests** (« Demandes d'achat »), **Purchase Orders** (« Bons de commande ») et **Goods Received** (« Réceptions »), vous y
+êtes déjà.
 
 Si vous voulez seulement demander quelque chose, vous n'avez pas besoin de ce chapitre : lisez
 [Demander un achat](#ws-my-requests-purchase-new).
@@ -44,7 +46,8 @@ une commande en a besoin.
    Chacune attend une commande : voir [Faire une commande à partir d'une demande](#pr-order-new). Personne ne vous
    prévient quand la demande d'un collègue est approuvée : regardez donc ici chaque jour.
 2. Ouvrez [Procurement · Purchase Orders](/procurement/purchase-orders) et appuyez sur **Drafts** (« Brouillons »).
-   Terminez et émettez les vôtres. Une commande refusée y est aussi, avec le motif.
+   Terminez et émettez les vôtres. Une commande refusée y est aussi : voir
+   [Quand votre commande est refusée](#pr-order-refused).
 3. Appuyez sur **Approved** (« Approuvés »). Remettez chaque nouvelle commande à son fournisseur : voir
    [Remettre la commande au fournisseur](#pr-order-supplier). Si des marchandises tardent, appelez le fournisseur.
 4. Quand des marchandises arrivent, enregistrez-les le jour même : voir
@@ -95,12 +98,15 @@ Les Achats peuvent écrire une demande ici, par exemple pour un collègue qui a 
    demande »).
 2. Choisissez le **Department** (« Département ») pour lequel on achète.
 3. Dans **Justification**, écrivez pourquoi c'est nécessaire. L'approbateur décide d'après ces mots.
-4. Sous **Items** (« Articles »), tapez au moins deux lettres de l'article et choisissez-le dans la liste. Saisissez la
-   quantité, et le prix d'un seul en francs.
-5. Appuyez sur **Add item** (« Ajouter un article ») pour une autre ligne.
-6. Appuyez sur **Create request** (« Créer la demande »). Sa page s'ouvre. C'est un brouillon, et personne n'a encore
+4. Sous **Items** (« Articles »), tapez au moins deux lettres et choisissez dans la liste. La liste contient des types de
+   dépense, et non chaque produit : pour une agrafeuse, choisissez la ligne des fournitures de bureau, et écrivez *agrafeuse*
+   dans **Justification**.
+5. Saisissez la quantité, et le prix d'un seul en francs. Si vous ne connaissez pas le prix, saisissez le plus probable : un
+   prix vide compte pour 0.
+6. Appuyez sur **Add item** (« Ajouter un article ») pour une autre ligne.
+7. Appuyez sur **Create request** (« Créer la demande »). Sa page s'ouvre. C'est un brouillon, et personne n'a encore
    été sollicité.
-7. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »), puis confirmez. Vous ne pouvez plus la
+8. Appuyez sur **Submit for Approval** (« Soumettre pour approbation »), puis confirmez. Vous ne pouvez plus la
    modifier.
 
 L'approbateur reçoit une alerte. Quand il répond, la personne qui a écrit la demande en reçoit une aussi. Si la demande est
@@ -114,8 +120,14 @@ Cette partie est pour la personne qui approuve : le DG dans une nouvelle entrepr
 1. Appuyez sur l'alerte **Approval needed** (« Approbation requise »), ou ouvrez
    [Control · Approvals](/control/approvals) et appuyez sur **Review** (« Examiner ») sur la ligne.
 2. Lisez pourquoi c'est demandé, les articles et le total.
-3. Appuyez sur **Approve**. Pour refuser, appuyez sur **Reject** (« Rejeter »), écrivez le motif, et appuyez sur
+3. Appuyez sur **Approve** (« Approuver »). Pour refuser, appuyez sur **Reject** (« Rejeter »), écrivez le motif, et appuyez sur
    **Reject Request** (« Rejeter la demande »). La personne qui a demandé lit votre motif.
+4. Praxis peut vous demander qui vous êtes, car votre signature va sur le papier. Avec votre téléphone, utilisez votre
+   empreinte ou votre visage. Sans lui, appuyez sur **Use My Password** (« Utiliser mon mot de passe »), tapez votre mot de
+   passe et appuyez sur **Confirm** (« Confirmer »). On ne vous le redemande pas pendant cinq minutes.
+
+Si vous l'avez ouverte depuis **Approvals** (« Approbations »), la demande suivante qui vous attend s'ouvre toute seule. Fermez
+la fenêtre quand vous avez terminé.
 
 Une demande approuvée n'achète rien toute seule : un acheteur en fait une commande, et cette commande est approuvée à son
 tour.
@@ -177,20 +189,22 @@ voir [Fournisseurs](#mdp-suppliers).
    client, puis choisissez le dossier. Choisissez **Overhead** (« Frais généraux ») pour votre propre entreprise, par exemple
    du papier de bureau.
 5. Saisissez **Delivery Date** (« Date de livraison ») et **Delivery Location** (« Lieu de livraison ») : quand et où le
-   fournisseur doit apporter les marchandises.
+   fournisseur doit apporter les marchandises. Si le lieu n'est pas trouvé, choisissez la ligne qui garde le texte tapé.
 6. Sous **Items** (« Articles »), vérifiez chaque quantité, et tapez le prix que le fournisseur vous a donné, hors taxe.
    Pour n'acheter qu'une partie maintenant, baissez la quantité : le reste demeure sur la demande.
-7. Regardez le total. La TVA vient de chaque article.
-8. Appuyez sur **Create Order** (« Créer le bon de commande »). Sa page s'ouvre, marquée **Draft**. Personne n'a encore
+7. Appuyez sur **Create Order** (« Créer le bon de commande »). Sa page s'ouvre, marquée **Draft**. Personne n'a encore
    été sollicité.
+8. Regardez **Total Before Tax** (« Total HT »), **VAT** (« TVA ») et **Total With Tax** (« Total TTC »). Praxis calcule la TVA
+   d'après chaque article.
 
 Les champs que vous pouvez laisser tels quels :
 
 | Champ | À quoi il sert |
 |---|---|
+| **Currency** (« Devise ») | La monnaie des prix. C'est le franc, sauf si vous la changez |
 | **Payment Means** (« Moyen de paiement ») | Comment le fournisseur veut être payé |
 | **Payment Days** (« Délai de paiement (jours) ») | Combien de jours vous avez pour payer après la facture |
-| **WHT % (Air)** (« Retenue AIR (%) ») | L'impôt que votre entreprise retient sur le fournisseur et verse à l'État. Demandez aux Finances avant de le modifier |
+| **WHT % (Air)** (« Retenue AIR (%) ») | L'impôt que votre entreprise retient sur le fournisseur et verse à l'État. Le 5 en gris n'est qu'un exemple : tant que le champ est vide, rien n'est retenu. Demandez aux Finances ce qu'il faut saisir |
 | **Bank** (« Banque »), **Account Number** (« Numéro de compte »), **Account Name** (« Nom du compte ») | Le compte du fournisseur |
 | **Advance Paid** (« Avance versée ») | Ce que le fournisseur a déjà reçu |
 | **Terms** (« Conditions »), **Remarks** (« Remarques ») | Des mots imprimés sur la commande, que le fournisseur lit |
@@ -204,8 +218,8 @@ Les champs que vous pouvez laisser tels quels :
 2. Appuyez sur **This order has no purchase request** (« Ce bon de commande n'a pas de demande d'achat »).
 3. Sous **Why There Is No Request** (« Pourquoi il n'y a pas de demande »), choisissez le motif. Avec **Another reason**
    (« Autre motif »), écrivez-le. L'approbateur le lit.
-4. Appuyez sur **Add Item** (« Ajouter un article ») pour chaque chose à acheter, et choisissez-la. Saisissez sa quantité
-   et son prix.
+4. Sur la première ligne, choisissez ce que vous achetez, et saisissez la quantité et le prix. Appuyez sur **Add Item**
+   (« Ajouter un article ») pour une autre ligne.
 5. Remplissez le reste, comme pour toute commande
    ([Faire une commande à partir d'une demande](#pr-order-new)), et appuyez sur **Create Order**.
 
@@ -216,11 +230,21 @@ Les champs que vous pouvez laisser tels quels :
 1. Sur la commande, vérifiez le fournisseur, les quantités et le total. Appuyez sur le crayon pour corriger une erreur.
 2. Appuyez sur **Issue the Order** (« Émettre le bon de commande »). Quand la commande n'a pas de fournisseur, le bouton est
    **Choose the Supplier** (« Choisir le fournisseur ») : faites-le d'abord.
-3. Vérifiez dans **Company** (« Société ») celle pour laquelle la commande est faite, et appuyez de nouveau sur **Issue the
-   Order**.
+3. Si **Company** (« Société ») s'affiche, vérifiez l'entreprise qui achète, ou choisissez-la quand le champ est vide : le
+   bouton reste gris tant que ce n'est pas fait. Si vous ne savez pas laquelle paie, demandez aux Finances.
+4. Appuyez de nouveau sur **Issue the Order**.
 
 La commande est verrouillée et devient **Issued**. La ligne sous son titre dit de qui elle attend l'approbation. Cette
 personne reçoit une alerte, et vous en recevez une quand elle répond.
+
+### Quand votre commande est refusée {#pr-order-refused needs="MOD-60 edit"}
+
+Vous recevez une alerte, et la commande redevient **Draft** (« Brouillon »).
+
+1. Appuyez sur l'alerte, ou ouvrez [Procurement · Purchase Orders](/procurement/purchase-orders), appuyez sur **Drafts**
+   (« Brouillons ») et ouvrez la commande. Le motif est en haut de sa page.
+2. Appuyez sur le crayon, corrigez la commande, et appuyez sur **Save Changes** (« Enregistrer les modifications »).
+3. Appuyez de nouveau sur **Issue the Order** (« Émettre le bon de commande »). Elle retourne chez l'approbateur.
 
 ### Approuver ou refuser une commande {#pr-order-approve needs="MOD-60 approve"}
 
@@ -246,7 +270,8 @@ Praxis n'envoie rien tout seul au fournisseur. C'est à vous de le faire, une fo
 > fournisseur, chaque quantité, chaque prix, le total, la date de livraison et le lieu.
 
 1. Sur la commande, appuyez sur **View** (« Voir »). Le papier s'ouvre, tel que le fournisseur le lira.
-2. Choisissez **FR** ou **EN** en haut, selon la langue du fournisseur.
+2. Juste au-dessus du papier, à droite, choisissez **FR** ou **EN**, selon la langue du fournisseur. Les mêmes deux lettres
+   dans la barre du haut changent tout Praxis.
 3. Lisez-le en entier. Il doit porter un numéro et une signature. Il ne montre que vos prix pour ce fournisseur.
 4. Appuyez sur **Download** (« Télécharger »). La commande est enregistrée sur votre ordinateur en PDF.
 5. Envoyez ce fichier au fournisseur depuis votre propre boîte e-mail, ou imprimez-le et remettez-le-lui.
@@ -267,7 +292,7 @@ Une commande approuvée est verrouillée. Tant que rien n'est arrivé, vous pouv
 3. Attendez la réponse. La personne qui approuve les commandes trouve la demande dans
    [Procurement · Purchase Orders](/procurement/purchase-orders), sous **Unlock Requests** (« Demandes de
    déverrouillage »).
-4. Une fois qu'elle est d'accord, la commande redevient **Draft** (« Brouillon »). Appuyez sur le crayon, corrigez-la et
+4. Vous recevez une alerte une fois qu'elle est d'accord, et la commande redevient **Draft** (« Brouillon »). Appuyez sur le crayon, corrigez-la et
    enregistrez.
 5. Appuyez de nouveau sur **Issue the Order** (« Émettre le bon de commande »). Elle est approuvée de nouveau et garde son
    numéro.
@@ -287,15 +312,24 @@ Une commande peut être annulée tant que rien n'est arrivé. Cela ne se défait
    quelle.
 3. Si le fournisseur a la commande, prévenez-le vous-même. Praxis ne le fait pas.
 
+Un paiement demandé et pas encore payé est retiré aussi. Si une avance a déjà été payée, dites-le aux Finances : le
+fournisseur doit la rendre.
+
 ### Demander aux Finances de payer {#pr-order-pay needs="MOD-60 edit"}
 
-Le plus souvent, vous ne demandez rien : quand la facture du fournisseur arrive, donnez-la aux Finances, qui
-l'enregistrent dans [Payments · Payables](/payments/payables) et l'y paient.
+Le plus souvent, vous ne demandez rien : quand la facture du fournisseur arrive, donnez-la aux Finances, en main propre ou par
+e-mail. Elles l'enregistrent dans [Payments · Payables](/payments/payables) et l'y paient. Dans une nouvelle entreprise, un
+acheteur peut aussi l'y enregistrer : convenez avec les Finances de qui le fait, pour qu'elle ne soit pas enregistrée deux fois.
+
+Une fois que tout est arrivé, **Request Payment** (« Demander le paiement ») devient le grand bouton de la commande. N'appuyez
+pas dessus si la facture du fournisseur est là ou en chemin.
 
 Demandez un paiement vous-même seulement quand le fournisseur veut de l'argent avant la facture. C'est une avance.
 
-1. Sur la commande, appuyez sur **Request Payment** (« Demander le paiement »).
-2. Regardez **Left to Pay** (« Reste à payer »), et saisissez le **Amount** (« Montant »).
+1. Sur la commande, appuyez sur les trois points, **Purchase order actions** (« Actions sur le bon de commande »), puis sur
+   **Request Payment**.
+2. Regardez **Left to Pay** (« Reste à payer »). **Amount** (« Montant ») est rempli avec tout ce reste : tapez moins pour n'en
+   demander qu'une partie.
 3. Appuyez sur **Request Payment**. **The payment request is sent for approval.** (« La demande de décaissement est
    envoyée pour approbation. ») s'affiche.
 
@@ -317,6 +351,7 @@ clôture toute seule.
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
+| Say why there is no request. (« Dites pourquoi il n'y a pas de demande. ») | **Why There Is No Request** est vide. | Choisissez le motif, ou écrivez-le. |
 | Couldn't load the choices (« Impossible de charger les choix ») | Votre rôle ne voit pas les fournisseurs, ou les dossiers d'opérations. | Demandez à votre administrateur : voir [Vérifier d'abord votre accès](#pr-begin-access). |
 | No approved purchase request with something left to order. (« Aucune demande d'achat approuvée avec quelque chose à commander. ») | Aucune demande n'est prête, ou vous avez tapé un mauvais mot. | Regardez la demande : elle attend peut-être encore son approbation. |
 | Le fournisseur n'est pas dans la liste | Il n'est pas encore dans Praxis, ou il n'est pas actif, vérifié et approuvé. | Demandez aux Finances d'ajouter ou de terminer le fournisseur : voir [Fournisseurs](#mdp-suppliers). |
@@ -360,8 +395,12 @@ Comptez d'abord les marchandises, le papier de livraison du fournisseur à la ma
 6. Vérifiez encore une fois les nombres, puis appuyez sur **Record Receipt** (« Enregistrer la réception »). Un bon
    enregistré ne se modifie plus.
 
-Vous avez terminé quand le bon s'ouvre avec son propre numéro. L'exploitation, la direction, les Finances et le DG reçoivent
-une alerte. S'il reste quelque chose à venir, la commande devient **Partly Received** (« Reçu en partie »). Quand la livraison
+Si vous êtes parti de la commande, vous y restez : elle devient **Partly Received** (« Reçu en partie ») ou **Received**
+(« Reçu »). Le bon, avec son propre numéro, est parmi les cartes de la commande, sous **Goods Received** (« Réceptions ») :
+appuyez dessus pour l'ouvrir. Si vous êtes parti de la liste des réceptions, le bon s'ouvre tout seul. L'exploitation, la
+direction, les Finances et le DG reçoivent une alerte.
+
+S'il reste quelque chose à venir, la commande devient **Partly Received**. Quand la livraison
 suivante arrive, recommencez : **Received Now** ne montre alors que le reste.
 
 Les marchandises comptent tout de suite. Le papier du bon va aussi à son approbateur, le DG dans une nouvelle entreprise. Vous
@@ -371,7 +410,8 @@ n'avez pas à l'attendre.
 
 Si les marchandises restent dans votre bureau, ne faites rien. Sinon :
 
-1. Sur le bon de réception, regardez le bouton à côté du titre.
+1. Ouvrez le bon de réception, depuis la commande ou depuis [Procurement · Goods Received](/procurement/goods-received), et
+   regardez le bouton à côté du titre.
 2. Appuyez sur **Send to the Warehouse** (« Envoyer à l'entrepôt ») quand votre entrepôt les garde. Appuyez de nouveau pour
    confirmer. Cela se fait une seule fois. L'entrepôt les trouve dans [Warehouse · Inbound / GRN](/wms/inbound), à vérifier
    et à ranger.
