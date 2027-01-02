@@ -124,6 +124,19 @@ const CAST = Object.freeze({
     place_of_work: "Douala, Akwa",
     gender: "FEMALE", civility: "MS",
   },
+  // The buyer (Procurement chapter, 02/01/2027): PROCUREMENT is the one shipped role that may make a purchase
+  // request, an order and a goods received note without approving any of them, so the chapter is tested as him.
+  gaston: {
+    full_name: "Gaston Ebongue",
+    job_title: "Procurement Officer",
+    department: "Administration",
+    roles: ["PROCUREMENT"],
+    reports_to: "patrick",
+    hired_on: "2022-05-16",
+    mobile: "+237 677 24 86 09",
+    place_of_work: "Douala, Akwa",
+    gender: "MALE", civility: "MR",
+  },
 });
 
 /** An email as the ground makes it: nadege.tchouameni@smartls.test (accents dropped). */

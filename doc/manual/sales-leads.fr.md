@@ -9,6 +9,66 @@ enregistrer la demande, la faire chiffrer par les opérations, chiffrer et envoy
 l'affaire est gagnée. Les commerciaux y travaillent chaque jour ; les opérations ne voient que les prix qu'on
 leur demande, dans **Costing Requests** (« Demandes de chiffrage »).
 
+## Par où commencer aux ventes {#sales-begin}
+
+Un commercial amène des sociétés, trouve ce que chacune veut faire transporter, obtient un prix et rapporte le oui du
+client. Praxis garde tout cela sur une page par société.
+
+### Les mots que vous rencontrerez {#sales-begin-words}
+
+| Mot | Ce que cela signifie |
+|---|---|
+| Prospect, *lead* en anglais | Une société qui peut acheter chez vous. Leur liste est **Leads** (« Prospects ») |
+| **Prospect** | Une société qui n'a pas encore acheté. Elle devient **Client** quand elle dit oui pour la première fois |
+| Demande | Ce que la société veut faire transporter : quelles marchandises, d'où, jusqu'où |
+| Chiffrage | Ce que le travail coûtera à votre propre entreprise. Les opérations le préparent |
+| Devis | Le papier qui donne votre prix au client |
+| Marge | Le prix moins le coût : ce que gagne votre entreprise |
+| **Next Step** (« Prochaine étape ») | Ce que quelqu'un doit faire ensuite pour la société, avec une date |
+| Incoterm | Le terme de commerce qui dit qui paie quelle partie du transport, par exemple FOB ou CIF. Demandez au client lequel est sur son contrat |
+| HT et TTC | Le prix avant la TVA, et le prix avec la TVA |
+
+### Ce que vous faites chaque jour {#sales-begin-day}
+
+1. Ouvrez [Sales & CRM · Leads](/sales/leads). Appuyez sur **Overdue** (« En retard »), puis sur **Due Today** (« Pour
+   aujourd'hui »). Ouvrez chaque société et faites sa **Next Step** ([Faire la prochaine étape](#sales-lead-step)).
+2. Appuyez sur **All** (« Tous »). Une société marquée **No Owner Yet** (« Pas encore de responsable ») n'est à
+   personne : [prenez-la](#sales-leads-take).
+3. Ouvrez [Demandes de contact](/sales/enquiries) et répondez aux nouveaux messages
+   ([Répondre à un message](#sw-enquiry-reply)).
+4. Ouvrez [Sales & CRM · Quotations](/sales/quotations) et appuyez sur **Draft** (« Brouillon »). Un devis qui y porte un
+   numéro est approuvé et attend que vous l'envoyiez. Un devis sans numéro n'est pas encore approuvé.
+5. Appuyez sur **Sent** (« Envoyé »). Appelez les clients qui n'ont pas répondu, en commençant par la date **Valid Until**
+   (« Valable jusqu'au ») la plus proche.
+
+Appuyez sur la cloche en haut de l'écran pour lire vos alertes. Vous en recevez une quand un chiffrage est prêt, quand un
+devis est approuvé ou refusé, et quand un client répond.
+
+### Du premier appel au oui du client {#sales-begin-path}
+
+| Étape | Qui la fait | Où |
+|---|---|---|
+| 1. Noter la société | Les ventes | [Saisir un prospect](#sales-leads-capture) |
+| 2. Noter ce qu'elle veut faire transporter | Les ventes | [Enregistrer une demande](#sales-lead-request) |
+| 3. Demander ses documents | Les ventes | [Demander des documents](#sales-lead-documents) |
+| 4. Demander ce que coûte le travail | Les ventes | [Demander un chiffrage](#sales-lead-costing) |
+| 5. Calculer le coût | Les opérations | [Chiffrer une demande](#sales-costing-price) |
+| 6. Approuver le coût | Le DG dans une nouvelle entreprise | [Control · Approvals](/control/approvals) |
+| 7. Faire le devis et fixer le prix | Les ventes | [Créer le devis](#sales-lead-quote) |
+| 8. Approuver le devis | Le DG dans une nouvelle entreprise | [Control · Approvals](/control/approvals) |
+| 9. L'envoyer | Les ventes | [Envoyer le devis](#sales-quotations-send) |
+| 10. Dire oui ou non | Le client, en ligne | [Ce que voit le client](#sales-quotations-client) |
+| 11. Faire le travail | Les opérations, sur le dossier qui s'ouvre tout seul | [Operations · Files](/operations/files) |
+
+### Qui voit les coûts et les marges {#sales-begin-money}
+
+- Le client ne voit que vos prix. Aucun coût, aucune marge et aucune note du chiffrage n'est sur le devis, son PDF, son
+  e-mail ou sa page web.
+- Toute personne qui peut ouvrir un devis y voit le coût et la marge. Dans une nouvelle entreprise : les ventes, la
+  direction, les Finances, le DG et le super administrateur.
+- L'onglet **Margins** (« Marges »), ainsi que le coût et la marge dans la liste des devis, sont pour les rôles qui voient
+  les marges. Dans une nouvelle entreprise, les ventes ne les voient pas.
+
 ## Prospects {#sales-leads screen=/sales/leads}
 
 Le pipeline ouvert : chaque prospect, et chaque client avec une affaire en cours. Un client sans rien en
@@ -62,11 +122,20 @@ Une demande d'une société qui a déjà un responsable va à ce responsable seu
 ### Saisir un prospect {#sales-leads-capture needs="MOD-20 create"}
 
 1. Ouvrez [Sales & CRM · Leads](/sales/leads).
-2. Appuyez sur **Capture Lead** (« Saisir un prospect »).
-3. Saisissez la société, la personne à qui vous avez parlé et comment la joindre, puis enregistrez. La fiche
-   de la société s'ouvre, prête pour sa première demande.
+2. Tapez d'abord le nom de la société dans **Search companies** (« Rechercher une société ») : elle y est peut-être déjà.
+3. Appuyez sur **Capture Lead** (« Saisir un prospect »).
+4. Saisissez **Company or Person** (« Société ou personne ») et **Phone or Email** (« Téléphone ou e-mail »). Dans **What Do
+   They Need?** (« De quoi ont-ils besoin ? »), choisissez le service si vous le connaissez.
+5. Dans **Next Step** (« Prochaine étape »), écrivez ce que vous ferez ensuite, par exemple *Rappeler*, et choisissez le jour
+   sous **Due** (« Échéance »).
+6. Appuyez sur **More Details** (« Plus de détails ») pour ajouter **Contact Person** (« Personne à contacter »),
+   **Address** (« Adresse ») et le reste. Vous pouvez aussi les ajouter plus tard.
+7. Appuyez sur **Capture Lead** en bas. La fiche de la société s'ouvre. Elle est à vous, et rien n'est envoyé à la société.
 
-#### Messages You May See
+Si **Already here** (« Déjà enregistrée ») s'affiche, Praxis connaît cette société. Appuyez sur **Open It** (« L'ouvrir ») et
+travaillez sur celle-là.
+
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -106,13 +175,29 @@ Les six onglets :
 | **Signatories** (« Signataires ») | Les personnes qui peuvent accepter un devis ou signer un document pour la société. |
 | **Details** (« Détails ») | Le contact, l'adresse et le responsable de la société. |
 
+### Faire la prochaine étape {#sales-lead-step needs="MOD-20 edit"}
+
+Chaque société ouverte devrait avoir une **Next Step** (« Prochaine étape »), pour que personne ne soit oublié. Elle est en haut
+de sa fiche, et aussi dans vos [tâches](#ws-tasks).
+
+1. Faites ce qu'elle dit : appeler, écrire, rendre visite.
+2. Appuyez sur **Done** (« Terminé »). Choisissez ce qui s'est passé, par exemple **Call** (« Appel »), et écrivez-le en une
+   ligne.
+3. Sous **What's Next?** (« Et ensuite ? »), écrivez la prochaine chose à faire et sa date. Appuyez sur **Save**
+   (« Enregistrer »).
+
+Pour la reporter à un autre jour, appuyez sur **Change** (« Modifier »). Quand il n'y en a pas, appuyez sur **Set Next Step**
+(« Définir la prochaine étape »).
+
 ### Écrire à la société {#sales-lead-email needs="MOD-72 create"}
+
+Un e-mail envoyé sort de votre entreprise et ne peut pas être repris. Relisez-le d'abord, et vérifiez l'adresse.
 
 1. Ouvrez la fiche de la société.
 2. Appuyez sur l'enveloppe à côté du bouton principal, ou sur l'adresse e-mail de la société.
 3. L'objet commence par le numéro de la demande ouverte la plus récente de la société. Écrivez la suite, ou
    changez-le.
-4. Rédigez et envoyez. L'e-mail et la réponse sont gardés dans les onglets **Emails** (« E-mails ») et
+4. Rédigez, puis appuyez sur **Send** (« Envoyer »). L'e-mail et la réponse sont gardés dans les onglets **Emails** (« E-mails ») et
    **Activity** (« Activité ») de la société.
 
 ### Lire les e-mails de la société {#sales-lead-emails needs="MOD-20 view"}
@@ -153,13 +238,15 @@ Demandez à la société, en un seul e-mail, les documents dont sa fiche client 
 4. Choisissez la **Language** (« Langue ») de l'e-mail : celle de la société est choisie pour vous. Elle
    n'est pas demandée quand votre entreprise écrit à ses clients dans une seule langue
    ([Document Templates](#set-templates)).
-5. Appuyez sur **Write Email** (« Rédiger un e-mail »). L'e-mail s'ouvre avec la liste. Relisez-le et
-   envoyez-le.
+5. Appuyez sur **Write Email** (« Rédiger un e-mail »). L'e-mail s'ouvre avec la liste. Rien n'est encore
+   parti.
+6. Vérifiez l'adresse, la salutation et la liste, puis appuyez sur **Send** (« Envoyer »). La société le reçoit tout de
+   suite.
 
 Quand la société répond, ses pièces jointes attendent sur la demande : voir
 [Classer la pièce jointe d'une réponse](#sales-lead-file-mail).
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -195,6 +282,10 @@ aéroports. Saisissez un nom, une ville, un pays ou un code, par exemple CMDLA, 
 la liste. S'il n'y figure pas, appuyez sur la ligne qui garde vos mots, **confirm it later** (« confirmer
 plus tard ») : la demande est enregistrée avec ce que vous avez saisi. Tant qu'aucun service n'est choisi,
 la liste propose les ports et les aéroports ensemble.
+
+Pour ajouter un document remis par le client, ouvrez la demande dans l'onglet **Requests** (« Demandes ») et appuyez sur
+**Attach a Document** (« Joindre un document ») : un PDF ou une image, 10 Mo au plus. Pour corriger la demande, appuyez-y sur
+**Edit** (« Modifier »).
 
 ### Confirmer un port {#sales-lead-ports needs="MOD-20 edit"}
 
@@ -270,7 +361,7 @@ La ligne indique ensuite quand la relance a servi et par qui. Une seule relance 
 heures pour une demande, qui que ce soit qui l'envoie : **Remind** attend jusque-là. Le bouton disparaît
 quand le chiffrage est prêt ou retiré.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -314,6 +405,20 @@ activité reçoivent une notification avec vos mots. Pour joindre un autre coll�
 choisissez son nom : il reçoit aussi un e-mail. Il en va de même pour les notes d'une réunion, qui préviennent
 la personne qui l'a organisée et les collègues invités.
 
+### Planifier une réunion {#sales-lead-meeting needs="MOD-21 create"}
+
+1. Ouvrez la fiche de la société, appuyez sur **Company Actions** (« Actions sur la société »), puis sur **Schedule Meeting**
+   (« Planifier une réunion »).
+2. Vérifiez **Subject** (« Objet »), choisissez **When** (« Date ») et **Duration** (« Durée »), et saisissez **Location**
+   (« Localisation »).
+3. Sous **Attendees** (« Participants »), ajoutez les collègues qui viennent avec vous. La société elle-même n'est pas
+   invitée : appelez-la ou écrivez-lui.
+4. Appuyez sur **Schedule Meeting**. La réunion est dans l'onglet **Activity** (« Activité ») de la société.
+
+Après la réunion, ouvrez-la à cet endroit. Écrivez ce qui s'est dit sous **Notes and Minutes** (« Notes et compte rendu »), et
+appuyez sur **Add Note** (« Ajouter une note »). **Client Discovery** (« Découverte client ») contient une liste de questions à
+poser à un nouveau client, chacune avec la place pour la réponse.
+
 ### Quand un client refuse {#sales-lead-refused needs="MOD-20 edit"}
 
 Un client peut refuser un devis en ligne. Une personne qui peut approuver les devis peut aussi le noter pour
@@ -324,7 +429,9 @@ lui, avec **Record Decline** (« Enregistrer le refus ») sur le devis. Dans les
 - La demande reste à **Quoted** (« Chiffrée »), car un prix refusé est souvent le début du suivant.
 
 Envoyez un nouveau devis pour la demande, et la prochaine étape redevient la relance du devis. Quand
-l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi. Si la
+l'affaire est vraiment terminée, ouvrez la demande dans l'onglet **Requests** (« Demandes »), choisissez **Lost** (« Perdu »),
+dites pourquoi, et appuyez sur **Mark Lost** (« Marquer perdue »). Une demande perdue ne se rouvre pas : pour recommencer,
+enregistrez-en une nouvelle. Si la
 prochaine étape de la société portait sur cette demande, elle disparaît aussi : la suivante est de
 traiter une autre demande ouverte ou, pour un prospect qui n'a plus rien d'ouvert, de décider de la suite.
 
@@ -362,7 +469,7 @@ Quand la demande d'un prospect est gagnée, le bouton principal indique **Make C
    **Archived** (« Archivé »).
 2. {needs="MOD-20 edit"} Pour la faire revenir, ouvrez-la et appuyez sur **Reopen** (« Rouvrir »).
 
-#### Related
+#### Voir aussi
 
 - [Devis](#sales-quotations)
 - [Marges](#sales-margins)
@@ -459,8 +566,8 @@ n'apparaît pas quand les devis de votre entreprise sont dans une seule langue (
 ### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
 
 Chaque devis est approuvé avant de partir chez le client, par la chaîne **Quotation** (« Devis ») dans
-[Approvals](/control/approvals) (« Approbations »). Il va d'abord au directeur général ; changez l'approbateur sous
-**Approvals**, **Chains** (« Chaînes »).
+[Approvals](/control/approvals) (« Approbations »). Dans une nouvelle entreprise, c'est le DG qui
+l'approuve. Un administrateur peut choisir quelqu'un d'autre dans [Circuits d'approbation](#ctl-chains).
 
 1. Appuyez sur **Send for Approval** (« Envoyer pour approbation »), puis confirmez. Le devis indique
    **Awaiting Approval** (« En attente d'approbation ») et il est verrouillé. Une ligne dit de qui il attend
@@ -482,6 +589,10 @@ Une modification enregistrée après l'approbation retire l'approbation et la si
 l'enregistrement, et le devis est renvoyé pour approbation. Il garde son numéro.
 
 ### Envoyer le devis {#sales-quotations-send needs="MOD-27 edit"}
+
+> **Important:** Un devis que le client a reçu ne peut pas être repris. Avant d'appuyer sur **Send** (« Envoyer »), ouvrez l'onglet
+> **Preview** (« Aperçu ») et vérifiez le nom de la société, la marchandise et l'itinéraire, chaque prix, le total, la TVA et le
+> dernier jour de validité. C'est exactement ce que reçoit le client.
 
 1. Appuyez sur **Send** (« Envoyer »).
 2. Choisissez **From** (« De ») quand vous pouvez envoyer depuis plusieurs boîtes aux lettres. Pour répondre dans
@@ -506,6 +617,19 @@ lien »), celui déjà envoyé ne marche plus.
 Pour modifier un devis que le client a reçu, appuyez sur le cadenas ouvert, **Revise** (« Réviser »). Une copie
 s'ouvre comme version suivante, à faire approuver de nouveau. Le client garde la première jusqu'à ce que vous
 envoyiez la nouvelle.
+
+### Ce que voit le client {#sales-quotations-client}
+
+L'e-mail du client a un bouton, **View and Answer** (« Consulter et répondre »). Il ouvre une page web avec le devis, son total
+et son dernier jour de validité. Le client n'a pas besoin de compte. Il ne voit ni coût ni marge.
+
+- Pour accepter, il appuie sur **Accept** (« Accepter »). Praxis envoie un code par e-mail à la personne qui peut signer ; elle
+  le saisit et signe. Elle peut ensuite vous dire quand la marchandise est prête et qui appeler.
+- Pour refuser, il appuie sur **Decline** (« Refuser ») et choisit une raison.
+
+Dans les deux cas, vous recevez une alerte, et le devis devient **Accepted** (« Accepté ») ou **Declined** (« Refusé »). Après son
+dernier jour de validité, la page dit que le devis n'est plus valable : appuyez sur **Revise** (« Réviser ») pour en faire un
+nouveau.
 
 ### Enregistrer la réponse du client {#sales-quotations-answer needs="MOD-27 approve"}
 
@@ -548,8 +672,10 @@ autre motif.
 3. Appuyez sur **Save and Open the Pro Forma** (« Enregistrer et ouvrir la pro forma »). Vérifiez la page, puis
    envoyez-la depuis là.
 
-La facture pro forma ne comptabilise rien. Pour demander une vraie facture d'acompte, appuyez sur
-**Ask for a Deposit** (« Demander un acompte ») derrière les trois points, si votre rôle le permet.
+La facture pro forma part chez le client : vérifiez le montant à payer maintenant avant d'appuyer sur **Send** (« Envoyer »). Ce
+n'est pas une facture, et elle ne change rien dans la comptabilité. Pour demander une vraie facture d'acompte, appuyez sur
+**Ask for a Deposit** (« Demander un acompte ») derrière les trois points, si votre rôle le permet. **Create Invoice
+Draft** (« Créer un brouillon de facture »), au même endroit, commence la facture pour les Finances.
 
 ### Conditions standard {#sales-quotations-terms needs="MOD-27 approve"}
 
@@ -558,7 +684,7 @@ La facture pro forma ne comptabilise rien. Pour demander une vraie facture d'aco
 2. Saisissez les conditions en anglais et en français, puis enregistrez. Chaque nouveau devis reprend les
    conditions de sa langue. Un devis déjà créé garde les siennes.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -669,7 +795,7 @@ Un chiffrage approuvé est verrouillé. Pour le modifier, appuyez sur le cadenas
 (« Demander le déverrouillage »), et dites pourquoi. Une fois qu'il est modifié et approuvé de nouveau, les
 ventes sont averties de vérifier le devis qui en est tiré.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|

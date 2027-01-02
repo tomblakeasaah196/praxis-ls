@@ -43,7 +43,7 @@ const DEPARTMENTS = Object.freeze([
 /** Where each colleague sits. The sample companies' own people are placed by the department on their record. */
 const SEATS = Object.freeze({
   patrick: "MGT", nadege: "OPS", brice: "OPS-IMP", carine: "OPS-EXP", serge: "FIN", lydie: "FIN",
-  arlette: "SAL", josiane: "ADM", clarisse: "HR",
+  arlette: "SAL", josiane: "ADM", clarisse: "HR", gaston: "ADM",
 });
 const SEAT_BY_TEXT = Object.freeze({
   Management: "MGT", Operations: "OPS", Finance: "FIN", Sales: "SAL", Fleet: "OPS-FLT", Warehouse: "OPS-WHS", HR: "HR",
