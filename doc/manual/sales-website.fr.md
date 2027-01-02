@@ -165,7 +165,7 @@ ou [ajoutez une tâche](#ws-tasks) pour vous.
 
 ## Réalisations {#sw-stories screen=/sales/success-stories}
 
-Une réalisation raconte au public comment vous avez bien fait un travail. Elle s'écrit à partir d'un dossier
+Une réalisation, ou étude de cas, raconte au public comment vous avez bien fait un travail. Elle s'écrit à partir d'un dossier
 d'opérations terminé. Un commercial l'écrit en brouillon, un membre de la direction la valide, puis la publie.
 
 | État | Qui la voit | Ce qu'on peut faire |

@@ -155,7 +155,7 @@ and press **Reopen** again: it becomes **Read**. Its task does not come back, so
 
 ## Success Stories {#sw-stories screen=/sales/success-stories}
 
-A success story tells the public how you did one job well. It is written from an operations file that is finished.
+A success story, or case study, tells the public how you did one job well. It is written from an operations file that is finished.
 A salesperson writes it as a draft, a manager signs it off, and then the manager publishes it.
 
 | State | Who sees it | What can be done |
