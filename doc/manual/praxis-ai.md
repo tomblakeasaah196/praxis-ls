@@ -29,7 +29,7 @@ it. It starts a new conversation each time you open it. Your past conversations 
 
 | Part | What it shows |
 |---|---|
-| **Viewing** | The screen you are on. It is sent with your question, so "this" and "these" mean what you are looking at. Press the cross beside it to ask without it |
+| **Viewing** | The screen you are on. It is sent with your question, so "this" and "these" mean what you are looking at. The [Control Tower](#ct-overview) is called Dashboard here. Press the cross beside it to ask without it |
 | The suggestions | Questions people often ask on this kind of screen. Press one to ask it |
 | **Ask Praxis anything…** | Where you type your question |
 | The Space and the answer mode | The area Praxis looks in first, here **Billing**, and **Ask**, **Draft**, **Analyse** or **Act**: see [Choose What Praxis Does](#ai-modes). On a phone the mode is one button: press it to change |
@@ -40,7 +40,8 @@ On a computer, drag the left edge of the panel to make it wider.
 
 ### Open the Panel {#ai-drawer-open}
 
-1. On a computer, press **Praxis AI** in the bar on the left of the screen.
+1. On a computer, press **Praxis AI** in the bar on the left of the screen. The bar shows pictures without words: point
+   at one to read its name.
    On a phone, press **Quick actions**, the round button above the bar, then **Praxis AI**.
 2. You can also press `Ctrl` `K` (`⌘` `K` on a Mac) and type your question. When what you type is a
    question, **Ask Praxis AI about** it comes first in the list: press `Enter`, and the panel opens
@@ -121,7 +122,7 @@ Praxis does not need the right mode to answer, but the right one gives the answe
 
 ### Read an Answer {#ai-read-answer}
 
-An answer that rests on figures opens on its **Overview**: the written answer, a row of headline
+Every answer says where its figures come from, so that you can check them. An answer that rests on figures opens on its **Overview**: the written answer, a row of headline
 figures, a chart, and buttons to open the screens it read. Its **Table** page has the rows behind it.
 
 ![An answer's Overview](shot:ai-answer)
@@ -154,6 +155,8 @@ answer appear when you point at the answer.
 [Watch: reading an answer](video:pa2-the-praxis-ai-page@01:08)
 
 ### Manage Your Conversations {#ai-manage}
+
+Rename a chat with the assistant, keep it at the top of the list, put it away, or delete it.
 
 1. On a computer, open the [Praxis AI](/ai) page, point at a conversation in the list and press the three dots at
    the end of its line.
@@ -199,7 +202,8 @@ brings it back, and so do **Open in canvas** and **Open the tables** under an an
    right. If **Table** is showing instead, press **Canvas**. The panel you open beside another screen has no Canvas:
    press **Open full page** in it first.
    ![A draft in the Canvas](shot:ai-canvas)
-3. Read it. To change it, ask in the conversation: `Make it shorter`, or `Write it in French`.
+3. Read it. You cannot type in the draft itself. To change it, ask in the conversation: `Make it shorter`, or
+   `Write it in French`. To change one word, you can also download it as **Word** and change it there.
 4. Press **Copy** to paste it into an email, or press **Download** and choose **Word** or **PDF**.
    Either way it is a report in your company's look: your letterhead, a title, a reference number,
    the date, who it was prepared for and by, and page numbers. When the answer showed records, they
@@ -232,9 +236,23 @@ makes the change itself: it fills in a card for you to check, and nothing is sav
    When you leave a field, the card checks it. A value that will not be accepted is marked in red
    under its field, the card says **Fix the marked fields**, and **Confirm** stays off until it is
    right. If Praxis filled in a value that will not be accepted, the card marks it as soon as it opens.
+   The card does not warn you about a day that has passed: read the dates twice.
 4. If the card has lines, such as an invoice's, press **Add a Line** for one more.
-5. Press **Confirm**. The card goes away, a green line says the change is done, and Praxis tells you what it did.
+5. Press **Confirm**. The card goes away, a line with a tick says the change is done, and Praxis tells you what it did.
    When your request has a next step, another card follows: nothing in it is saved until you confirm it too.
+
+The card shows every field the change can have, and only those marked as required must be filled. For a task, leave these
+empty unless you need them:
+
+| Field | What it is |
+|---|---|
+| Dossier | The operations file the task is about |
+| Entity Type, Entity | The kind of record the task is about, such as an invoice, and the record itself |
+| Milestone Instance | The stage of the operations file it belongs to |
+| Parent Task | The bigger task this one is a part of |
+| Is Personal | Ticked, the task is for you alone |
+| Remind At | The day and time of the reminder |
+| Reminder Minutes | Or how many minutes before the task is due |
 
 For a meeting, **Repeats** offers the same choices as the calendar. If the place is already booked
 at that time, the card says so: press **Book it anyway** to keep both, or change the time or place

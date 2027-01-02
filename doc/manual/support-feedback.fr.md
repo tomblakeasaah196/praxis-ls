@@ -17,11 +17,12 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
 
 ## Signaler un problème {#sf-report}
 
-**Report a Problem** (« Signaler un problème ») se trouve sur chaque écran :
+Quand une page ne marche pas, ou quand vous avez une idée ou une question pour ceux qui font Praxis, dites-le leur depuis
+l'écran où vous êtes. **Report a Problem** (« Signaler un problème ») se trouve sur chaque écran :
 
 | Où | Comment |
 |---|---|
-| Le rail, à gauche | Appuyez sur **Report a Problem** |
+| Le rail, à gauche | Vers le bas, appuyez sur **Report a Problem**. Le rail montre des images sans mots : pointez-en une pour lire son nom |
 | Le menu de votre compte | Appuyez sur votre nom en haut à droite, puis sur **Report a Problem** |
 | L'aide | Appuyez sur **Report a Problem** en bas de l'aide, ou en haut du [Help Center](/help) |
 | Sur un téléphone | Appuyez sur votre photo en haut à droite, puis sur **Report a Problem**. L'aide, sous **Quick actions** (« Actions rapides »), se termine aussi par ce bouton |
@@ -61,7 +62,8 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
    copiez une image de votre écran et appuyez sur le bouton presse-papiers sous le cadre, **Paste an image**
    (« Coller une image »), puis sur `Ctrl+V` quand il affiche **Press Ctrl+V now** (« Appuyez sur Ctrl+V
    maintenant »). Jusqu'à 5 images, de 10 Mo chacune. Chacune affiche son pourcentage, puis **Upload
-   complete** (« Envoi terminé »).
+   complete** (« Envoi terminé »). Une image refusée reste dans la liste avec la raison : appuyez sur **Remove**
+   (« Retirer ») à côté.
 6. Appuyez sur **Send to Praxis** (« Envoyer à Praxis »). **Ticket sent. Praxis answers in the ticket and in your notifications.**
    (« Ticket envoyé. Praxis répond dans le ticket et dans vos notifications. ») s'affiche quelques secondes.
    Appuyez sur **Open** (« Ouvrir ») dans ce message pour aller directement à votre ticket.
@@ -112,7 +114,8 @@ afficher tous. **Search tickets** (« Rechercher un ticket ») trouve un ticket 
 son type ou la personne qui l'a ouvert. La liste affiche 25 tickets à la fois : appuyez sur **Next**
 (« Suivant ») et sur **Previous** (« Précédent ») en dessous pour voir les autres.
 
-Les tickets sont les vrais tickets de votre entreprise, dans LIVE comme dans TEST.
+Un ticket envoyé depuis TEST part à l'équipe Praxis comme un ticket envoyé depuis LIVE, quoi que dise la ligne en haut de
+TEST : les deux sont dans cette même liste.
 
 [Vidéo : les tickets de votre entreprise](video:mt2-support@01:28)
 
@@ -143,12 +146,12 @@ bouton qui ouvre le ticket. Le début du travail ne l'est pas. Pour ne plus rece
    ![Un ticket et ses réponses](shot:sf-thread)
 2. Lisez-le depuis le haut : le ticket tel qu'il a été envoyé, puis chaque réponse, de la plus ancienne à la
    plus récente. Chaque message indique son auteur : **Praxis Team** (« Équipe Praxis »), **You** (« Vous »)
-   ou le nom du collègue, avec le jour et l'heure.
+   ou le nom du collègue. Chaque réponse porte son jour et son heure.
 3. Appuyez sur une capture d'écran pour la voir en taille réelle.
 4. Pour répondre, saisissez votre texte dans **Reply** (« Votre réponse »). Ajoutez des images sous **Screenshots
    (optional)** (« Captures d'écran (facultatif) ») comme pour un nouveau ticket.
-5. Appuyez sur **Send Reply** (« Envoyer la réponse »). Votre réponse est ajoutée au ticket et l'équipe Praxis
-   la voit. Le bouton reste grisé tant que vous n'avez rien saisi, même si vous avez ajouté une capture d'écran.
+5. Appuyez sur **Send Reply** (« Envoyer la réponse »). Votre réponse s'affiche à la fin du ticket : c'est ainsi
+   que vous savez qu'elle est partie, et l'équipe Praxis la voit. Le bouton reste grisé tant que vous n'avez rien saisi, même si vous avez ajouté une capture d'écran.
 
 Une réponse à un ticket **Resolved** (« Résolu ») ou **Declined** (« Refusé ») le rouvre : il revient à **New**
 (« Nouveau »). Répondez donc quand le problème est toujours là, et envoyez un nouveau ticket pour un autre problème.
@@ -169,7 +172,7 @@ deux secondes et lui indique ce qu'elle doit améliorer.
 2. **Rate This Resolution** (« Noter la résolution ») s'ouvre avec cinq étoiles déjà choisies. Appuyez sur l'étoile voulue, de une à cinq.
    ![Noter la résolution](shot:sf-rate)
 3. Appuyez sur **Submit Rating** (« Envoyer la note »). Le ticket s'affiche à nouveau, et les
-   étoiles sont dans **Rating** (« Note ») dans la liste.
+   étoiles sont dans **Rating** (« Note ») dans la liste : c'est ainsi que vous savez que c'est fait.
 
 Un ticket est noté une seule fois, par une seule personne de votre entreprise, et la note ne peut plus être modifiée.
 

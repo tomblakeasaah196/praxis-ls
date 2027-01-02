@@ -48,6 +48,9 @@ Sur un téléphone, le haut de l'écran est le même, et les filtres se replient
 Les filtres décident quels dossiers d'opérations la carte et **Live Shipments** (« Expéditions en cours »)
 affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujours tous les dossiers actifs.
 
+Il n'y a pas de filtre pour un seul client. Pour ne voir que les marchandises d'un client, appuyez en haut sur
+**Operations Files** (« Dossiers d'opérations ») et tapez le nom du client dans le champ de recherche de cette liste.
+
 ![Les filtres](shot:ct-filters)
 
 | Filtre | Ce qu'il fait |
@@ -56,7 +59,7 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 | **Territory** (« Territoire ») | Un code de pays, par exemple `CM` |
 | **Service Type** (« Type de service ») | L'un des types de service de votre entreprise, ou **All Service Types** (« Tous les types de service ») |
 | **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« Du ») et **To** (« Au »). Ce filtre ne change rien tant qu'aucun des deux n'a de date : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
-| **From** et **To** | La période, le jour en premier, par exemple `01/12/2026` |
+| **From** et **To** | La période, le jour en premier, par exemple `01/12/2026`. **From** est le jour le plus ancien : dans l'autre sens, aucun dossier n'est trouvé et rien ne vous prévient |
 | **Layer** (« Situation ») | **Everything** (« Tout »), **On the Move** (« En mouvement ») (les dossiers qui ont un trajet à tracer) ou **At a Facility** (« Sur site ») (un travail fait en un seul lieu) |
 | **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu manque ou n'est pas encore vérifié |
 | **Completion** (« Avancement ») | **Open Only** (« Ouverts uniquement »), ou **Include Completed** (« Inclure les terminés ») pour faire revenir les dossiers terminés |
@@ -116,11 +119,17 @@ chaque arrêt, l'étape où il en est et son échéance, ainsi qu'une barre des 
 1. Appuyez sur un dossier dans **Live Shipments** (« Expéditions en cours »), ou sur sa ligne sur la carte.
    La carte zoome sur lui et les autres lignes s'estompent. **1 selected** (« 1 sélectionné ») s'affiche sous le titre de la
    carte.
-2. Son itinéraire s'affiche à la place de la liste : chaque tronçon, d'où à où, avec ses dates, son
-   transporteur et ses notes. ![L'itinéraire d'un dossier](shot:ct-itinerary)
-3. Pour voir le dossier complet, appuyez sur **Open the operations file** (« Ouvrir le dossier d'opérations »).
+2. Son itinéraire s'affiche à la place de la liste. Sous la référence, vous lisez l'étape où en est le dossier et son
+   échéance. Vient ensuite chaque tronçon, d'où à où, avec ses dates, son transporteur et ses notes quand le dossier en
+   a. ![L'itinéraire d'un dossier](shot:ct-itinerary)
+3. Pour voir la suite, appuyez sur **Open the operations file** (« Ouvrir le dossier d'opérations »), puis sur son
+   onglet **Milestones** (« Jalons ») : les étapes franchies, celle en cours et celles qui restent.
 4. Pour revenir à la liste, appuyez sur **Close** (« Fermer »), sur **Clear Selection** (« Effacer la sélection ») ou sur
    `Esc`.
+
+Sur un tronçon, **Optional** (« Facultatif ») signifie que le trajet peut s'en passer, et **No Transport** (« Sans
+transport ») que rien ne se déplace, comme pour un dédouanement. À côté d'un lieu, **No Location** (« Sans position »)
+signifie que Praxis ne sait pas où il se trouve, et **Unverified** (« Non vérifié ») que personne ne l'a confirmé.
 
 Quand un tronçon n'a pas de lieu vérifié, l'itinéraire le signale : One leg has no verified location, so it
 is not drawn on the map (« Un tronçon n'a pas de lieu vérifié : il n'est pas tracé sur la carte »). Corrigez
@@ -132,20 +141,23 @@ le lieu dans le dossier.
 
 Certains dossiers ouverts ne peuvent pas être tracés : un travail fait en un seul lieu, par exemple
 l'entreposage, le dédouanement ou la représentation commerciale, et les dossiers dont le lieu manque
-ou n'est pas encore vérifié. Ils sont listés sous la carte à la place, pour qu'aucun dossier ouvert ne passe inaperçu.
+ou n'est pas encore vérifié. Ils sont listés sous la carte, pour qu'aucun dossier ouvert ne passe inaperçu. Un dossier peut être aux deux endroits :
+une partie de son trajet est tracée, et une autre a un lieu à corriger.
 
 ![Les dossiers qui ne sont pas sur la carte](shot:ct-not-on-map)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Un dossier | Sa référence, son service, le lieu et l'étape où il en est |
-| **Needs a Location** (« À localiser ») | Le dossier n'a pas de lieu de chargement alors que son service en demande un, ou son lieu n'est pas vérifié : il ne peut donc pas être tracé. Ces dossiers viennent en premier |
-| Une ligne en orange, par exemple **Port of loading missing** (« Port de chargement manquant ») | Ce qu'il faut ajouter au dossier. Ce peut aussi être l'aéroport ou la gare de départ |
+| **Needs a Location** (« À localiser ») | Le lieu de chargement manque alors que le service en demande un, ou le lieu de départ ou d'arrivée n'est pas vérifié. Ces dossiers viennent en premier |
+| Une ligne en orange, par exemple **Port of loading missing** (« Port de chargement manquant ») | Ce qu'il faut ajouter au dossier. Ce peut aussi être l'aéroport ou la gare de départ. Sans cette ligne, le lieu est bien dans le dossier, mais personne ne l'a vérifié |
 | Un nombre, par exemple 3 to fix (« 3 à corriger ») | Le nombre de dossiers qui attendent un lieu |
 | **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les ajouter ou les vérifier |
 
-Appuyez sur un dossier pour ouvrir son itinéraire, à côté de la carte au-dessus ([Suivre un dossier](#ct-itinerary)).
-Appuyez à nouveau dessus pour le fermer. Quand tous les dossiers ouverts peuvent être tracés, ce panneau n'est pas affiché.
+Appuyez sur un dossier pour ouvrir son itinéraire, à côté de la carte au-dessus ([Suivre un dossier](#ct-itinerary)) :
+**Unverified** (« Non vérifié ») ou **No Location** (« Sans position ») s'affiche à côté du lieu à corriger. Appuyez à
+nouveau sur le dossier pour le fermer. Quand aucun dossier ouvert n'a de lieu à corriger et que tous sont tracés, ce
+panneau n'est pas affiché.
 
 [Vidéo : ce qui n'est pas sur la carte](video:mt1-control-tower@02:20)
 
@@ -208,14 +220,17 @@ les domaines sous **Control Tower shortcuts** (« Raccourcis de la Tour de contr
 ## Activité récente {#ct-recent-activity screen=/}
 
 **Recent Activity** (« Activité récente ») montre vos propres dernières actions dans Praxis : ce que vous avez
-créé, modifié, approuvé ou exporté. Appuyez sur une ligne pour voir ses détails, et sur **Previous** (« Précédent »)
+créé, modifié, approuvé ou exporté. Appuyez sur une ligne pour voir ses détails, si vous pouvez ouvrir le journal d'audit de
+l'entreprise : sinon, un message en rouge dit que vous n'en avez pas l'autorisation. Appuyez sur **Previous** (« Précédent »)
 ou **Next** (« Suivant ») sous la liste pour en voir d'autres.
 **No activity yet** (« Aucune activité pour l'instant ») s'affiche tant que vous n'avez rien fait.
 
 ## Vue réunion {#ct-meeting-view screen=/}
 
-La vue réunion affiche la tour en plein écran pour une réunion : la carte en grand, les nombres clés
-au-dessus, et rien sur quoi cliquer par erreur.
+La vue réunion affiche la tour sur un grand écran, pour une réunion ou pour des visiteurs : la carte en grand, les
+nombres clés au-dessus, et rien qui puisse être modifié par erreur. La barre du haut de Praxis reste. Toute la salle peut
+lire les chiffres et les noms des dossiers de vos clients. Pour revenir, appuyez sur **Exit Meeting View** (« Quitter la
+vue réunion ») ou sur `Esc`.
 
 1. Appuyez sur **Meeting View** (« Vue réunion »). **Operations Meeting** (« Réunion des opérations »)
    s'ouvre par-dessus l'écran. ![La vue réunion](shot:ct-meeting)
@@ -223,7 +238,7 @@ au-dessus, et rien sur quoi cliquer par erreur.
    **At a Facility** (« Sur site »), **Need a Location** (« À localiser ») et, si vous pouvez
    ouvrir les approbations, **Approvals Waiting** (« Approbations en attente »). Les filtres choisis
    s'affichent sur une seule ligne.
-3. Appuyez sur la ligne d'un dossier sur la carte pour afficher son itinéraire à côté.
+3. Appuyez sur la ligne d'un dossier sur la carte pour afficher son itinéraire à côté. Ce côté reste vide jusque-là.
 4. Appuyez sur **Auto-Refresh Every 2 Min** (« Actualiser toutes les 2 min ») pour garder l'écran à jour
    pendant toute la réunion, et sur **Pause Auto-Refresh** (« Suspendre l'actualisation ») pour arrêter.
    **Refresh Now** (« Actualiser maintenant ») actualise tout immédiatement.
@@ -243,13 +258,14 @@ afficher. Une liste **Getting started** (« Premiers pas ») prend leur place, e
 (« Synthèse ») : les étapes qui préparent votre espace de travail, par exemple créer un client ou inviter votre
 équipe. Vous ne voyez que celles que vous pouvez faire. Appuyez sur une étape marquée **To do** (« À faire ») pour la
 faire. Praxis la marque lui-même **Done** (« Terminé ») une fois qu'elle est faite. La liste disparaît dès que le premier dossier est ouvert. TEST a ses données d'exemple dès le
-départ.
+départ : la liste ne s'y affiche donc jamais. Passez à LIVE pour la voir ([LIVE et TEST](#gs-live-test)).
 
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No live shipments (« Aucune expédition en cours ») | Aucun dossier ouvert ne correspond aux filtres. | Appuyez sur **Reset** (« Réinitialiser »). |
+| No live shipments (« Aucune expédition en cours ») | Aucun dossier ouvert ne correspond aux filtres. | Appuyez sur **Reset** (« Réinitialiser »). Si vous avez saisi des dates, vérifiez que **From** est avant **To**. |
+| No plottable routes. A file needs a verified origin and destination to be drawn. (« Aucun trajet à tracer. Il faut au dossier une origine et une destination vérifiées. ») | La carte n'a aucune ligne à tracer : les filtres ne laissent aucun dossier, ou aucun n'a de lieux vérifiés. | Appuyez sur **Reset**, ou regardez sous la carte. |
 | No routes to plot (« Aucun trajet à tracer ») | Aucun des dossiers affichés n'a de trajet à tracer. | Regardez sous la carte, ou appuyez sur **Reset**. |
 | No structured itinerary (« Aucun itinéraire détaillé ») | Le dossier n'a pas encore de tronçons. | Appuyez sur **Open the operations file** (« Ouvrir le dossier d'opérations ») et ajoutez ses tronçons. |
 | Nothing is waiting on you. (« Rien ne vous attend. ») | Votre synthèse n'a aucun nombre. | Rien. |
