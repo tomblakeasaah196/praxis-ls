@@ -33,7 +33,7 @@ fin de chaque poste, candidat, séance, procédure et liste : qui l'a créé, qu
 > [Control · Roles](/control/roles), les boutons **Email** (« E-mail ») et **Email Invite** (« Envoyer
 > l'invitation ») et l'onglet **Mail** ne sont pas affichés.
 
-## De l'annonce au premier jour {#hiring-path screen=/hr/recruitment}
+## De l'annonce au premier jour {#hiring-path needs="MOD-11 view"}
 
 Tout ce que l'on fait pour faire entrer une nouvelle personne, dans l'ordre.
 
@@ -54,7 +54,7 @@ Tout ce que l'on fait pour faire entrer une nouvelle personne, dans l'ordre.
 
 Le premier jour, sa fiche passe toute seule à **Active** (« Actif »).
 
-## Les mots de l'embauche et de la formation {#hiring-words screen=/hr/recruitment}
+## Les mots de l'embauche et de la formation {#hiring-words needs="MOD-11 view or MOD-18 view"}
 
 | Mot | Ce que c'est |
 |---|---|
@@ -82,7 +82,9 @@ Le premier jour, sa fiche passe toute seule à **Active** (« Actif »).
 ## Recrutement {#hiring-recruitment screen=/hr/recruitment}
 
 La page s'ouvre sur **Board** (« Tableau »). Vos postes sont à gauche. Celui que vous choisissez s'ouvre à
-droite, avec une colonne par étape et une carte par candidat.
+droite, avec une colonne par étape et une carte par candidat. Vous embauchez pour la première fois ? Suivez
+[De l'annonce au premier jour](#hiring-path). Un mot que vous ne connaissez pas est dans
+[Les mots de l'embauche et de la formation](#hiring-words).
 
 ![Le tableau d'un poste ouvert](shot:hiring-board)
 

@@ -33,7 +33,7 @@ procedure and checklist: who created it, who changed it last, and when.
 > access to. For a role without it, under **Mail** in [Control · Roles](/control/roles), the **Email** and
 > **Email Invite** buttons and the **Mail** tab are not drawn.
 
-## From the Advert to the First Day {#hiring-path screen=/hr/recruitment}
+## From the Advert to the First Day {#hiring-path needs="MOD-11 view"}
 
 Everything you do to bring in one new person, in order.
 
@@ -54,7 +54,7 @@ Everything you do to bring in one new person, in order.
 
 On the first day their record becomes **Active** by itself.
 
-## Words About Hiring and Training {#hiring-words screen=/hr/recruitment}
+## Words About Hiring and Training {#hiring-words needs="MOD-11 view or MOD-18 view"}
 
 | Word | What it is |
 |---|---|
@@ -82,7 +82,9 @@ On the first day their record becomes **Active** by itself.
 ## Recruitment {#hiring-recruitment screen=/hr/recruitment}
 
 Recruitment opens on the **Board**. Your vacancies are on the left. The one you pick opens on the right,
-with one column for each stage and a card for each candidate.
+with one column for each stage and a card for each candidate. Bringing somebody in for the first time? Follow
+[From the Advert to the First Day](#hiring-path). A word you do not know is in
+[Words About Hiring and Training](#hiring-words).
 
 ![The board of an open role](shot:hiring-board)
 
