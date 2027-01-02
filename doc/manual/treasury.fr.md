@@ -27,8 +27,8 @@ Un mot que vous ne connaissez pas, par exemple découvert ou argent en transit, 
 3. Chaque compte part du bon montant. Votre comptable choisit où ce montant d'ouverture est écrit
    ([Écrire les soldes d'ouverture](#acc-opening)). C'est important ici : une banque ne peut être rapprochée que si ce montant est dans la
    comptabilité, comme écriture.
-4. Une autre personne que celle qui prépare peut approuver. Personne, pas même le CEO, n'approuve un virement ou un emprunt qu'il a préparé
-   lui-même.
+4. Une autre personne que celle qui prépare peut approuver. Personne, pas même le CEO, n'approuve un virement qu'il a préparé
+   lui-même. Pour un emprunt c'est pareil, sauf pour le CEO : Praxis lui demande de confirmer, et en garde la trace.
 
 ### Chaque jour, chaque semaine, chaque mois {#tre-begin-rhythm}
 
@@ -52,13 +52,13 @@ vous ne pouvez pas utiliser n'est pas affiché.
 | Super Admin | Voir | Voir, préparer, envoyer, confirmer la réception | Voir, importer, rapprocher, compter | Voir |
 | Management (la direction) | Voir | Voir, approuver | Voir | Voir, approuver |
 | CEO | Tout | Tout | Tout, et seul à approuver | Tout |
-| Operations, Sales | Voir | Non | Non | Non |
+| Operations, Sales | Non | Non | Non | Non |
 
 Dans une nouvelle entreprise, le CEO a seul trois droits dont Treasury a besoin :
 
 - **Approve** (« Approuver ») dans Reconciliation, pour un rapprochement bancaire ou un comptage de caisse ;
 - payer une demande de décaissement, et **The Bank Took It** (« La banque l'a prélevé ») sur une échéance d'emprunt ;
-- approuver un nouvel emprunt, la première fois qu'il est envoyé.
+- approuver un emprunt, chaque fois qu'il est envoyé pour approbation.
 
 Si une autre personne doit faire l'un des trois, le CEO donne le droit à son rôle
 ([Modifier ce qu'un rôle peut faire](#ctl-role-access)).
@@ -151,17 +151,19 @@ autre. Rien n'est dépensé. Il suit toujours le même chemin :
 | Envoyer | Le comptable, ou Finance | L'argent quitte le premier compte et attend sur le compte 585, argent en transit |
 | Recevoir | Pour une caisse, son dépositaire. Pour une banque, le comptable ou Finance | L'argent quitte 585 et entre dans le deuxième compte |
 
-Les chiffres du haut comptent les virements à chaque point, et appuyer sur l'un ne montre que ceux-là : **All Transfers** (« Tous les
+Les chiffres du haut comptent les virements à chaque point : **All Transfers** (« Tous les
 virements »), **Drafts** (« Brouillons »), **To Approve** (« À approuver »), **To Send** (« À envoyer »), **In Transit** (« En transit »),
-**Received This Month** (« Reçus ce mois »). Appuyez sur une ligne pour ouvrir le virement. Sa page montre les étapes, qui a fait chacune, ses
+**Received This Month** (« Reçus ce mois »). Appuyez sur l'un des cinq premiers pour ne voir que ceux-là. Le champ au-dessus de la liste cherche
+par numéro, objet ou compte. Appuyez sur une ligne pour ouvrir le virement. Sa page montre les étapes, qui a fait chacune, ses
 bordereaux et ses écritures.
 
 > **Important:** Pour payer un fournisseur, un employé ou une autre entreprise, n'utilisez pas un virement interne. Utilisez
 > [Payments · Payment Requests](/payments/requests). Entre deux sociétés du même groupe, c'est un prêt ou un paiement : un virement interne reste
 > dans une seule société.
 
-### Préparer un virement {#tre-transfer-new needs="MOD-82 create"}
+### Préparer un virement {#tre-transfer-new}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : rien dans les comptes. C'est une demande.
 - Peut-on revenir en arrière ? Oui : vous pouvez modifier un brouillon ou l'annuler.
 
@@ -187,8 +189,10 @@ sont prévenues par la cloche, et le trouvent dans [Control · Approvals](/contr
 
 Pour le corriger avant de le soumettre, appuyez sur **Edit Transfer** (« Modifier le virement »). Une fois soumis, vous ne pouvez plus le modifier.
 
-### Approuver ou refuser un virement {#tre-transfer-approve needs="MOD-82 approve"}
+### Approuver ou refuser un virement {#tre-transfer-approve}
 
+- Qui le fait : une autre personne que celle qui l'a préparé : Management ou le CEO, dans une nouvelle
+  entreprise.
 - Ce que cela change : rien dans les comptes. Cela autorise l'argent à partir.
 - Peut-on revenir en arrière ? Après une approbation, le virement peut encore être annulé tant qu'il n'est pas envoyé.
 
@@ -203,15 +207,18 @@ Vous avez terminé quand la page dit *Approved* ou *Rejected*. La personne qui l
 
 Si vous l'avez préparé vous-même, vous ne voyez pas de bouton **Approve**, quel que soit votre rôle. C'est une autre personne qui décide.
 
-### Après un refus {#tre-transfer-rejected needs="MOD-82 edit"}
+### Après un refus {#tre-transfer-rejected}
+
+- Qui le fait : le comptable ou Finance.
 
 1. Ouvrez le virement. Sa page montre la raison.
 2. Pour le corriger, appuyez sur **Reopen as Draft** (« Rouvrir en brouillon »), et confirmez. Appuyez sur **Edit Transfer** (« Modifier le
    virement »), corrigez-le, puis de nouveau sur **Submit for Approval** (« Soumettre pour approbation »).
 3. Pour l'abandonner, laissez-le comme il est : il ne déplace pas d'argent. Ou rouvrez-le, puis annulez-le.
 
-### Envoyer l'argent {#tre-transfer-send needs="MOD-82 disburse"}
+### Envoyer l'argent {#tre-transfer-send}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : le montant quitte le premier compte dans la comptabilité, et attend sur 585.
 - Peut-on revenir en arrière ? Aucun bouton ne le reprend. Ne le faites que quand l'argent est vraiment parti.
 
@@ -224,10 +231,12 @@ décaissement pour eux : elle est sur la page du virement, **Fee Request** (« D
 [Payments · Payment Requests](/payments/requests).
 
 Entre deux banques qui montrent toutes deux l'argent le même jour, appuyez plutôt sur **Send and Receive** (« Envoyer et recevoir »), dans le menu à
-côté du bouton. Il fait les deux étapes en une fois.
+côté du bouton. Il fait les deux étapes en une fois, à la date d'aujourd'hui pour
+les deux. Pour un autre jour, faites les deux étapes l'une après l'autre.
 
-### Confirmer que l'argent est arrivé {#tre-transfer-receive needs="MOD-82 disburse"}
+### Confirmer que l'argent est arrivé {#tre-transfer-receive}
 
+- Qui le fait : pour une caisse, son dépositaire. Pour une banque ou un portefeuille, le comptable ou Finance.
 - Ce que cela change : le montant quitte 585 et entre dans le deuxième compte.
 - Peut-on revenir en arrière ? Non. Comptez avant de confirmer.
 
@@ -248,7 +257,9 @@ S'il manquait de l'argent, Praxis crée une demande de décaissement pour la par
 
 Entre deux devises, la différence entre ce qui est parti et ce qui est arrivé va toute seule en gain de change (776) ou en perte de change (676).
 
-### Joindre le bordereau {#tre-transfer-slip needs="MOD-82 edit"}
+### Joindre le bordereau {#tre-transfer-slip}
+
+- Qui le fait : le comptable ou Finance.
 
 Le bordereau est la preuve. Joignez-le dès que vous l'avez : l'avis de la banque, ou le reçu du retrait.
 
@@ -258,8 +269,9 @@ Le bordereau est la preuve. Joignez-le dès que vous l'avez : l'avis de la banqu
 
 Vous avez terminé quand le bordereau est dans la liste. Vous pouvez en ajouter un à tout moment du virement, sauf sur un virement annulé.
 
-### Annuler un virement {#tre-transfer-cancel needs="MOD-82 edit"}
+### Annuler un virement {#tre-transfer-cancel}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : rien dans les comptes.
 - Peut-on revenir en arrière ? Non. Préparez-en un nouveau si vous changez d'avis.
 
@@ -312,8 +324,9 @@ Avant le premier, vérifiez que le montant d'ouverture du compte est dans la com
 (« Solde d'ouverture ») sur la page du compte. Le rapprochement ne compte que les écritures
 ([Écrire les soldes d'ouverture](#acc-opening)).
 
-### Importer un relevé {#tre-recon-import needs="MOD-83 create"}
+### Importer un relevé {#tre-recon-import}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : rien dans les comptes. Les lignes sont gardées à côté, pour comparer.
 - Peut-on revenir en arrière ? Aucun bouton ne retire un relevé : lisez l'aperçu avant de l'accepter.
 
@@ -323,7 +336,8 @@ Avant le premier, vérifiez que le montant d'ouverture du compte est dans la com
 3. Sous **Import a Statement** (« Importer un relevé »), donnez le fichier à Praxis.
 4. La première fois, pour un fichier CSV, Excel ou PDF, **New Statement Layout** (« Nouveau format de relevé ») peut s'ouvrir. Praxis propose quelle
    colonne est la date, le montant, la description. Vérifiez chacune, et l'ordre du jour et du mois, avec les premières lignes affichées. Puis appuyez sur
-   **Confirm Mapping and Continue** (« Confirmer les colonnes et continuer »). C'est demandé une fois par sorte de fichier.
+   **Confirm Mapping and Continue** (« Confirmer les colonnes et continuer »). Praxis
+   garde votre réponse, et ne redemande que si les colonnes du fichier changent.
 5. Lisez l'aperçu. Ce qu'il dit en haut décide :
 
    | Ce qu'il dit | Ce qu'il veut dire | Ce qu'il faut faire |
@@ -334,10 +348,12 @@ Avant le premier, vérifiez que le montant d'ouverture du compte est dans la com
 
 6. Appuyez sur **Import This Statement** (« Importer ce relevé »).
 
-Vous avez terminé quand le relevé est dans **Statements** (« Relevés »), avec sa période et son nombre de lignes.
+Vous avez terminé quand le relevé est dans **Statements** (« Relevés »), avec sa période et son nombre de lignes. Quand il y en a plusieurs,
+appuyez sur celui que vous voulez traiter : le rapprochement se fait sur celui-là. C'est le plus récent tant que vous n'avez pas choisi.
 
-### Rapprocher les lignes {#tre-recon-match needs="MOD-83 create"}
+### Rapprocher les lignes {#tre-recon-match}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : rien dans les comptes. Cela dit quelle ligne est quelle écriture.
 - Peut-on revenir en arrière ? Aucun bouton ne défait une paire confirmée. Regardez d'abord la date, le montant et le nom.
 
@@ -350,14 +366,17 @@ Vous avez terminé quand le relevé est dans **Statements** (« Relevés »), av
 Vous avez terminé quand **Lines to Match** (« Lignes à rapprocher ») ne compte plus ce compte. Les lignes qui restent sont expliquées dans
 [Une ligne que rien n'explique](#tre-recon-unexplained).
 
-### Une ligne que rien n'explique {#tre-recon-unexplained needs="MOD-83 edit"}
+### Une ligne que rien n'explique {#tre-recon-unexplained}
+
+- Qui le fait : le comptable ou Finance.
 
 *Nothing in the ledger explains this line* veut dire que la banque montre un mouvement que votre comptabilité n'a pas. Cherchez d'abord ce que c'est.
 Ensuite :
 
 | La ligne est | Ce qu'il faut faire |
 |---|---|
-| De l'argent sorti : des frais bancaires, un prélèvement | Appuyez sur **Record as Payment** (« Enregistrer comme paiement »). Praxis crée une demande de décaissement, déjà payée au jour du relevé. Elle change les comptes une fois approuvée, dans [Payments · Payment Requests](/payments/requests) |
+| De l'argent sorti, pris par la banque pour ses frais | Appuyez sur **Record as Payment** (« Enregistrer comme paiement »). Praxis crée aussitôt une demande de décaissement, déjà payée au jour du relevé et inscrite en frais bancaires (631). Elle change les comptes une fois approuvée, dans [Payments · Payment Requests](/payments/requests) |
+| Tout autre argent sorti : un prélèvement, les intérêts d'un découvert, un paiement que personne n'a enregistré | N'appuyez pas sur **Record as Payment** : il serait inscrit en frais bancaires. Créez une [demande de décaissement](/payments/requests) qui dit à quoi il sert, et faites-la payer au jour du relevé |
 | De l'argent reçu d'un client | Appuyez sur **Record as Receipt** (« Enregistrer comme encaissement »). La liste de ce que les clients doivent s'ouvre : ouvrez la facture et enregistrez-y son paiement, avec le jour et la référence du relevé |
 | De l'argent reçu qui ne vient pas d'un client, par exemple des intérêts | Faites-le écrire par le comptable dans Journals : au débit le compte bancaire, au crédit le compte de produit qu'il choisit, avec la référence de la ligne ([Passer une écriture à la main](#acc-journal-post)) |
 | Un mouvement déjà dans la comptabilité à un autre jour ou pour un autre montant | L'écriture est fausse, ou la banque se trompe. Corrigez la pièce d'où elle vient, ou demandez à la banque |
@@ -367,10 +386,11 @@ Une fois le mouvement dans la comptabilité, appuyez de nouveau sur **Find Match
 
 > **Important:** Deux boutons ne terminent pas le travail aujourd'hui. **Propose Draft Entry** (« Proposer une écriture ») crée un brouillon qu'aucun écran
 > ne peut ensuite comptabiliser : faites plutôt passer l'écriture dans Journals. **Set Aside** (« Mettre de côté ») retire la ligne de votre liste, mais son
-> montant reste dans l'écart, et le rapprochement ne peut pas être approuvé.
+> montant reste dans l'écart, le rapprochement ne peut pas être approuvé, et aucun bouton ne fait revenir la ligne.
 
-### L'établir et le faire signer {#tre-recon-approve needs="MOD-83 create"}
+### L'établir et le faire signer {#tre-recon-approve}
 
+- Qui le fait : le comptable ou Finance l'établit. Dans une nouvelle entreprise, le CEO seul l'approuve.
 - Ce que change **Build Reconciliation** (« Établir le rapprochement ») : rien dans les comptes. Vous pouvez recommencer autant de fois qu'il faut.
 - Ce que change **Approve** (« Approuver ») : le rapprochement est verrouillé, avec son numéro et la signature de celui qui approuve. On ne peut pas revenir
   en arrière.
@@ -388,13 +408,16 @@ Une fois le mouvement dans la comptabilité, appuyez de nouveau sur **Find Match
    | **Balance per the statement** (« Solde selon le relevé ») | Ce que dit la banque |
    | **Unexplained difference** (« Écart inexpliqué ») | Ce qui reste. Il doit être de zéro |
 
-3. Si l'écart est de zéro, le travail de la personne qui prépare est terminé. Les personnes qui peuvent approuver sont prévenues, et le trouvent dans
+3. Si l'écart est de zéro, le travail de la personne qui prépare est terminé. Les personnes qui peuvent approuver ont été prévenues la première fois
+   qu'il a été établi, quel que soit l'écart : dites-leur vous-même quand il est prêt. Elles le trouvent dans
    [Control · Approvals](/control/approvals).
-4. Celui qui approuve ouvre le compte dans [Treasury · Reconciliation](/treasury/reconciliation), lit l'état et appuie sur **Approve**. Praxis lui demande de
+4. Celui qui approuve ouvre le compte dans [Treasury · Reconciliation](/treasury/reconciliation). La page ne montre pas ce qu'une autre personne a
+   établi : il appuie de nouveau sur **Build Reconciliation**, lit l'état, puis appuie sur **Approve**. Praxis lui demande de
    prouver que c'est bien lui, par un mot de passe, une empreinte ou un visage : c'est sa signature.
 
 Vous avez terminé quand il dit qu'il est approuvé. Le compte montre maintenant ce jour sous **Last Reconciled** (« Dernier rapprochement »).
-**Issue Document** (« Émettre le document ») fait le document signé qu'un auditeur demande, et le classe dans le coffre. Avant l'approbation, le document dit
+**Issue Document** (« Émettre le document ») fait le document signé qu'un auditeur demande, et le classe dans la
+[Library](/library). Appuyez dessus avant de quitter la page : le rapprochement n'est plus affiché ensuite. Avant l'approbation, le document dit
 *Draft*.
 
 #### Quand l'écart n'est pas de zéro
@@ -408,8 +431,9 @@ Regardez le montant lui-même. Il dit souvent ce qui ne va pas :
   Attendez que la banque montre le mouvement, puis importez le relevé suivant et établissez de nouveau pour ce jour-là.
 - C'est un montant et quelques centaines de francs. Cherchez des frais bancaires.
 
-### Compter une caisse {#tre-count needs="MOD-83 create"}
+### Compter une caisse {#tre-count}
 
+- Qui le fait : le dépositaire, le comptable ou Finance.
 - Ce que cela change : rien dans les comptes tant que le comptage n'est pas approuvé.
 - Peut-on revenir en arrière ? Oui, il peut être annulé tant qu'il n'est pas approuvé.
 
@@ -429,20 +453,25 @@ dans **Counts** (« Comptages »), en brouillon. Le dépositaire doit maintenant
 S'il y a un écart, cherchez-en la raison avant tout : un reçu que personne n'a enregistré, un paiement fait deux fois, un virement pas confirmé. Si vous la trouvez,
 corrigez, appuyez sur **Cancel** (« Annuler ») sur ce comptage, et recomptez.
 
-### Attester un comptage {#tre-count-attest needs="MOD-83 edit"}
+### Attester un comptage {#tre-count-attest}
+
+- Qui le fait : le dépositaire de la caisse.
 
 Le dépositaire dit : voilà ce qu'il y avait dans la caisse. Si la caisse a un dépositaire, personne d'autre ne peut le faire.
 
 1. Ouvrez la caisse dans [Treasury · Reconciliation](/treasury/reconciliation). Aucun message n'est envoyé pour cela : le tableau dit ce qui attend, et
    **Counts to Attest** (« Comptages à attester ») le compte.
 2. Sous **Counts** (« Comptages »), vérifiez le **Counted** (« Comptés »), le **Ledger** (« Comptabilité ») et la **Difference** (« Écart »).
-3. Appuyez sur **Attest** (« Attester »). S'il y a un écart, Praxis demande l'explication quand il n'en a pas.
+3. S'il y a un écart et que personne ne l'a expliqué, écrivez la raison dans **Explanation, if the count will not agree with the books**
+   (« Explication, si le comptage ne concorde pas avec le grand livre »), sous **Count the Cash** (« Compter la caisse »).
+4. Appuyez sur **Attest** (« Attester »).
 
 Vous avez terminé quand le comptage dit *Attested*. Les personnes qui peuvent approuver sont prévenues, et le trouvent dans
 [Control · Approvals](/control/approvals).
 
-### Approuver un comptage {#tre-count-approve needs="MOD-83 approve"}
+### Approuver un comptage {#tre-count-approve}
 
+- Qui le fait : dans une nouvelle entreprise, le CEO seul.
 - Ce que cela change : le comptage est verrouillé. S'il manquait de l'argent ou s'il y en avait trop, la comptabilité est remise d'accord.
 - Peut-on revenir en arrière ? Non.
 
@@ -456,7 +485,9 @@ Vous avez terminé quand le comptage dit *Attested*. Les personnes qui peuvent a
 | Moins d'argent que dans la comptabilité | Il crée une demande de décaissement pour le montant manquant. Le comptage montre **Shortfall Payment Request** (« Demande de décaissement du manquant ») : ouvrez-la. Une fois approuvée, la perte est au compte 658 |
 | Plus d'argent que dans la comptabilité | Il passe l'écriture aussitôt : au débit la caisse, au crédit 758. Le comptage dit **Surplus posted** (« Excédent comptabilisé ») |
 
-Vous avez terminé quand le comptage dit *Approved*. **Issue Sheet** (« Émettre la feuille ») fait la feuille de comptage signée et la classe dans le coffre.
+Vous avez terminé quand le comptage dit *Approved*. **Issue Sheet** (« Émettre la feuille ») fait la feuille de comptage et la classe
+dans la [Library](/library). On peut appuyer dessus dès que le comptage est attesté, mais la signature de celui qui approuve n'y est qu'après
+l'approbation.
 
 #### Les messages que vous pouvez voir
 
@@ -469,7 +500,7 @@ Vous avez terminé quand le comptage dit *Approved*. **Issue Sheet** (« Émettr
 | Match or post the remaining lines before approving. « Rapprochez ou comptabilisez les lignes restantes avant d'approuver. » | L'écart n'est pas de zéro | Voir [L'établir et le faire signer](#tre-recon-approve) |
 | This reconciliation still has an unexplained difference of *amount*. « Ce rapprochement a encore un écart non expliqué de *amount*. » | La même chose, quand vous approuvez | La même chose |
 | The reconciliation for the period ending *date* is no longer a draft, so it cannot be rebuilt. « Le rapprochement de la période qui se termine le *date* n'est plus un brouillon : il ne peut pas être refait. » | Il est approuvé | Rien. Travaillez sur le mois suivant |
-| The count is short by *amount*. A variance must carry an explanation before it is attested. « Il manque *amount* au comptage. Un écart doit être expliqué avant l'attestation. » | L'écart n'a pas d'explication | Écrivez-la |
+| The count is short by *amount*. A variance must carry an explanation before it is attested. « Il manque *amount* au comptage. Un écart doit être expliqué avant l'attestation. » | L'écart n'a pas d'explication | Écrivez-la dans le champ sous **Count the Cash**, puis appuyez de nouveau sur **Attest** |
 | Only the designated custodian can attest this physical cash count « Seul le dépositaire désigné peut attester ce comptage » | Vous n'êtes pas le dépositaire de cette caisse | Demandez-le-lui |
 | Cash count must be attested before approval « Le comptage doit être attesté avant l'approbation » | Le dépositaire n'a pas encore dit oui | Demandez-le-lui |
 | Over the float limit « Plafond d'encaisse dépassé » | La caisse contient plus qu'elle ne devrait | Portez l'excédent à la banque, par un virement interne |
@@ -520,8 +551,9 @@ La première question du formulaire est le type de crédit. Prenez le mot de vot
 | Other Bank Credit (« Autre crédit bancaire ») | Tout autre crédit d'une banque |
 | Private Loan (« Prêt privé ») | L'argent d'une personne ou d'une société qui n'est pas une banque : un dirigeant, un associé, une société du groupe, une tontine |
 
-### Enregistrer un emprunt {#tre-loan-new needs="MOD-53 create"}
+### Enregistrer un emprunt {#tre-loan-new}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : rien encore dans les comptes. L'emprunt part pour approbation.
 - Peut-on revenir en arrière ? Oui, tant que l'argent n'est pas arrivé : on peut le corriger ou l'annuler.
 
@@ -530,18 +562,19 @@ Ayez le contrat à côté de vous.
 1. Ouvrez [Treasury · Financing](/treasury/financing) et appuyez sur **New Loan** (« Nouvel emprunt ou prêt »).
 2. Dans **The Credit** (« Le crédit »), choisissez **We Borrow** (« Nous empruntons ») ou **We Lend** (« Nous prêtons »), le **Kind of Credit** (« Type de crédit »)
    et la **Company** (« Société »). Cochez **It Was Already Running** (« Il était déjà en cours ») si l'argent est arrivé avant que vous n'utilisiez Praxis :
-   seul ce qui reste dû est alors enregistré.
+   seul ce qui reste dû est alors enregistré, et **Account the Balance Sits On Today** (« Compte où se trouve le solde aujourd'hui ») demande l'autre
+   côté de cette écriture. Votre comptable le donne.
 3. Dans **Who Lends** (« Qui prête »), choisissez le prêteur. S'il n'est pas dans la liste, choisissez **Someone Not Listed Yet** (« Quelqu'un qui n'est pas dans la
    liste ») ou **A Bank Not Listed Yet** (« Une banque qui n'est pas dans la liste »), et donnez son nom.
-4. Dans **The Amount** (« Le montant »), saisissez le montant et le **Account That Receives the Money** (« Compte qui reçoit l'argent »). Le nom du premier champ
-   change avec le type : **Amount Borrowed** (« Montant emprunté »), **Limit** (« Plafond »), **Amount Guaranteed** (« Montant garanti »), **Price of What Is
-   Leased** (« Prix du bien loué »).
+4. Dans **The Amount** (« Le montant »), saisissez le montant, la **Currency** (« Devise ») et le **Account That Receives the Money**
+   (« Compte qui reçoit l'argent »). Si vous ne connaissez pas encore le compte, laissez **Say later** (« À préciser plus tard »). Le nom du premier champ
+   change avec le type : **Amount Borrowed** (« Montant emprunté »), **Limit** (« Plafond »), **Amount Guaranteed** (« Montant garanti »), **Price of What Is Leased** (« Prix du bien loué »). Pour une caution, dites aussi **What It Guarantees** (« Ce qu'elle garantit ») et à qui elle est
+   donnée, **Given To** (« Donnée à »).
 5. Dans **The Interest** (« Les intérêts »), saisissez ce que dit le contrat :
 
    | Champ | Ce qu'il veut dire |
    |---|---|
-   | **Simple Interest** (« Intérêts simples ») | Des intérêts sur l'argent encore dû. C'est ce qu'utilisent la plupart des emprunts bancaires |
-   | **Compound Interest** (« Intérêts composés ») | Des intérêts aussi sur les intérêts pas encore payés |
+   | **How It Is Worked Out** (« Mode de calcul ») | **Simple Interest** (« Intérêts simples ») : sur l'argent encore dû. **Compound Interest** (« Intérêts composés ») : aussi sur les intérêts pas encore payés. **No Interest** (« Sans intérêts »). Le contrat le dit |
    | **Rate (%)** (« Taux (%) »), **The Rate Is** (« Le taux est ») | Le chiffre, et s'il est pour un mois ou pour une année. Relisez le contrat deux fois ici |
    | **Time Is Counted** (« Calcul du temps ») | Par mois, ou par jour sur une année de 360 ou 365 jours. Le contrat le dit |
 
@@ -556,21 +589,24 @@ Ayez le contrat à côté de vous.
    | **One Payment at the End** (« Une seule échéance à la fin ») | Tout en une fois |
    | **When It Suits Both Sides** (« Quand cela convient aux deux parties ») | Pas de dates. Souvent avec un dirigeant ou une société du groupe |
 
-7. Certains groupes sont fermés. Appuyez sur **Fill In** (« Remplir ») pour ceux dont vous avez besoin : **Fees** (« Frais »), **The Bank's Own Table** (« Tableau de la
-   banque »), **Operations Files That Use It** (« Dossiers d'opérations qui l'utilisent »), **Reminders** (« Rappels » : qui est prévenu, et combien de jours avant) et
-   **Other Details** (« Autres détails »).
-8. Lisez le coût à côté du formulaire : **Total to Repay** (« Total à rembourser »), **Interest** (« Intérêts »), **What Reaches the Account** (« Montant reçu sur le
+7. Vérifiez la périodicité, **How Often** (« Périodicité »), et donnez **First Payment On** (« Première échéance le ») si la première échéance n'est pas une
+   période après le départ. **Months With Interest Only** (« Mois de différé (intérêts seuls) ») sert quand la banque prend seulement les intérêts au début.
+8. Dans **Reminders** (« Rappels »), choisissez qui est prévenu. Il faut au moins une personne. Praxis propose 7, 3 et 1 jours avant.
+9. Certains groupes sont fermés. Appuyez sur **Fill In** (« Remplir ») pour ceux dont vous avez besoin : **Fees** (« Frais »), **The Bank's Own Table**
+   (« Tableau de la banque »), **Operations Files That Use It** (« Dossiers d'opérations qui l'utilisent ») et **Other Details** (« Autres détails »).
+10. Lisez le coût à côté du formulaire : **Total to Repay** (« Total à rembourser »), **Interest** (« Intérêts »), **What Reaches the Account** (« Montant reçu sur le
    compte ») et **True Cost a Year** (« Coût réel par an »), qui compte aussi les frais. Appuyez sur **See Every Payment** (« Voir toutes les échéances ») et comparez le
    tableau avec le contrat.
-9. Appuyez sur **Send for Approval** (« Envoyer pour approbation »).
+11. Appuyez sur **Send for Approval** (« Envoyer pour approbation »).
 
 Votre part est terminée quand la page de l'emprunt s'ouvre avec *Waiting Approval*. Dans une nouvelle entreprise, c'est le CEO qui approuve. Il est prévenu, et le trouve
 dans [Control · Approvals](/control/approvals) et dans Financing, sous **To Approve** (« À approuver »).
 
 Une erreur ? Tant qu'il attend, ouvrez le menu à côté des boutons et appuyez sur **Correct the Loan** (« Corriger l'emprunt »).
 
-### Approuver ou refuser un emprunt {#tre-loan-approve needs="MOD-53 approve"}
+### Approuver ou refuser un emprunt {#tre-loan-approve}
 
+- Qui le fait : dans une nouvelle entreprise, le CEO.
 - Ce que cela change : cela dépend du type, comme le dit le tableau plus bas. Pour un emprunt dont l'argent doit encore arriver, rien ne bouge encore.
 - Peut-on revenir en arrière ? Tant que l'argent n'est pas arrivé, l'emprunt peut être annulé.
 
@@ -587,15 +623,16 @@ La personne qui l'a enregistré est prévenue. Ce qui se passe ensuite :
 | Il était déjà en cours | Praxis écrit dans les comptes ce qui reste dû, et l'emprunt court |
 | De l'argent que nous prêtons | Praxis prépare la demande de décaissement qui remet l'argent. Le prêt court à partir du jour où elle est payée |
 
-La personne qui a enregistré un emprunt ne peut pas l'approuver. Après un refus, elle appuie sur **Correct and Send Again** (« Corriger et renvoyer »), ou, dans le menu,
+La personne qui a enregistré un emprunt ne peut pas l'approuver, sauf le CEO, à qui Praxis demande de confirmer. Après un refus, elle appuie sur **Correct and Send Again** (« Corriger et renvoyer »), ou, dans le menu,
 sur **Cancel the Loan** (« Annuler l'emprunt »).
 
-### Enregistrer l'argent reçu {#tre-loan-received needs="MOD-53 approve"}
+### Enregistrer l'argent reçu {#tre-loan-received}
 
+- Qui le fait : dans une nouvelle entreprise, Management ou le CEO.
 - Ce que cela change : l'argent entre sur le compte bancaire dans la comptabilité, et ce que vous devez au prêteur est écrit. Les intérêts courent à partir de ce jour.
 - Peut-on revenir en arrière ? Oui, tant qu'aucun remboursement et aucuns frais ne sont enregistrés sur l'emprunt : [revenir en arrière](#tre-loan-undo).
 
-Dans une nouvelle entreprise, c'est Management ou le CEO qui le fait. Le comptable les prévient quand l'argent est sur le relevé bancaire.
+Le comptable les prévient quand l'argent est sur le relevé bancaire.
 
 1. Ouvrez l'emprunt et appuyez sur **Record the Money Received** (« Enregistrer l'argent reçu »).
 2. Saisissez **Received On** (« Reçu le ») : le jour du relevé bancaire. Si ce n'est pas le jour du contrat, Praxis recalcule le tableau.
@@ -618,10 +655,13 @@ Praxis fait ceci tout seul :
 - il prévient les personnes choisies dans **Reminders** (« Rappels »), 7, 3 et 1 jours avant si vous n'avez pas choisi d'autres jours, et quand une échéance est en retard.
 
 Pour voir ce qui arrive, appuyez sur **Due Soon** (« Échéance proche »). Chaque ligne dit le jour, l'emprunt, ce qui est dû et le montant. Une note le dit quand un compte ne
-contient pas assez pour les échéances qui en partent : faites un [virement](#tre-transfer-new) à temps.
+contient pas assez pour les échéances qui en partent : faites un [virement](#tre-transfer-new) à temps. **How far ahead** (« Sur quelle période »)
+choisit le nombre de jours affichés.
 
-### Payer une échéance {#tre-loan-pay needs="MOD-53 edit"}
+### Payer une échéance {#tre-loan-pay}
 
+- Qui le fait : le comptable ou Finance demande. La personne qui peut payer, paie : dans une nouvelle
+  entreprise, le CEO seul.
 - Ce que change la demande : rien dans les comptes.
 - Ce que change le paiement : l'argent quitte le compte. Les intérêts sont payés d'abord, puis l'emprunt baisse du reste.
 - Peut-on revenir en arrière ? Avant le paiement, refusez ou annulez la demande de décaissement. Une fois payée, aucun bouton ne la défait.
@@ -630,15 +670,17 @@ La plupart des échéances sont demandées par Praxis deux jours avant. Pour en 
 
 1. Ouvrez l'emprunt. Dans **Repayments** (« Remboursements »), appuyez sur **Ask for Payment** (« Demander le paiement ») sur sa ligne. Ou appuyez en haut sur **Ask for a
    Repayment** (« Demander un remboursement »), et choisissez **One Payment** (« Une échéance »), **Everything** (« Tout ») ou **Another Amount** (« Un autre montant »).
-2. Vérifiez **Day It Will Be Paid** (« Jour du paiement ») : les intérêts courent jusqu'à ce jour. En cas de retard, **Penalty for Paying Late** (« Pénalité de retard ») est
+2. Pour **Everything**, choisissez **Day It Will Be Paid** (« Jour du paiement ») : les intérêts courent jusqu'à ce jour. Les deux autres sont
+   calculés à aujourd'hui. En cas de retard, **Penalty for Paying Late** (« Pénalité de retard ») est
    calculée avec le taux du contrat. Saisissez le chiffre du prêteur s'il est différent.
 3. Lisez **To Pay** (« À payer »), puis appuyez sur **Ask for the Payment** (« Demander le décaissement »).
 
 La suite est celle de tous les paiements :
 
 1. La demande de décaissement est approuvée dans [Control · Approvals](/control/approvals).
-2. Elle est payée dans [Payments · Payment Requests](/payments/requests), par la personne qui peut payer. Si la banque prend l'argent toute seule, ne la payez pas là : quand vous
-   voyez le prélèvement sur le relevé, ouvrez l'emprunt, allez à **Repayments**, et appuyez sur **The Bank Took It** (« La banque l'a prélevé »). Saisissez le jour, le compte
+2. Elle est payée dans [Payments · Payment Requests](/payments/requests), par la personne qui peut payer. Si le prêteur est une banque
+   et qu'elle prend l'argent toute seule, ne la payez pas là : quand vous voyez le prélèvement sur le relevé, ouvrez l'emprunt, allez à
+   **Repayments**, et appuyez sur **The Bank Took It** (« La banque l'a prélevé ») sur la demande approuvée, en haut. Saisissez le jour, le compte
    et le montant du relevé, puis appuyez sur **Record the Payment** (« Enregistrer le paiement »).
 
 Vous avez terminé quand la ligne dit *Paid* et que **Still Owed** (« Restant dû ») a baissé.
@@ -665,12 +707,14 @@ prêteur la lettre qui dit que plus rien n'est dû, et gardez-la dans la [Librar
 Une ligne de crédit, un découvert et une caution n'ont pas de dernière échéance. Une personne qui peut approuver appuie sur **Close This Credit** (« Clôturer ce crédit ») ou
 **Release the Guarantee** (« Enregistrer la mainlevée ») dans le menu, et donne le jour. On ne peut pas revenir en arrière.
 
-### Suivre le tableau du prêteur {#tre-loan-table needs="MOD-53 edit"}
+### Suivre le tableau du prêteur {#tre-loan-table}
+
+- Qui le fait : le comptable ou Finance.
 
 Quand la banque donne un tableau de remboursement, il passe avant celui de Praxis.
 
 1. Ouvrez l'emprunt, puis le menu, et appuyez sur **Enter the Bank's Table** (« Saisir le tableau de la banque »). Pour un prêteur qui n'est pas une banque, c'est **Enter the
-   Agreed Table** (« Saisir le tableau convenu »).
+   Agreed Table** (« Saisir le tableau convenu »). Une fois un tableau suivi, le bouton est **Correct the Table** (« Corriger le tableau »).
 2. Appuyez sur **Paste From a Spreadsheet** (« Coller depuis un tableur ») et collez les lignes : la date, le capital, les intérêts, les frais. Appuyez sur **Read the Lines**
    (« Lire les lignes »). Ou saisissez-les avec **Add a Line** (« Ajouter une ligne »).
 3. Regardez sous le tableau : le capital de toutes les lignes doit faire le montant de l'emprunt. Praxis dit combien il manque.
@@ -678,7 +722,9 @@ Quand la banque donne un tableau de remboursement, il passe avant celui de Praxi
 
 Les échéances déjà payées ou demandées restent comme elles sont. Si une personne paie plus que ce qui était dû, demandez à la banque son nouveau tableau et saisissez-le de nouveau.
 
-### Changer quelque chose sur un emprunt en cours {#tre-loan-change needs="MOD-53 edit"}
+### Changer quelque chose sur un emprunt en cours {#tre-loan-change}
+
+- Qui le fait : le comptable ou Finance.
 
 Tout est dans le menu à côté des boutons.
 
@@ -694,15 +740,18 @@ Tout est dans le menu à côté des boutons.
 Ce qui attend une autre personne est en haut de **Repayments**. Elle appuie sur **Approve** (« Approuver ») ou **Refuse** (« Refuser »). Avant cela, la personne qui l'a enregistré
 peut appuyer sur **Take Back** (« Retirer »).
 
-### Annuler un argent enregistré par erreur {#tre-loan-undo needs="MOD-53 approve"}
+### Annuler un argent enregistré par erreur {#tre-loan-undo}
 
+- Qui le fait : dans une nouvelle entreprise, Management ou le CEO.
 - Ce que cela change : l'écriture qui a fait entrer l'argent est extournée, avec les intérêts écrits depuis. L'emprunt attend de nouveau son argent.
 - Peut-on revenir en arrière ? Enregistrez de nouveau l'argent, avec le bon jour et le bon montant.
 
 Ouvrez le menu à côté des boutons, appuyez sur **Take Back What Was Recorded** (« Annuler l'enregistrement de l'argent »), dites pourquoi, puis appuyez sur **Reverse the Entry**
 (« Extourner l'écriture »). Ce n'est proposé que tant qu'aucun remboursement et aucuns frais ne sont enregistrés sur l'emprunt.
 
-### Prêter de l'argent {#tre-lend needs="MOD-53 create"}
+### Prêter de l'argent {#tre-lend}
+
+- Qui le fait : le comptable ou Finance.
 
 1. Appuyez sur **New Loan** (« Nouvel emprunt ou prêt ») et choisissez **We Lend** (« Nous prêtons »). Remplissez le formulaire comme pour un emprunt, avec **Who Borrows** (« Qui
    emprunte »).
@@ -716,8 +765,9 @@ Ce que les autres vous doivent est dans **Owed to Us** (« On nous doit »), et 
 
 Enregistrez un **Overdraft** (« Découvert autorisé ») avec sa limite et le **Account That May Go Below Zero** (« Compte autorisé à passer sous zéro »). Dès lors, les virements et les
 paiements peuvent utiliser cet argent, et [Treasury · Accounts](/treasury/accounts) montre **Overdraft Agreed** (« Découvert accordé ») sur la carte. Sa page montre **Below Zero,
-Month by Month** (« Sous zéro, mois par mois ») : une estimation des intérêts, à comparer avec ce que prend la banque. Praxis ne l'écrit pas dans les comptes : la banque le prend, et
-vous l'enregistrez depuis le relevé avec **Record as Payment** (« Enregistrer comme paiement »).
+Month by Month** (« Sous zéro, mois par mois ») : une estimation des intérêts, à comparer avec ce que prend la banque. Praxis ne les écrit pas dans les comptes : la banque les prend, et vous les
+enregistrez par une demande de décaissement qui nomme le compte d'intérêts que votre comptable donne
+([Une ligne que rien n'explique](#tre-recon-unexplained)).
 
 Enregistrez une **Credit Line** (« Ligne de crédit ») avec sa limite. Chaque fois que vous y prenez de l'argent, enregistrez un emprunt et choisissez la ligne dans **Drawn On a Credit
 Line** (« Utilisé sur une ligne de crédit »). La page de la ligne montre **Drawn** (« Utilisé ») et **Left to Draw** (« Reste à utiliser »).
@@ -737,7 +787,7 @@ votre comptable le demande, puis appuyez sur **Save Accounts** (« Enregistrer l
 | All of this loan is already repaid, or already asked for « Cet emprunt est déjà remboursé en totalité, ou déjà demandé » | Une demande de décaissement existe pour le reste | Cherchez-la dans **Repayments** (« Remboursements ») |
 | A payment request already asks for this instalment. « Une demande de décaissement porte déjà sur cette échéance. » | La même chose, pour une échéance | Faites approuver et payer cette demande |
 | This payment request is not approved yet. Have it approved, then confirm what the bank took. « Cette demande de décaissement n'est pas encore approuvée. Faites-la approuver, puis confirmez ce que la banque a prélevé. » | La banque a pris l'argent avant l'approbation | Faites d'abord approuver la demande |
-| The bank took more than was approved. Confirm the approved amount, then ask for the rest. « La banque a prélevé plus que le montant approuvé. Confirmez le montant approuvé, puis demandez le reste. » | Les montants sont différents | Faites ce que dit le message |
+| *Amount* was approved. Confirm that, then ask for the rest. « *Amount* ont été approuvés. Confirmez ce montant, puis demandez le reste. » | La banque a prélevé plus que le montant approuvé | Faites ce que dit le message |
 | A loan closes by itself once everything is repaid. « Un emprunt se clôture de lui-même une fois tout remboursé. » | Il n'y a aucun bouton à utiliser | Remboursez ce qui reste |
 | A repayment or a fee is already recorded on this loan, so its first entry stays. « Un remboursement ou des frais sont déjà enregistrés sur ce prêt : sa première écriture reste donc en place. » | Il est trop tard pour annuler l'argent reçu | Demandez à votre comptable comment corriger |
 | *Account* needs *amount* more to make these payments. « Il manque *amount* sur *account* pour faire ces paiements. » | Le compte est trop bas pour ce qui arrive | Préparez un [virement](#tre-transfer-new) |

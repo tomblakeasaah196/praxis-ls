@@ -30,8 +30,9 @@ A word you do not know, such as overdraft or money in transit, is in [Treasury W
 3. Each account starts with the right amount. Your accountant chooses where that opening amount is written
    ([Write the Opening Balances](#acc-opening)). It matters here: a bank can be reconciled only when the amount is
    in the books, as an entry.
-4. Somebody other than the person who prepares can approve. Nobody, not even the CEO, approves a transfer or a loan
-   that they prepared themselves.
+4. Somebody other than the person who prepares can approve. Nobody, not even the CEO, approves a transfer that they
+   prepared themselves. For a loan it is the same, except for the CEO: Praxis asks them to confirm, and keeps a record
+   of it.
 
 ### Each Day, Each Week, Each Month {#tre-begin-rhythm}
 
@@ -55,13 +56,13 @@ These are the roles a new company starts with. Your company can change them in
 | Super Admin | See | See, prepare, send, confirm receipt | See, import, match, count | See |
 | Management | See | See, approve | See | See, approve |
 | CEO | Everything | Everything | Everything, and alone to approve | Everything |
-| Operations, Sales | See | No | No | No |
+| Operations, Sales | No | No | No | No |
 
 In a new company, the CEO alone holds three rights that Treasury needs:
 
 - **Approve** on Reconciliation, for a bank reconciliation or a cash count;
 - paying a payment request, and **The Bank Took It** on a loan payment;
-- approving a new loan, the first time it is sent.
+- approving a loan, each time it is sent for approval.
 
 If somebody else must do one of them, the CEO gives their role the right
 ([Change What a Role Can Do](#ctl-role-access)).
@@ -154,16 +155,18 @@ from one bank to another. Nothing is spent. It always takes the same road:
 | Send | The accountant, or Finance | The money leaves the first account and waits on account 585, money in transit |
 | Receive | For a cash box, its custodian. For a bank, the accountant or Finance | The money leaves 585 and enters the second account |
 
-The figures at the top count the transfers at each point, and pressing one shows only those: **All Transfers**,
-**Drafts**, **To Approve**, **To Send**, **In Transit**, **Received This Month**. Press a line to open the
+The figures at the top count the transfers at each point: **All Transfers**, **Drafts**, **To Approve**, **To Send**,
+**In Transit**, **Received This Month**. Press one of the first five to see only those. The box above the list searches
+by number, purpose or account. Press a line to open the
 transfer. Its page shows the steps, who did each one, its slips and its entries.
 
 > **Important:** To pay a supplier, an employee or another company, do not use a transfer. Use
 > [Payments · Payment Requests](/payments/requests). Between two companies of the same group, it is a loan or a
 > payment: a transfer stays inside one company.
 
-### Prepare a Transfer {#tre-transfer-new needs="MOD-82 create"}
+### Prepare a Transfer {#tre-transfer-new}
 
+- Who does it: the accountant or Finance.
 - What it changes: nothing in the books. It is a request.
 - Can it be undone? Yes: you can change a draft or cancel it.
 
@@ -189,8 +192,9 @@ under **To Approve**. You are told when they decide.
 
 To correct it before you submit it, press **Edit Transfer**. Once it is submitted, you cannot change it.
 
-### Approve or Refuse a Transfer {#tre-transfer-approve needs="MOD-82 approve"}
+### Approve or Refuse a Transfer {#tre-transfer-approve}
 
+- Who does it: somebody other than the person who prepared it: Management or the CEO, in a new company.
 - What it changes: nothing in the books. It allows the money to leave.
 - Can it be undone? After an approval, the transfer can still be cancelled until it is sent.
 
@@ -206,15 +210,18 @@ approval, it waits under **To Send** for the accountant or Finance.
 
 If you prepared it yourself, you see no **Approve** button, whatever your role. Somebody else decides.
 
-### After a Refusal {#tre-transfer-rejected needs="MOD-82 edit"}
+### After a Refusal {#tre-transfer-rejected}
+
+- Who does it: the accountant or Finance.
 
 1. Open the transfer. Its page shows the reason.
 2. To correct it, press **Reopen as Draft**, and confirm. Press **Edit Transfer**, correct it, then
    **Submit for Approval** again.
 3. To give it up, leave it as it is: it moves no money. Or reopen it, then cancel it.
 
-### Send the Money {#tre-transfer-send needs="MOD-82 disburse"}
+### Send the Money {#tre-transfer-send}
 
+- Who does it: the accountant or Finance.
 - What it changes: the amount leaves the first account in the books, and waits on 585.
 - Can it be undone? No button takes it back. Do it only when the money has really left.
 
@@ -227,10 +234,12 @@ it by itself: it is on the transfer's page as **Fee Request**, and it waits for 
 [Payments · Payment Requests](/payments/requests).
 
 Between two banks that both show the money the same day, press **Send and Receive** instead, in the menu beside
-the button. It does the two steps at once.
+the button. It does the two steps
+at once, with today's date for both. For another day, do the two steps one after the other.
 
-### Confirm That It Arrived {#tre-transfer-receive needs="MOD-82 disburse"}
+### Confirm That It Arrived {#tre-transfer-receive}
 
+- Who does it: for a cash box, its custodian. For a bank or a wallet, the accountant or Finance.
 - What it changes: the amount leaves 585 and enters the second account.
 - Can it be undone? No. Count before you confirm.
 
@@ -253,7 +262,9 @@ If cash was missing, Praxis raises a payment request for the missing part. It is
 Between two currencies, the difference between what left and what arrived goes to an exchange gain (776) or an
 exchange loss (676) by itself.
 
-### Attach the Slip {#tre-transfer-slip needs="MOD-82 edit"}
+### Attach the Slip {#tre-transfer-slip}
+
+- Who does it: the accountant or Finance.
 
 The slip is the proof. Attach it as soon as you have it: the bank's advice, or the receipt of the withdrawal.
 
@@ -263,8 +274,9 @@ The slip is the proof. Attach it as soon as you have it: the bank's advice, or t
 You have finished when the slip is in the list. You can add one at any point of the transfer, except on a cancelled
 one.
 
-### Cancel a Transfer {#tre-transfer-cancel needs="MOD-82 edit"}
+### Cancel a Transfer {#tre-transfer-cancel}
 
+- Who does it: the accountant or Finance.
 - What it changes: nothing in the books.
 - Can it be undone? No. Prepare a new one if you change your mind.
 
@@ -317,8 +329,9 @@ Before the first one, see that the opening amount of the account is in the books
 **Opening Balance** on the account's page. Reconciliation counts the entries only
 ([Write the Opening Balances](#acc-opening)).
 
-### Import a Statement {#tre-recon-import needs="MOD-83 create"}
+### Import a Statement {#tre-recon-import}
 
+- Who does it: the accountant or Finance.
 - What it changes: nothing in the books. The lines are kept beside them, to compare.
 - Can it be undone? No button removes a statement, so read the preview before you accept it.
 
@@ -328,7 +341,8 @@ Before the first one, see that the opening amount of the account is in the books
 3. Under **Import a Statement**, give Praxis the file.
 4. The first time, for a CSV, Excel or PDF file, **New Statement Layout** may open. Praxis proposes which column is the
    date, the amount, the description. Check each one, and the order of the day and the month, against the first rows
-   shown. Then press **Confirm Mapping and Continue**. It is asked once for each kind of file.
+   shown. Then press **Confirm Mapping and Continue**. Praxis
+   remembers your answer, and asks again only when the columns of the file change.
 5. Read the preview. What it says at the top decides:
 
    | What it says | What it means | What to do |
@@ -339,10 +353,13 @@ Before the first one, see that the opening amount of the account is in the books
 
 6. Press **Import This Statement**.
 
-You have finished when the statement is in **Statements**, with its period and its number of lines.
+You have finished when the statement is in **Statements**, with its period and its number of lines. When there are
+several, press the one you want to work on: matching and building are done on that one. It is the newest until you
+choose.
 
-### Match the Lines {#tre-recon-match needs="MOD-83 create"}
+### Match the Lines {#tre-recon-match}
 
+- Who does it: the accountant or Finance.
 - What it changes: nothing in the books. It says which line is which entry.
 - Can it be undone? No button undoes a pair once it is confirmed. Look at the date, the amount and the name first.
 
@@ -355,14 +372,17 @@ You have finished when the statement is in **Statements**, with its period and i
 You have finished when **Lines to Match** no longer counts this account. Any line that is left is explained in
 [A Line Nothing Explains](#tre-recon-unexplained).
 
-### A Line Nothing Explains {#tre-recon-unexplained needs="MOD-83 edit"}
+### A Line Nothing Explains {#tre-recon-unexplained}
+
+- Who does it: the accountant or Finance.
 
 *Nothing in the ledger explains this line* means that the bank shows a movement your books do not have. First find
 out what it is. Then:
 
 | The line is | What to do |
 |---|---|
-| Money out: a bank charge, a direct debit | Press **Record as Payment**. Praxis raises a payment request, already paid on the statement's day. It changes the books once it is approved, in [Payments · Payment Requests](/payments/requests) |
+| Money out, taken by the bank as its charge | Press **Record as Payment**. Praxis raises a payment request at once, already paid on the statement's day and booked as bank charges (631). It changes the books once it is approved, in [Payments · Payment Requests](/payments/requests) |
+| Any other money out: a direct debit, an overdraft's interest, a payment nobody recorded | Do not press **Record as Payment**: it would be booked as a bank charge. Raise a [payment request](/payments/requests) that says what it is for, and have it paid with the day of the statement |
 | Money in from a client | Press **Record as Receipt**. The list of what clients owe opens: open the invoice and record its payment there, with the day and the reference of the statement |
 | Money in that is not from a client, such as interest | Have the accountant write it in Journals: debit the bank account, credit the income account they choose, with the reference of the line ([Write an Entry by Hand](#acc-journal-post)) |
 | A movement already in the books on another day or with another amount | The entry is wrong, or the bank is. Correct the paper it came from, or ask the bank |
@@ -371,10 +391,11 @@ Once the books have the movement, press **Find Matches** again, then **Confirm**
 
 > **Important:** Two buttons do not finish the work today. **Propose Draft Entry** makes a draft that no screen can
 > post afterwards: have the entry written in Journals instead. **Set Aside** takes the line off your list, but its
-> amount stays in the difference, so the reconciliation cannot be approved.
+> amount stays in the difference, so the reconciliation cannot be approved, and no button brings the line back.
 
-### Build It and Sign It Off {#tre-recon-approve needs="MOD-83 create"}
+### Build It and Sign It Off {#tre-recon-approve}
 
+- Who does it: the accountant or Finance builds it. In a new company, the CEO alone approves it.
 - What **Build Reconciliation** changes: nothing in the books. You can build again as often as you need.
 - What **Approve** changes: the reconciliation is locked, with its number and the approver's signature. It cannot be
   undone.
@@ -392,15 +413,17 @@ Once the books have the movement, press **Find Matches** again, then **Confirm**
    | **Balance per the statement** | What the bank says |
    | **Unexplained difference** | What is left. It must be zero |
 
-3. If the difference is zero, the work of the person who prepares is finished. The people who can approve are told, and
-   find it in [Control · Approvals](/control/approvals).
-4. The approver opens the account in [Treasury · Reconciliation](/treasury/reconciliation), reads the statement and
-   presses **Approve**. Praxis asks them to prove it is them, with a password, a fingerprint or a face: that is their
+3. If the difference is zero, the work of the person who prepares is finished. The people who can approve were told the
+   first time it was built, whatever the difference was, so tell them yourself when it is ready. They find it in
+   [Control · Approvals](/control/approvals).
+4. The approver opens the account in [Treasury · Reconciliation](/treasury/reconciliation). The page does not show what
+   somebody else built: they press **Build Reconciliation** again, read the statement, and press **Approve**. Praxis asks them to prove it is them, with a password, a fingerprint or a face: that is their
    signature.
 
 You have finished when it says that it is approved. The account now shows that day under **Last Reconciled**.
-**Issue Document** makes the signed paper an auditor asks for, and files it in the vault. Before the approval, the
-paper says *Draft*.
+**Issue Document** makes the signed paper an auditor asks for, and files
+it in the [Library](/library). Press it before you leave the page: the reconciliation is not shown again afterwards. Before
+the approval, the paper says *Draft*.
 
 #### When the Difference Is Not Zero
 
@@ -414,8 +437,9 @@ Look at the amount itself. It often says what is wrong:
   for that day.
 - It is an amount and a few hundred francs. Look for a bank charge.
 
-### Count a Cash Box {#tre-count needs="MOD-83 create"}
+### Count a Cash Box {#tre-count}
 
+- Who does it: the custodian, the accountant or Finance.
 - What it changes: nothing in the books until the count is approved.
 - Can it be undone? Yes, it can be cancelled until it is approved.
 
@@ -435,20 +459,25 @@ amount. The count is in **Counts**, as a draft. The custodian now has to attest 
 If there is a difference, look for its reason before anything else: a receipt nobody recorded, a payment made twice, a
 transfer not confirmed. If you find it, correct it, press **Cancel** on this count, and count again.
 
-### Attest a Count {#tre-count-attest needs="MOD-83 edit"}
+### Attest a Count {#tre-count-attest}
+
+- Who does it: the custodian of the cash box.
 
 The custodian says: this is what was in the box. If the box has a custodian, nobody else can do it.
 
 1. Open the cash box in [Treasury · Reconciliation](/treasury/reconciliation). Nobody sends a message for this: the
    box says what waits, and **Counts to Attest** counts it.
 2. Under **Counts**, check the **Counted**, the **Ledger** and the **Difference**.
-3. Press **Attest**. If there is a difference, Praxis asks for the explanation when it has none.
+3. If there is a difference and nobody explained it, write the reason in **Explanation, if the count will not agree with
+   the books**, under **Count the Cash**.
+4. Press **Attest**.
 
 You have finished when the count says *Attested*. The people who can approve are told, and find it in
 [Control · Approvals](/control/approvals).
 
-### Approve a Count {#tre-count-approve needs="MOD-83 approve"}
+### Approve a Count {#tre-count-approve}
 
+- Who does it: in a new company, the CEO alone.
 - What it changes: the count is locked. If cash was missing or in excess, the books are put right.
 - Can it be undone? No.
 
@@ -463,8 +492,9 @@ You have finished when the count says *Attested*. The people who can approve are
 | Less cash than the books | It raises a payment request for the missing amount. The count shows **Shortfall Payment Request**: open it. Once approved, the loss is in account 658 |
 | More cash than the books | It writes the entry at once: debit the cash box, credit 758. The count says **Surplus posted** |
 
-You have finished when the count says *Approved*. **Issue Sheet** makes the signed count sheet and files it in the
-vault.
+You have finished when the count says *Approved*. **Issue Sheet** makes the count sheet and files it
+in the [Library](/library). It can be pressed as soon as the count is attested, but the approver's signature is on it only
+after the approval.
 
 #### Messages You May See
 
@@ -477,7 +507,7 @@ vault.
 | Match or post the remaining lines before approving. | The difference is not zero | See [Build It and Sign It Off](#tre-recon-approve) |
 | This reconciliation still has an unexplained difference of *amount*. | The same, when you approve | The same |
 | The reconciliation for the period ending *date* is no longer a draft, so it cannot be rebuilt. | It is approved | Nothing. Work on the next month |
-| The count is short by *amount*. A variance must carry an explanation before it is attested. | The difference has no explanation | Write it |
+| The count is short by *amount*. A variance must carry an explanation before it is attested. | The difference has no explanation | Write it in the box under **Count the Cash**, then press **Attest** again |
 | Only the designated custodian can attest this physical cash count | You are not the custodian of this box | Ask them |
 | Cash count must be attested before approval | The custodian has not said yes yet | Ask them |
 | Over the float limit | The box holds more than it should | Take the excess to the bank, with a transfer |
@@ -528,8 +558,9 @@ The first question of the form is what kind of credit it is. Take the word of yo
 | Other Bank Credit | Any other credit from a bank |
 | Private Loan | Money from a person or a company that is not a bank: a director, a shareholder, a company of the group, a savings group |
 
-### Record a Loan {#tre-loan-new needs="MOD-53 create"}
+### Record a Loan {#tre-loan-new}
 
+- Who does it: the accountant or Finance.
 - What it changes: nothing in the books yet. The loan goes for approval.
 - Can it be undone? Yes, until its money arrives: it can be corrected or cancelled.
 
@@ -537,17 +568,19 @@ Have the contract beside you.
 
 1. Open [Treasury · Financing](/treasury/financing) and press **New Loan**.
 2. In **The Credit**, choose **We Borrow** or **We Lend**, the **Kind of Credit** and the **Company**. Tick
-   **It Was Already Running** if the money came in before you used Praxis: only what is still owed is then recorded.
+   **It Was Already Running** if the money came in before you used Praxis: only what is still owed is then recorded, and **Account the
+   Balance Sits On Today** asks for the other side of that entry. Your accountant gives it.
 3. In **Who Lends**, choose the lender. If it is not in the list, choose **Someone Not Listed Yet** or **A Bank Not
    Listed Yet**, and give its name.
-4. In **The Amount**, enter the amount and the **Account That Receives the Money**. The name of the first box changes
-   with the kind: **Amount Borrowed**, **Limit**, **Amount Guaranteed**, **Price of What Is Leased**.
+4. In **The Amount**, enter the amount, the **Currency** and the **Account That Receives the Money**. If you do not know
+   the account yet, leave **Say later**. The name of the first box changes with the kind: **Amount Borrowed**, **Limit**,
+   **Amount Guaranteed**, **Price of What Is Leased**. For a guarantee, say also **What It Guarantees** and who it is
+   **Given To**.
 5. In **The Interest**, enter what the contract says:
 
    | Field | What it means |
    |---|---|
-   | **Simple Interest** | Interest on the money still owed. It is what most bank loans use |
-   | **Compound Interest** | Interest also on the interest not paid yet |
+   | **How It Is Worked Out** | **Simple Interest**: on the money still owed. **Compound Interest**: also on the interest not paid yet. **No Interest**. The contract says which |
    | **Rate (%)**, **The Rate Is** | The figure, and whether it is for a month or for a year. Read the contract twice here |
    | **Time Is Counted** | By month, or by day on a year of 360 or 365 days. The contract says which |
 
@@ -561,19 +594,23 @@ Have the contract beside you.
    | **One Payment at the End** | Everything at once |
    | **When It Suits Both Sides** | No dates. Often used with a director or a company of the group |
 
-7. Some groups are closed. Press **Fill In** on those you need: **Fees**, **The Bank's Own Table**,
-   **Operations Files That Use It**, **Reminders** (who is warned, and how many days before) and **Other Details**.
-8. Read the cost beside the form: **Total to Repay**, **Interest**, **What Reaches the Account** and **True Cost a
+7. Check **How Often** it is repaid, and give **First Payment On** if the first payment is not one period after the start.
+   **Months With Interest Only** is for a bank that takes the interest alone at the beginning.
+8. In **Reminders**, choose who is warned. At least one person is needed. Praxis proposes 7, 3 and 1 days before.
+9. Some groups are closed. Press **Fill In** on those you need: **Fees**, **The Bank's Own Table**,
+   **Operations Files That Use It** and **Other Details**.
+10. Read the cost beside the form: **Total to Repay**, **Interest**, **What Reaches the Account** and **True Cost a
    Year**, which counts the fees too. Press **See Every Payment** and compare the table with the contract.
-9. Press **Send for Approval**.
+11. Press **Send for Approval**.
 
 Your part is finished when the loan's page opens with *Waiting Approval*. In a new company the CEO approves. They are
 told, and find it in [Control · Approvals](/control/approvals) and in Financing, under **To Approve**.
 
 Made a mistake? While it waits, open the menu beside the buttons and press **Correct the Loan**.
 
-### Approve or Refuse a Loan {#tre-loan-approve needs="MOD-53 approve"}
+### Approve or Refuse a Loan {#tre-loan-approve}
 
+- Who does it: in a new company, the CEO.
 - What it changes: it depends on the kind, as the table below says. For a loan whose money is still to come, nothing
   moves yet.
 - Can it be undone? Until the money arrives, the loan can be cancelled.
@@ -591,17 +628,18 @@ The person who recorded it is told. What happens next:
 | It was already running | Praxis writes what is still owed in the books, and the loan runs |
 | Money we lend | Praxis prepares the payment request that hands the money over. The loan runs from the day it is paid |
 
-The person who recorded a loan cannot approve it. After a refusal they press **Correct and Send Again**, or, in the
+The person who recorded a loan cannot approve it, except the CEO, who is asked to confirm. After a refusal they press **Correct and Send Again**, or, in the
 menu, **Cancel the Loan**.
 
-### Record the Money Received {#tre-loan-received needs="MOD-53 approve"}
+### Record the Money Received {#tre-loan-received}
 
+- Who does it: in a new company, Management or the CEO.
 - What it changes: the money enters the bank account in the books, and what you owe the lender is written. Interest
   runs from that day.
 - Can it be undone? Yes, as long as no payment and no fee has been recorded on the loan:
   [Take It Back](#tre-loan-undo).
 
-In a new company, Management or the CEO does this. The accountant tells them when the money is on the bank statement.
+The accountant tells them when the money is on the bank statement.
 
 1. Open the loan and press **Record the Money Received**.
 2. Enter **Received On**: the day on the bank statement. If it is not the day of the contract, Praxis works out the
@@ -626,10 +664,12 @@ Praxis does this by itself:
   is late.
 
 To see what is coming, press **Due Soon**. Each line says the day, the loan, what is due and the amount. A note says so
-when an account does not hold enough for the payments that leave it: make a [transfer](#tre-transfer-new) in time.
+when an account does not hold enough for the payments that leave it: make a [transfer](#tre-transfer-new) in time. **How far ahead**
+chooses the number of days you see.
 
-### Make a Loan Payment {#tre-loan-pay needs="MOD-53 edit"}
+### Make a Loan Payment {#tre-loan-pay}
 
+- Who does it: the accountant or Finance asks. Who may pay, pays: in a new company, the CEO alone.
 - What asking changes: nothing in the books.
 - What paying changes: the money leaves the account. The interest is paid first, then the loan goes down by the rest.
 - Can it be undone? Before it is paid, refuse or cancel the payment request. Once it is paid, no button undoes it.
@@ -638,16 +678,17 @@ Most payments are asked for by Praxis two days before. To ask for one yourself, 
 
 1. Open the loan. In **Repayments**, press **Ask for Payment** on its line. Or press **Ask for a Repayment** at the
    top, and choose **One Payment**, **Everything** or **Another Amount**.
-2. Check **Day It Will Be Paid**: the interest runs until that day. If it is late, **Penalty for Paying Late** is worked
+2. For **Everything**, choose the **Day It Will Be Paid**: the interest runs until that day. The two others are counted
+   today. If it is late, **Penalty for Paying Late** is worked
    out from the contract's rate. Type the lender's own figure if it is another.
 3. Read **To Pay**, then press **Ask for the Payment**.
 
 Then it follows the road of every payment:
 
 1. The payment request is approved in [Control · Approvals](/control/approvals).
-2. It is paid in [Payments · Payment Requests](/payments/requests), by who may pay. If the bank takes the money by
-   itself, do not pay it there: when you see it on the statement, open the loan, go to **Repayments**, and press
-   **The Bank Took It**. Enter the day, the account and the amount of the statement, then press
+2. It is paid in [Payments · Payment Requests](/payments/requests), by who may pay. If the lender is a bank and
+   it takes the money by itself, do not pay it there: when you see it on the statement, open the loan, go to
+   **Repayments**, and press **The Bank Took It** on the approved request, at the top. Enter the day, the account and the amount of the statement, then press
    **Record the Payment**.
 
 You have finished when the line says *Paid* and **Still Owed** has gone down.
@@ -677,12 +718,15 @@ Nobody presses a button to close a loan. When the last payment is paid, it says 
 A credit line, an overdraft and a guarantee have no last payment. Somebody who approves presses **Close This Credit**
 or **Release the Guarantee** in the menu, and gives the day. It cannot be undone.
 
-### Follow the Lender's Own Table {#tre-loan-table needs="MOD-53 edit"}
+### Follow the Lender's Own Table {#tre-loan-table}
+
+- Who does it: the accountant or Finance.
 
 When the bank gives a repayment table, it wins over the one of Praxis.
 
 1. Open the loan, then the menu, and press **Enter the Bank's Table**. For a lender that is not a bank, it reads
-   **Enter the Agreed Table**.
+   **Enter the Agreed Table**. Once a
+   table is followed, the button is **Correct the Table**.
 2. Press **Paste From a Spreadsheet** and paste the lines: the date, the principal, the interest, the fees. Press
    **Read the Lines**. Or type them with **Add a Line**.
 3. Look under the table: the principal of all the lines must be the amount of the loan. Praxis says how much is missing.
@@ -691,7 +735,9 @@ When the bank gives a repayment table, it wins over the one of Praxis.
 The payments already made or asked for stay as they are. If somebody pays more than what was due, ask the bank for its
 new table and enter it again.
 
-### Change Something on a Running Loan {#tre-loan-change needs="MOD-53 edit"}
+### Change Something on a Running Loan {#tre-loan-change}
+
+- Who does it: the accountant or Finance.
 
 These are in the menu beside the buttons.
 
@@ -707,8 +753,9 @@ These are in the menu beside the buttons.
 What waits for somebody else is at the top of **Repayments**. They press **Approve** or **Refuse**. The person who
 recorded it can press **Take Back** before that.
 
-### Take Back Money Recorded by Mistake {#tre-loan-undo needs="MOD-53 approve"}
+### Take Back Money Recorded by Mistake {#tre-loan-undo}
 
+- Who does it: in a new company, Management or the CEO.
 - What it changes: the entry that brought the money in is reversed, with the interest written since. The loan waits for
   its money again.
 - Can it be undone? Record the money again, with the right day and amount.
@@ -716,7 +763,9 @@ recorded it can press **Take Back** before that.
 Open the menu beside the buttons, press **Take Back What Was Recorded**, say why, then press **Reverse the Entry**. It
 is offered only while no payment and no fee is recorded on the loan.
 
-### Lend Money {#tre-lend needs="MOD-53 create"}
+### Lend Money {#tre-lend}
+
+- Who does it: the accountant or Finance.
 
 1. Press **New Loan** and choose **We Lend**. Fill in the form as for a loan you take, with **Who Borrows**.
 2. Once it is approved, Praxis prepares the payment request. When it is approved and paid, the loan runs.
@@ -729,8 +778,8 @@ What others owe you is in **Owed to Us**, and their next payment in **Next Payme
 
 Record an **Overdraft** with its limit and the **Account That May Go Below Zero**. From then on, transfers and payments
 can use that money, and [Treasury · Accounts](/treasury/accounts) shows **Overdraft Agreed** on the card. Its page
-shows **Below Zero, Month by Month**: an estimate of the interest, to compare with what the bank takes. Praxis does not
-write it in the books: the bank takes it, and you record it from the statement with **Record as Payment**.
+shows **Below Zero, Month by Month**: an estimate of the interest, to compare with what the bank takes. Praxis does not write it in the books: the bank takes it, and you record it with a payment request that names the
+interest account your accountant gives ([A Line Nothing Explains](#tre-recon-unexplained)).
 
 Record a **Credit Line** with its limit. Each time you take money from it, record a loan and choose the line in
 **Drawn On a Credit Line**. The line's page shows **Drawn** and **Left to Draw**.
@@ -751,7 +800,7 @@ entries: nothing already in the books moves.
 | All of this loan is already repaid, or already asked for | A payment request exists for the rest | Look for it in **Repayments** |
 | A payment request already asks for this instalment. | The same, for one payment | Have that request approved and paid |
 | This payment request is not approved yet. Have it approved, then confirm what the bank took. | The bank took the money before the approval | Have the request approved first |
-| The bank took more than was approved. Confirm the approved amount, then ask for the rest. | The amounts differ | Do what it says |
+| *Amount* was approved. Confirm that, then ask for the rest. | The bank took more than was approved | Do what it says |
 | A loan closes by itself once everything is repaid. | There is nothing to press | Repay what is left |
 | A repayment or a fee is already recorded on this loan, so its first entry stays. | It is too late to take the money back | Ask your accountant how to correct it |
 | *Account* needs *amount* more to make these payments. | The account is too low for what is coming | Prepare a [transfer](#tre-transfer-new) |

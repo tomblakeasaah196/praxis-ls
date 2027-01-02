@@ -19,6 +19,9 @@ Un mot que vous ne connaissez pas, par exemple débit, journal ou amortissement,
 > deuxième écriture, et les deux restent. Ce chapitre dit, avant chaque bouton, ce qu'il change et si l'on peut
 > revenir en arrière. Entraînez-vous d'abord dans **TEST** : rien de ce que vous y faites n'atteint vos vrais comptes.
 
+Quand ce chapitre dit votre comptable, il parle de la personne qui répond des comptes de l'entreprise : votre chef comptable, ou le
+cabinet extérieur qui les prépare. Si c'est vous, la décision est à vous.
+
 ## Par où commencer {#acc-begin}
 
 ### Avant la première écriture {#acc-begin-setup}
@@ -208,7 +211,7 @@ Journals est la liste de toutes les écritures, qu'elles viennent de Praxis ou d
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| No. | Le numéro de l'écriture. Praxis donne les numéros dans l'ordre |
+| No. | Le numéro de l'écriture. Chaque journal repart de 1 chaque mois, donc le même numéro revient : pour désigner une écriture, donnez aussi sa date et sa description |
 | Date | Le jour pour lequel l'écriture compte, et non celui où elle a été saisie |
 | **Description** | Ce qui s'est passé, en quelques mots |
 | **Source Ref** | La pièce derrière l'écriture : un numéro de facture, une demande de décaissement, ou ce que la personne a saisi |
@@ -224,11 +227,12 @@ la première.
 > **Important:** La liste montre une ligne par écriture. Elle ne s'ouvre pas, et ne montre pas les débits et les
 > crédits. Avant de comptabiliser, gardez une copie de vos lignes : vous en aurez besoin si l'écriture est fausse.
 
-### Passer une écriture à la main {#acc-journal-post needs="MOD-55 create"}
+### Passer une écriture à la main {#acc-journal-post}
 
+- Qui le fait : le comptable.
 - Ce que cela change : l'écriture compte aussitôt dans la balance et dans tous les états.
 - Peut-on revenir en arrière ? Elle ne peut être ni modifiée ni effacée, mais elle peut être
-  [extournée](#acc-journal-reverse).
+  extournée, puis repassée ([Extourner une écriture](#acc-journal-reverse)).
 
 Avant de commencer, regardez [Ce que Praxis écrit tout seul](#acc-automatic) : si votre événement est dans ce
 tableau, ne l'écrivez pas ici. Ayez la pièce à côté de vous, et sachez quels comptes utiliser. Sinon, demandez à votre
@@ -240,7 +244,7 @@ comptable.
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
    | **Entity** (« Entité ») | La société dont vous tenez les comptes | Oui |
-   | **Journal** | OD pour la plupart des écritures passées à la main ([Les cinq journaux](#acc-words-journals)) | Oui |
+   | **Journal** | Tapez `OD` : c'est celui de la plupart des écritures passées à la main ([Les cinq journaux](#acc-words-journals)). Le *VT* gris dans le champ vide n'est qu'un exemple | Oui |
    | **Entry Date** (« Date de l'écriture ») | Le jour où l'événement a eu lieu. Son mois doit être encore ouvert | Oui |
    | **Source Document Ref** (« Référence de la pièce ») | Le numéro de la pièce : un contrat, une lettre, un reçu | Oui, pour comptabiliser |
    | **Description** | Ce qui s'est passé, pour qu'une autre personne le comprenne dans un an : *Assurance 2027, premier semestre* | Non, mais remplissez-la toujours |
@@ -256,7 +260,9 @@ comptable.
 
 Vous avez terminé quand *Entry validated and posted* s'affiche et que votre écriture est dans la liste avec le statut
 *validated*. Personne n'est prévenu et personne n'a à l'approuver. Pour voir son effet, ouvrez
-[Statements](#acc-trial-balance) : vos comptes ont bougé de ces montants.
+[la balance](#acc-trial-balance) : chaque compte a bougé de son montant, du côté que vous avez choisi.
+
+Vous trouvez une erreur après avoir comptabilisé ? [Extournez l'écriture](#acc-journal-reverse), puis repassez-la.
 
 > **Important:** N'enregistrez pas de brouillon. Sans la coche, le bouton est **Save draft**, et aucun écran ne peut
 > ensuite ouvrir, terminer ou supprimer ce brouillon. Il ne change rien dans les comptes, mais il reste dans la liste.
@@ -265,15 +271,31 @@ Vous avez terminé quand *Entry validated and posted* s'affiche et que votre éc
 Un exemple : un fournisseur vous écrit que votre entreprise lui doit 50 000 XAF de frais divers. Mettez 50 000 au débit
 de 658, parce que la charge augmente. Mettez 50 000 au crédit de 4011, parce que vous devez maintenant cet argent.
 
-### Extourner une écriture {#acc-journal-reverse needs="MOD-55 approve"}
+#### Les messages que vous pouvez voir
 
+| Message | Ce qu'il veut dire | Ce qu'il faut faire |
+|---|---|---|
+| A journal entry needs at least two lines. | Une seule ligne a un montant | Ajoutez l'autre côté |
+| Out of balance by *amount*. | Les débits et les crédits ne sont pas égaux | Cherchez la ligne fausse ou manquante |
+| Line 2: enter a debit OR a credit, not both. | La ligne a un montant des deux côtés | Videz l'un des deux |
+| Line 2: choose an account. | La ligne a un montant et pas de compte | Choisissez-le |
+| Account *number* is both debited and credited | Le même compte est des deux côtés | Gardez une seule ligne, avec la différence |
+| A validated entry requires source_doc_ref | **Source Document Ref** est vide | Saisissez le numéro de la pièce |
+| The month of *date* is closed in the books. The next open month starts on *date*. « Le mois du *date* est clôturé en comptabilité. Le prochain mois ouvert commence le *date*. » | Personne ne peut plus écrire dans ce mois | Prenez le jour que le message donne, et dites la vraie date dans la description |
+| The books have no month for *date*. The first open month starts on *date*. « La comptabilité n'a pas de mois pour le *date*. » | La date est avant le début de vos comptes, ou mal saisie | Corrigez la date |
+| Money leaves a bank or cash account only through an approved payment request. Raise one for this payment. « L'argent ne sort d'une banque ou d'une caisse que par une demande de décaissement approuvée. » | Vous avez mis un compte de classe 5 au crédit | Créez une demande de décaissement dans [Payments · Payment Requests](/payments/requests) |
+| Account *number* is followed file by file, and this entry names no operations file. | Le compte demande un dossier, et ce formulaire ne peut pas en nommer un | Utilisez la pièce de ce dossier, ou demandez un autre compte à votre comptable |
+| Account *number* is a heading, so nothing can be recorded on it. Choose an account under it. | Seuls les comptes de détail reçoivent des écritures | Choisissez-en un en dessous |
+| Account *number* is kept in *currency*, so its line must be in *currency* too. | Le compte est dans une autre devise | Enregistrez l'argent comme encaissement, paiement ou virement |
+
+### Extourner une écriture {#acc-journal-reverse}
+
+- Qui le fait : dans une nouvelle entreprise, le CEO seul. Si vous êtes le comptable, vous ne voyez pas le
+  bouton : donnez au CEO la date, la description, le journal et le numéro de l'écriture, et dites pourquoi.
 - Ce que cela change : Praxis passe une deuxième écriture, avec les débits et les crédits dans l'autre sens. Les deux
   ensemble font zéro.
 - Peut-on revenir en arrière ? Non : une extourne ne s'extourne pas, et une écriture ne s'extourne qu'une fois. Si vous
   en extournez une par erreur, repassez-la à la main.
-
-Dans une nouvelle entreprise, seul le CEO voit **Reverse**. Si vous êtes le comptable, donnez-lui le numéro de
-l'écriture, sa date et la raison. Aucun bouton ne permet de le demander.
 
 D'abord, vérifiez que c'est la bonne façon de corriger. Une écriture de Praxis appartient à une pièce, et c'est la pièce
 qu'il faut corriger :
@@ -301,11 +323,19 @@ Vous avez terminé quand la première écriture dit **Reversed by** avec un num�
 **Reversal of**. Toutes les personnes qui peuvent ouvrir Journals sont prévenues par la cloche. Passez maintenant la bonne
 écriture, s'il y en a une ([Passer une écriture à la main](#acc-journal-post)).
 
-### Écrire les soldes d'ouverture {#acc-opening needs="MOD-55 create"}
+#### Les messages quand vous extournez
+
+| Message | Ce qu'il veut dire | Ce qu'il faut faire |
+|---|---|---|
+| Entry has already been reversed | Quelqu'un l'a extournée avant vous | Rien. Cherchez son extourne dans la liste |
+| No permission for MOD-55.approve | Votre rôle ne le permet pas | Demandez à une personne qui en a le droit |
+
+### Écrire les soldes d'ouverture {#acc-opening}
 
 Les soldes d'ouverture sont ce que l'entreprise possédait et devait la veille du jour où elle a commencé dans Praxis. Ils
 viennent du dernier **Bilan** que votre comptable a fait.
 
+- Qui le fait : le comptable.
 - Ce que cela change : tous les états après ce jour partent de ces montants.
 - Peut-on revenir en arrière ? Seulement par une extourne : faites relire les lignes par votre comptable avant de
   comptabiliser.
@@ -328,25 +358,6 @@ même chose :
 
 Écrit aux deux endroits, il est compté deux fois dans [Treasury · Accounts](/treasury/accounts). Demandez à votre comptable
 lequel votre entreprise utilise, et gardez-le.
-
-#### Les messages que vous pouvez voir
-
-| Message | Ce qu'il veut dire | Ce qu'il faut faire |
-|---|---|---|
-| A journal entry needs at least two lines. | Une seule ligne a un montant | Ajoutez l'autre côté |
-| Out of balance by *amount*. | Les débits et les crédits ne sont pas égaux | Cherchez la ligne fausse ou manquante |
-| Line 2: enter a debit OR a credit, not both. | La ligne a un montant des deux côtés | Videz l'un des deux |
-| Line 2: choose an account. | La ligne a un montant et pas de compte | Choisissez-le |
-| Account *number* is both debited and credited | Le même compte est des deux côtés | Gardez une seule ligne, avec la différence |
-| A validated entry requires source_doc_ref | **Source Document Ref** est vide | Saisissez le numéro de la pièce |
-| The month of *date* is closed in the books. The next open month starts on *date*. « Le mois du *date* est clôturé en comptabilité. Le prochain mois ouvert commence le *date*. » | Personne ne peut plus écrire dans ce mois | Prenez le jour que le message donne, et dites la vraie date dans la description |
-| The books have no month for *date*. The first open month starts on *date*. « La comptabilité n'a pas de mois pour le *date*. » | La date est avant le début de vos comptes, ou mal saisie | Corrigez la date |
-| Money leaves a bank or cash account only through an approved payment request. Raise one for this payment. « L'argent ne sort d'une banque ou d'une caisse que par une demande de décaissement approuvée. » | Vous avez mis un compte de classe 5 au crédit | Créez une demande de décaissement dans [Payments · Payment Requests](/payments/requests) |
-| Account *number* is followed file by file, and this entry names no operations file. | Le compte demande un dossier, et ce formulaire ne peut pas en nommer un | Utilisez la pièce de ce dossier, ou demandez un autre compte à votre comptable |
-| Account *number* is a heading, so nothing can be recorded on it. Choose an account under it. | Seuls les comptes de détail reçoivent des écritures | Choisissez-en un en dessous |
-| Account *number* is kept in *currency*, so its line must be in *currency* too. | Le compte est dans une autre devise | Enregistrez l'argent comme encaissement, paiement ou virement |
-| Entry has already been reversed | Quelqu'un l'a extournée avant vous | Rien. Cherchez son extourne dans la liste |
-| No permission for MOD-55.approve | Votre rôle ne le permet pas | Demandez à une personne qui en a le droit |
 
 ## Plan comptable {#acc-coa screen=/accounting/chart-of-accounts}
 
@@ -455,7 +466,8 @@ de chaque société, et ne dit pas laquelle tant que vous ne l'avez pas choisie.
 ### Lire la balance générale {#acc-trial-balance}
 
 Elle liste tous les comptes qui ont bougé, avec leur total au **Debit** et leur total au **Credit**. Elle montre seulement les
-numéros des comptes : cherchez un numéro dans [Chart of Accounts](#acc-coa).
+numéros des comptes : cherchez un numéro dans [Chart of Accounts](#acc-coa). Une écriture et son extourne sont comptées toutes les deux : un
+compte peut donc montrer un gros montant de chaque côté, et c'est la différence entre les deux qui compte.
 
 Comment la contrôler. Sous la liste, les deux totaux doivent être les mêmes, et *Balanced* doit dire *Yes* ou *Oui*. Cela prouve
 qu'il ne manque rien d'un côté. Cela ne prouve pas que les bons comptes ont été utilisés. Regardez ceux-ci :
@@ -486,6 +498,10 @@ Il répond à une question : l'entreprise a-t-elle gagné de l'argent sur cette 
 | Hao net | Ce qu'ont rapporté les opérations hors activités ordinaires | La classe 8 seule. Elle est déjà dans les deux lignes du dessus |
 | Result | Les produits moins les charges | Un signe moins veut dire une perte |
 
+Pour savoir si l'entreprise a gagné de l'argent cette année, choisissez **Entity**, laissez **Period** sur *All periods*, mettez le 1er janvier
+dans **From** et aujourd'hui dans **To**, appuyez sur **Apply** et lisez *Result*. Il n'est juste que si tous les mois de l'année sont complets :
+la paie, les factures des fournisseurs et l'amortissement.
+
 Comment le contrôler. Choisissez deux fois le même mois, cette année et l'année dernière, et demandez-vous pourquoi chaque ligne a
 changé. Un mois sans carburant, sans salaires ou sans amortissement est un mois où il manque quelque chose.
 
@@ -507,9 +523,15 @@ Il montre ce que l'entreprise possède et ce qu'elle doit, à un jour donné.
 > **Important:** Laissez **Period** sur *All periods* et **From** vide, et mettez le jour voulu dans **To**. Si vous choisissez un
 > mois, vous ne voyez que ce qui a bougé dans ce mois, et pas ce que l'entreprise possède.
 
-Comment le contrôler. *Balanced* doit dire *Yes* ou *Oui*. Comparez-le ensuite au dernier bilan de votre comptable : la différence
-doit s'expliquer par ce qui s'est passé depuis. Si les soldes d'ouverture n'ont jamais été écrits, il part de zéro et il est trop bas
-([Écrire les soldes d'ouverture](#acc-opening)).
+Comment le contrôler. *Balanced* doit dire *Yes* ou *Oui*. Comparez-le ensuite au dernier bilan de votre comptable : la
+différence doit s'expliquer par ce qui s'est passé depuis. Deux vérifications disent s'il manque quelque chose :
+
+- l'argent. Additionnez les comptes de [Treasury · Accounts](/treasury/accounts). Si c'est plus que ce que contiennent, dans la balance, les
+  comptes qui commencent par 5, un montant d'ouverture n'a jamais été écrit dans Journals, et le bilan est trop bas
+  ([Écrire les soldes d'ouverture](#acc-opening)) ;
+- les immobilisations. Regardez **Acquisition Cost** (« Coût d'acquisition ») dans [Accounting · Assets](/accounting/assets). Si c'est plus que
+  ce que contiennent les comptes qui commencent par 2, des immobilisations sont dans le registre et pas dans les comptes. Dites-le à votre
+  comptable.
 
 ### Le grand livre {#acc-ledger}
 
@@ -571,27 +593,29 @@ fiscales faites et ses comptes bancaires d'accord.
 
 ### Avant de clôturer {#acc-close-check}
 
-Vérifiez ceci pour le mois, dans cet ordre. Choisissez votre société et le mois dans
-[Accounting · Statements](/accounting/statements).
+Vérifiez ceci pour le mois, dans cet ordre, et pour chacune de vos sociétés. Le comptable ne peut pas ouvrir tous les écrans : quand l'un
+d'eux n'est pas dans votre accès, demandez à la personne de la dernière colonne.
 
-1. Toutes les factures et tous les avoirs du mois sont comptabilisés, dans [Billing · Invoices](/billing/invoices).
-2. Toutes les factures de fournisseurs reçues pour le mois sont comptabilisées, dans
-   [Payments · Payables](/payments/payables).
-3. Tous les paiements et les encaissements du mois sont enregistrés, et chaque compte bancaire concorde avec son relevé, dans
-   [Treasury · Reconciliation](/treasury/reconciliation).
-4. Aucun virement n'est encore en route, dans [Treasury · Transfers](/treasury/transfers).
-5. Les caisses ont été comptées.
-6. La paie du mois est validée, dans [People & HR · Payroll](/hr/payroll).
-7. L'amortissement de chaque immobilisation est comptabilisé pour le mois, dans
-   [Accounting · Assets](/accounting/assets).
-8. Les déclarations fiscales du mois sont faites et contrôlées ([Tax Center](#acc-tax)), et la TVA est soldée
-   ([Solder la TVA du mois](#acc-tax-clear)).
-9. La balance est juste ([Lire la balance générale](#acc-trial-balance)), et le **Compte De Résultat** est cohérent.
+| À vérifier | Où | C'est fait quand | Si vous ne pouvez pas l'ouvrir |
+|---|---|---|---|
+| Les factures et les avoirs des clients | [Billing · Invoices](/billing/invoices) | Aucune facture datée du mois n'est encore en brouillon | Finance |
+| Les factures des fournisseurs | [Payments · Payables](/payments/payables) | Toutes celles reçues pour le mois y sont, comptabilisées. Demandez aux personnes qui achètent si elles en gardent encore une | Finance |
+| La paie | [People & HR · Payroll](/hr/payroll), ou une écriture du journal PAIE datée du mois dans [Journals](/accounting/journals) | La paie du mois est validée | HR |
+| Les virements internes | [Treasury · Transfers](/treasury/transfers) | Il ne reste rien sous **In Transit** (« En transit ») | Finance |
+| Les comptes de banque et Mobile Money | [Treasury · Reconciliation](/treasury/reconciliation) | **Last Reconciled** (« Dernier rapprochement ») montre le dernier jour du mois. *Never* (« Jamais ») veut dire que personne ne l'a contrôlé, même quand rien n'attend ([Rapprocher un compte bancaire](#tre-recon-bank)) | Finance |
+| Les caisses | Le même écran | Un comptage a été fait et approuvé à la fin du mois ([Compter une caisse](#tre-count)) | Finance |
+| L'amortissement | [Accounting · Assets](/accounting/assets) | Sur la page de chaque immobilisation en service, le mois dit **Posted** (« Comptabilisé ») | Finance |
+| Les déclarations fiscales | [Accounting · Tax Center](/accounting/tax?tab=declarations) | Il y en a une pour chaque impôt que votre entreprise déclare au mois, et son montant a été contrôlé. Votre conseiller fiscal vous donne la liste | Finance |
+| La TVA | [Statements](/accounting/statements), **Trial Balance** | Les comptes qui commencent par 443 et 445 font zéro ([Solder la TVA du mois](#acc-tax-clear)) | Finance |
+| L'ensemble | Le même écran | La balance est équilibrée, et le **Compte De Résultat** est cohérent : aucune charge attendue ne manque | Finance |
+
+Si une seule n'est pas faite, ne clôturez pas. Rien dans Praxis ne vous oblige à clôturer un mois à une date donnée.
 
 Praxis ne vérifie qu'une chose : que les débits du mois égalent ses crédits. Tout le reste est à vérifier par vous.
 
-### Geler un mois {#acc-freeze needs="MOD-59 edit"}
+### Geler un mois {#acc-freeze}
 
+- Qui le fait : le comptable.
 - Ce que cela change : personne ne peut plus écrire dans le mois. Aucun chiffre ne change.
 - Peut-on revenir en arrière ? Non.
 
@@ -600,14 +624,15 @@ bougent plus pendant qu'elle lit. Si personne ne doit les lire, passez directeme
 
 1. Ouvrez [Accounting · Statements](/accounting/statements), puis **Periods / Close**.
 2. Trouvez le mois, et vérifiez ses dates. Si votre groupe a plusieurs sociétés, le même mois y est une fois pour chacune, et la
-   ligne ne dit pas laquelle : terminez d'abord les vérifications de toutes les sociétés, puis faites toutes ces lignes le même
-   jour.
+   ligne ne dit pas laquelle. N'appuyez sur aucune tant que les vérifications ne sont pas terminées pour toutes les sociétés, puis faites
+   toutes ces lignes le même jour.
 3. Appuyez sur **Freeze**, puis sur **Freeze period**.
 
 Vous avez terminé quand la ligne dit *FROZEN*.
 
-### Le clôturer {#acc-close-do needs="MOD-59 edit"}
+### Le clôturer {#acc-close-do}
 
+- Qui le fait : le comptable.
 - Ce que cela change : le mois est verrouillé pour de bon. Aucun chiffre ne change.
 - Peut-on revenir en arrière ? Non. Une erreur trouvée plus tard se corrige par une écriture dans le prochain mois ouvert.
 
@@ -696,8 +721,9 @@ L'onglet **Corporate Tax** calcule deux impôts et garde le plus élevé.
 Remplissez **From** et **To** ici aussi. Le bénéfice des comptes n'est pas toujours celui que les impôts acceptent : votre comptable
 ajoute et retire ce que la loi demande. Servez-vous de ce chiffre pour préparer, pas pour déposer tel quel.
 
-### Faire une déclaration {#acc-tax-new needs="MOD-07 create"}
+### Faire une déclaration {#acc-tax-new}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : rien dans les comptes. Praxis lit les écritures, calcule le montant et le garde.
 - Peut-on revenir en arrière ? Une déclaration ne peut pas être supprimée, mais elle peut être recalculée tant qu'elle n'est pas
   déposée.
@@ -741,21 +767,26 @@ même société, le même impôt et la même période : elle prend la place de l
 **Work Out This Return Again?** (« Recalculer cette déclaration ? »). Choisissez **Work It Out Again** (« Recalculer ») pour perdre
 l'approbation et la redemander, ou **Keep the Approved One** (« Garder celle qui est approuvée »).
 
-### Approuver une déclaration {#acc-tax-approve needs="MOD-07 approve"}
+### Approuver une déclaration {#acc-tax-approve}
 
+- Qui le fait : dans une nouvelle entreprise, le CEO seul.
 - Ce que cela change : rien dans les comptes. La déclaration peut maintenant être déposée et payée.
 - Peut-on revenir en arrière ? Oui, tant qu'elle n'est pas déposée : on la recalcule, et son approbation est perdue.
 
 1. Ouvrez la déclaration depuis la cloche, depuis [Control · Approvals](/control/approvals), ou dans
    [Accounting · Tax Center](/accounting/tax?tab=declarations) avec **To Approve** (« À approuver »).
 2. Vérifiez la société, l'impôt, la période et le montant avec la personne qui l'a faite.
-3. Appuyez sur **Approve** (« Approuver »), puis encore sur **Approve**.
+3. Appuyez sur **Approve** (« Approuver ») sur sa ligne, puis encore sur **Approve**. Si vous êtes venu par
+   [Control · Approvals](/control/approvals), appuyez d'abord sur **Open to Answer** (« Ouvrir pour répondre ») : il vous amène à la déclaration.
 
-Son statut est maintenant **Approved** (« Approuvée »), et la personne qui l'a faite est prévenue. C'est elle qui la dépose. Aucun bouton
+Son statut est maintenant **Approved** (« Approuvée »), et la personne qui l'a faite est prévenue. C'est elle qui la dépose.
+
+Aucun bouton
 ne refuse une déclaration : si elle est fausse, ne l'approuvez pas, et dites à cette personne quoi corriger.
 
-### La déposer et la marquer comme déposée {#acc-tax-file needs="MOD-07 edit"}
+### La déposer et la marquer comme déposée {#acc-tax-file}
 
+- Qui le fait : le comptable ou Finance, une fois la déclaration approuvée.
 - Ce que cela change : rien dans les comptes, cela note seulement que la déclaration est partie.
 - Peut-on revenir en arrière ? Non. Une déclaration déposée ne peut plus être recalculée, et aucun bouton ne retire le mot « déposée ».
   Déposez d'abord sur le portail des impôts, et n'appuyez sur le bouton que quand vous avez le reçu.
@@ -772,8 +803,9 @@ Si vous en avez marqué une par erreur, ou si les impôts demandent une correcti
 correction avec vos papiers, écrivez la différence à la main avec votre comptable, et prévenez la personne qui s'occupe de Praxis dans votre
 entreprise.
 
-### Demander son paiement {#acc-tax-pay needs="MOD-07 edit"}
+### Demander son paiement {#acc-tax-pay}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : une demande de décaissement est créée. Rien ne sort de la banque et rien n'est écrit dans les comptes tant qu'elle
   n'est pas approuvée et payée.
 - Peut-on revenir en arrière ? Oui, tant qu'elle n'est pas payée : la demande peut être rejetée, et vous pouvez en refaire une.
@@ -785,18 +817,19 @@ entreprise.
 | Ensuite | Qui | Où le trouver |
 |---|---|---|
 | La demande est vérifiée | La première personne de votre circuit d'approbation des demandes de décaissement : votre responsable direct, dans une nouvelle entreprise | [Control · Approvals](/control/approvals), et sa cloche |
-| Elle est approuvée | La personne suivante du circuit : le CEO, dans une nouvelle entreprise | Au même endroit |
+| Elle est approuvée | La personne suivante du circuit : le CEO, dans une nouvelle entreprise. Si le CEO est aussi la première personne, il répond deux fois | Au même endroit |
 | Elle est payée, et la banque est choisie | La personne qui peut payer dans votre entreprise : le CEO seul, dans une nouvelle entreprise | [Payments · Payment Requests](/payments/requests) |
 
 Quand elle est payée, la déclaration dit **Paid** (« Payée »), et Praxis passe l'écriture : au débit ce que vous deviez à l'État, au crédit
 la banque. Pour la TVA, c'est le compte 4441. Pour la suivre, appuyez sur les trois points, puis sur **Open the Payment Request**
 (« Ouvrir la demande de décaissement »).
 
-### Solder la TVA du mois {#acc-tax-clear needs="MOD-55 create"}
+### Solder la TVA du mois {#acc-tax-clear}
 
 Praxis n'écrit pas cette écriture. Sans elle, les comptes de TVA collectée et de TVA à récupérer continuent de grandir, et 4441 montre un
 paiement sans rien derrière.
 
+- Qui le fait : le comptable.
 - Ce que cela change : les comptes de TVA du mois reviennent à zéro, et ce que vous devez est dans un seul compte, 4441.
 - Peut-on revenir en arrière ? Par une extourne.
 
@@ -809,7 +842,9 @@ paiement sans rien derrière.
    **Debit**.
 5. Cochez la case pour valider, puis appuyez sur **Validate & post**.
 
-Vous avez terminé quand les comptes 443 et 445 font zéro dans la balance de ce mois.
+Vous avez terminé quand les comptes 443 et 445 font zéro dans la balance de ce mois. **TVA Return** (« Déclaration de TVA ») montre maintenant
+zéro aussi pour ce mois : c'est normal. Le montant que vous avez déclaré reste sur la déclaration, dans **Declarations / Filing**
+(« Déclarations et dépôt »).
 
 > **Important:** Datez-la dans le mois de la déclaration, pas dans le mois suivant. Datée du mois suivant, elle rendrait la TVA de ce
 > mois-là trop basse. Demandez à votre comptable de confirmer les comptes la première fois.
@@ -822,6 +857,7 @@ Vous avez terminé quand les comptes 443 et 445 font zéro dans la balance de ce
 | Choose the company this return is for. « Choisissez la société pour laquelle cette déclaration est faite. » | Vous avez plusieurs sociétés | Choisissez-en une |
 | **A Tax Is Declared and Paid Once** « Un impôt se déclare et se paie une seule fois » | Une autre déclaration couvre déjà cet impôt et cette période | Appuyez sur **Open That Return** (« Ouvrir cette déclaration »), et continuez avec celle-là |
 | This return is already filed. It cannot be worked out again. « Cette déclaration est déjà déposée. Elle ne peut plus être recalculée. » | Elle a été envoyée aux impôts | Voir [La déposer et la marquer comme déposée](#acc-tax-file) |
+| This return is already paid. It cannot be worked out again. « Cette déclaration est déjà payée. Elle ne peut plus être recalculée. » | Elle a été déposée ou payée, et l'argent est parti | La même chose |
 | This return is being paid with payment request *number*. Reject that request first. « Cette déclaration est en cours de paiement par la demande de décaissement *number*. Rejetez d'abord cette demande. » | Son paiement est déjà demandé, avec l'ancien montant | Faites rejeter la demande, puis recalculez la déclaration |
 | This return is being paid with payment request *number*, and part of it is paid already. « Cette déclaration est en cours de paiement par la demande de décaissement *number*, dont une partie est déjà payée. » | De l'argent est déjà sorti | Faites solder la demande au montant payé, puis recalculez la déclaration |
 | This declaration has no amount due. Enter the amount to pay « Cette déclaration n'a aucun montant dû. Saisissez le montant à payer » | Rien n'est dû, ou la déclaration n'a pas de montant, par exemple une DSF | Il n'y a rien à payer d'ici |
@@ -870,7 +906,7 @@ La page d'une immobilisation montre :
    | **Depreciation Method** (« Mode d'amortissement ») | **Straight Line** (« Linéaire ») : le même montant chaque mois. **Declining Balance** (« Dégressif ») : plus au début | Oui |
    | **Useful Life (Months)** (« Durée de vie (mois) ») | Combien de temps vous allez vous en servir : `48` pour quatre ans. Votre comptable la donne | Oui |
    | **Acquired On** (« Acquise le ») | Le jour où vous l'avez eue. Son amortissement commence ce mois-là, compté en entier | Oui |
-   | **Asset Account** (« Compte d'immobilisation ») | Le compte de classe 2 où elle est tenue : 2451 pour un camion | Pour son paiement |
+   | **Asset Account** (« Compte d'immobilisation ») | Le compte de classe 2 où elle est tenue : 2451 pour un camion ou une camionnette. La liste peut montrer le numéro sans nom : cherchez-le dans [Chart of Accounts](#acc-coa) | Pour son paiement |
    | **Depreciation Account** (« Compte d'amortissement ») | Le compte de classe 28 où son amortissement s'additionne. Laissé vide, c'est 2845, qui est celui des véhicules | Non |
 
 3. Appuyez sur **Save** (« Enregistrer »).
@@ -881,25 +917,35 @@ prévenu.
 > **Tip:** Pour une chose qui n'est pas un véhicule, demandez à votre comptable son compte de classe 28, et
 > [ajoutez-le au plan comptable](#acc-coa-new) s'il manque.
 
-### Payer une immobilisation {#acc-asset-pay needs="MOD-54 edit"}
+### Payer une immobilisation {#acc-asset-pay}
 
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : une demande de décaissement est créée. Les comptes changent quand elle est payée : au débit l'**Asset Account**, au
   crédit la banque.
 - Peut-on revenir en arrière ? Tant qu'elle n'est pas payée, la demande peut être rejetée.
 
 Payez-la d'une seule façon. Si la facture du fournisseur a été saisie dans [Payments · Payables](/payments/payables), payez cette facture
-là-bas, et n'appuyez pas sur ce bouton : l'immobilisation serait payée deux fois.
+là-bas, et n'appuyez pas sur ce bouton : l'immobilisation serait payée deux fois. Si elle a été payée avant que vous n'utilisiez Praxis, il n'y a
+rien à payer : son coût va dans les [soldes d'ouverture](#acc-opening).
 
 1. Ouvrez la page de l'immobilisation.
 2. Appuyez sur les trois points, puis sur **Request Payment** (« Demander le paiement »).
 3. Lisez le montant, puis confirmez.
 
-La demande va aux mêmes personnes que toutes les demandes de décaissement : elles la trouvent dans
-[Control · Approvals](/control/approvals), puis elle est payée dans [Payments · Payment Requests](/payments/requests). Vous pouvez la suivre
-depuis la partie **Payment Request** (« Demande de décaissement ») de la page de l'immobilisation.
+La demande va aux mêmes personnes que toutes les demandes de décaissement :
 
-### Comptabiliser un mois d'amortissement {#acc-asset-depreciate needs="MOD-54 edit"}
+1. Elle est vérifiée, puis approuvée, dans [Control · Approvals](/control/approvals) : par votre responsable direct, puis par le CEO, dans une
+   nouvelle entreprise.
+2. Elle est payée dans [Payments · Payment Requests](/payments/requests), par la personne qui peut payer : le CEO seul, dans une nouvelle
+   entreprise. Elle appuie sur **Disburse** (« Décaisser »), et choisit le compte bancaire et le jour.
+3. La demande réclame ensuite sa preuve. Joignez-y le reçu ou la facture du fournisseur avec **Justify** (« Justifier »).
 
+Vous pouvez la suivre depuis la partie **Payment Request** (« Demande de décaissement ») de la page de l'immobilisation, qui dit qui elle
+attend.
+
+### Comptabiliser un mois d'amortissement {#acc-asset-depreciate}
+
+- Qui le fait : le comptable ou Finance.
 - Ce que cela change : un mois du coût de l'immobilisation est compté en charge : au débit 6813, au crédit son compte d'amortissement, dans le
   journal OD, au dernier jour de ce mois. Le bénéfice baisse de ce montant.
 - Peut-on revenir en arrière ? Chaque mois se comptabilise une fois. L'écriture peut être extournée dans Journals, mais le mois reste marqué
@@ -913,18 +959,18 @@ Faites-le tous les mois, avant de clôturer le mois, pour chaque immobilisation 
 3. Lisez le montant et les comptes, puis appuyez sur **Post Depreciation**.
 
 Vous avez terminé quand le mois dit **Posted** dans le **Depreciation Schedule**, et que **Net Book Value** a baissé. **Open the Entry**
-(« Ouvrir l'écriture ») montre l'écriture dans Journals. Passez ensuite à l'immobilisation suivante.
+(« Ouvrir l'écriture ») ouvre Journals, où l'écriture est dans la liste. Passez ensuite à l'immobilisation suivante.
 
 Si une immobilisation a été achetée il y a longtemps, comptabilisez d'abord ses mois passés. Un mois d'avant le début de vos comptes, ou un mois
 clôturé, ne peut pas être comptabilisé : demandez à votre comptable de mettre cette part dans les soldes d'ouverture.
 
-### Céder une immobilisation {#acc-asset-dispose needs="MOD-54 approve"}
+### Céder une immobilisation {#acc-asset-dispose}
 
+- Qui le fait : dans une nouvelle entreprise, Management ou le CEO. Le comptable ne voit pas le bouton : il le
+  demande à l'un d'eux.
 - Ce que cela change : l'immobilisation sort du registre pour de bon, et on ne peut plus comptabiliser d'amortissement pour elle. Rien n'est
   écrit dans les comptes : c'est la tâche suivante.
 - Peut-on revenir en arrière ? Non. Si la vente est annulée ensuite, il faut l'enregistrer de nouveau, comme une nouvelle immobilisation.
-
-Dans une nouvelle entreprise, Management et le CEO peuvent le faire. Le comptable ne peut pas : il le demande à l'un d'eux.
 
 Avant d'appuyer :
 
@@ -935,15 +981,20 @@ Avant d'appuyer :
 1. Ouvrez la page de l'immobilisation et appuyez sur les trois points, puis sur **Dispose** (« Céder »).
 2. Choisissez le jour dans **Disposed On** (« Cédée le »).
 3. Saisissez le prix dans **Sold For** (« Vendue pour »). Laissez vide si elle a été jetée.
-4. Lisez le gain ou la perte. C'est le prix moins la **Net Book Value**.
+4. Lisez le gain ou la perte, et notez-le : la page ne le montre plus ensuite. C'est le prix moins la
+   **Net Book Value**.
 5. Appuyez sur **Dispose**.
 
-Vous avez terminé quand l'immobilisation dit **Disposed** (« Cédée »). Toutes les personnes qui peuvent ouvrir Assets sont prévenues. Le
-comptable écrit maintenant la vente.
+Vous avez terminé quand l'immobilisation dit **Disposed** (« Cédée »). Toutes les personnes qui peuvent ouvrir Assets sont prévenues. Donnez au
+comptable le jour, le prix et le gain ou la perte : il [écrit maintenant la vente](#acc-asset-sale). Les mois d'après la vente peuvent encore dire
+**To Post** (« À comptabiliser ») sur la page. Laissez-les.
 
-### Écrire la vente d'une immobilisation {#acc-asset-sale needs="MOD-55 create"}
+### Écrire la vente d'une immobilisation {#acc-asset-sale}
 
-Le registre a laissé partir l'immobilisation, mais les comptes l'ont encore. Deux écritures dans
+- Qui le fait : le comptable, une fois l'immobilisation cédée.
+
+D'abord, une personne a sorti l'immobilisation du registre ([Céder une immobilisation](#acc-asset-dispose)). Le registre l'a laissée partir,
+mais les comptes l'ont encore. Deux écritures dans
 [Accounting · Journals](/accounting/journals) remettent les choses en ordre, toutes deux dans le journal OD et au jour de la vente. Votre
 comptable confirme les comptes. Voici ceux du plan comptable que Praxis vous donne :
 
@@ -954,10 +1005,11 @@ comptable confirme les comptes. Voici ceux du plan comptable que Praxis vous don
 
 Un exemple : un camion qui a coûté 12 000 000 XAF, avec 9 000 000 d'amortissement comptabilisé, est vendu 4 000 000. La première écriture met au
 débit 2845 pour 9 000 000 et 812 pour 3 000 000, et au crédit 2451 pour 12 000 000. La deuxième met la banque au débit et 822 au crédit pour
-4 000 000. Le gain est de 1 000 000. Si la vente porte de la TVA, votre comptable ajoute une ligne pour elle.
+4 000 000. Le gain est de 1 000 000. Si la vente porte de la TVA, la deuxième écriture a une troisième ligne : demandez à
+votre comptable sur quel compte elle va. Dans **Source Document Ref** (« Référence de la pièce »), saisissez le numéro du papier de la vente.
 
 Vous avez terminé quand, dans la **Trial Balance**, il ne reste rien de l'immobilisation dans ses deux comptes, et que Hao net dans le
-**Compte De Résultat** est le gain ou la perte que vous avez lu sur la page de l'immobilisation.
+**Compte De Résultat** est le gain ou la perte lu au moment de la cession.
 
 #### Les messages que vous pouvez voir
 

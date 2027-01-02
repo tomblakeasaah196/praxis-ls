@@ -18,6 +18,9 @@ A word you do not know, such as debit, journal or depreciation, is in [Accountin
 > entry, and both stay. This chapter says, before each button, what it changes and whether it can be undone.
 > Practise in **TEST** first: nothing you do there reaches your real books.
 
+Where this chapter says "your accountant", it means the person who answers for the company's accounts: your chief
+accountant, or the outside firm that prepares them. If that is you, the decision is yours.
+
 ## Where to Begin {#acc-begin}
 
 ### Before the First Entry {#acc-begin-setup}
@@ -205,7 +208,7 @@ Journals is the list of every entry in the books, whoever wrote it: Praxis or a 
 
 | Column | What it shows |
 |---|---|
-| No. | The entry's number. Praxis gives the numbers in order |
+| No. | The entry's number. Each journal starts again from 1 every month, so the same number comes back: to name an entry, give its date and its description too |
 | Date | The day the entry counts for, not the day it was typed |
 | **Description** | What happened, in a few words |
 | **Source Ref** | The paper behind it: an invoice number, a payment request, or what the person typed |
@@ -221,10 +224,12 @@ of** and the number of the first.
 > **Important:** The list shows one line for each entry. It does not open, and it does not show the debits and
 > the credits. Before you post, keep a copy of your lines: you will need them if the entry is wrong.
 
-### Write an Entry by Hand {#acc-journal-post needs="MOD-55 create"}
+### Write an Entry by Hand {#acc-journal-post}
 
+- Who does it: the accountant.
 - What it changes: the entry counts at once in the trial balance and in every statement.
-- Can it be undone? It cannot be changed or erased, but it can be [reversed](#acc-journal-reverse).
+- Can it be undone? It cannot be changed or erased, but it can be reversed, then written again
+  ([Reverse an Entry](#acc-journal-reverse)).
 
 Before you start, check [What Praxis Writes by Itself](#acc-automatic): if your event is in that table, do not
 write it here. Have the paper beside you, and know which accounts to use. If you do not, ask your accountant.
@@ -235,7 +240,7 @@ write it here. Have the paper beside you, and know which accounts to use. If you
    | Field | What to enter | Needed |
    |---|---|---|
    | **Entity** | The company whose books you write in | Yes |
-   | **Journal** | OD for most entries written by hand ([The Five Journals](#acc-words-journals)) | Yes |
+   | **Journal** | Type `OD`: it is the one for most entries written by hand ([The Five Journals](#acc-words-journals)). The grey *VT* in the empty box is only an example | Yes |
    | **Entry Date** | The day the event happened. Its month must still be open | Yes |
    | **Source Document Ref** | The number on the paper: a contract, a letter, a receipt | Yes, to post |
    | **Description** | What happened, so that somebody else understands it in a year: *Insurance 2027, first half* | No, but always fill it in |
@@ -250,7 +255,9 @@ write it here. Have the paper beside you, and know which accounts to use. If you
 
 You have finished when *Entry validated and posted* appears and your entry is in the list with the status
 *validated*. Nobody is told and nobody has to approve it. To see its effect, open
-[Statements](#acc-trial-balance): your accounts have moved by those amounts.
+[the trial balance](#acc-trial-balance): each account has moved by its amount, on the side you chose.
+
+Found a mistake after you posted? [Reverse the entry](#acc-journal-reverse), then write it again.
 
 > **Important:** Do not save a draft. Without the tick, the button reads **Save draft**, and no screen can open,
 > finish or delete that draft afterwards. It changes nothing in the books, but it stays in the list. If you made
@@ -259,15 +266,31 @@ You have finished when *Entry validated and posted* appears and your entry is in
 An example: a supplier's letter says your company owes them 50 000 XAF of sundry charges. Debit 658 with 50 000,
 because the cost goes up. Credit 4011 with 50 000, because you now owe that money.
 
-### Reverse an Entry {#acc-journal-reverse needs="MOD-55 approve"}
+#### Messages You May See
 
+| Message | What it means | What to do |
+|---|---|---|
+| A journal entry needs at least two lines. | There is only one line with an amount | Add the other side |
+| Out of balance by *amount*. | The debits and the credits are not equal | Find the line that is wrong or missing |
+| Line 2: enter a debit OR a credit, not both. | The line has an amount on both sides | Clear one of the two |
+| Line 2: choose an account. | The line has an amount and no account | Choose it |
+| Account *number* is both debited and credited | The same account is on both sides | Keep one line, with the difference |
+| A validated entry requires source_doc_ref | **Source Document Ref** is empty | Type the number of the paper |
+| The month of *date* is closed in the books. The next open month starts on *date*. | Nobody can write in that month any more | Use the day it gives, and say the real date in the description |
+| The books have no month for *date*. The first open month starts on *date*. | The date is before your books began, or is mistyped | Correct the date |
+| Money leaves a bank or cash account only through an approved payment request. Raise one for this payment. | You credited an account of class 5 | Raise a payment request in [Payments · Payment Requests](/payments/requests) |
+| Account *number* is followed file by file, and this entry names no operations file. | The account needs a file, and this form cannot name one | Use the document of that file, or ask your accountant for another account |
+| Account *number* is a heading, so nothing can be recorded on it. Choose an account under it. | Only the detail accounts take entries | Choose one below it |
+| Account *number* is kept in *currency*, so its line must be in *currency* too. | The account is in another currency | Record the money as a receipt, a payment or a transfer |
+
+### Reverse an Entry {#acc-journal-reverse}
+
+- Who does it: in a new company, the CEO alone. If you are the accountant, you do not see the button: give the
+  CEO the date, the description, the journal and the number of the entry, and say why.
 - What it changes: Praxis writes a second entry with the debits and the credits the other way round. Together
   the two add up to nothing.
 - Can it be undone? No: a reversal cannot be reversed, and an entry is reversed only once. If you reverse one by
   mistake, write it again by hand.
-
-In a new company, only the CEO sees **Reverse**. If you are the accountant, tell them the number of the entry, its
-date and why. There is no button to ask for it.
 
 First, be sure it is the right way to correct it. An entry Praxis wrote belongs to a paper, and the paper is
 what should be corrected:
@@ -294,11 +317,19 @@ You have finished when the first entry says **Reversed by** with a number, and a
 Everybody who can open Journals is told with the bell. Now write the right entry, if there is one
 ([Write an Entry by Hand](#acc-journal-post)).
 
-### Write the Opening Balances {#acc-opening needs="MOD-55 create"}
+#### Messages When You Reverse
+
+| Message | What it means | What to do |
+|---|---|---|
+| Entry has already been reversed | Somebody reversed it before you | Nothing. Look for its reversal in the list |
+| No permission for MOD-55.approve | Your role may not do it | Ask somebody who has the right |
+
+### Write the Opening Balances {#acc-opening}
 
 The opening balances are what the company owned and owed on the day before it started in Praxis. They come from
 the last **Bilan** your accountant made.
 
+- Who does it: the accountant.
 - What it changes: every statement after that day starts from these amounts.
 - Can it be undone? Only with a reversal, so have your accountant check the lines before you post.
 
@@ -321,25 +352,6 @@ thing:
 
 Written in both places, it is counted twice on [Treasury · Accounts](/treasury/accounts). Ask your accountant
 which one your company uses, and keep to it.
-
-#### Messages You May See
-
-| Message | What it means | What to do |
-|---|---|---|
-| A journal entry needs at least two lines. | There is only one line with an amount | Add the other side |
-| Out of balance by *amount*. | The debits and the credits are not equal | Find the line that is wrong or missing |
-| Line 2: enter a debit OR a credit, not both. | The line has an amount on both sides | Clear one of the two |
-| Line 2: choose an account. | The line has an amount and no account | Choose it |
-| Account *number* is both debited and credited | The same account is on both sides | Keep one line, with the difference |
-| A validated entry requires source_doc_ref | **Source Document Ref** is empty | Type the number of the paper |
-| The month of *date* is closed in the books. The next open month starts on *date*. | Nobody can write in that month any more | Use the day it gives, and say the real date in the description |
-| The books have no month for *date*. The first open month starts on *date*. | The date is before your books began, or is mistyped | Correct the date |
-| Money leaves a bank or cash account only through an approved payment request. Raise one for this payment. | You credited an account of class 5 | Raise a payment request in [Payments · Payment Requests](/payments/requests) |
-| Account *number* is followed file by file, and this entry names no operations file. | The account needs a file, and this form cannot name one | Use the document of that file, or ask your accountant for another account |
-| Account *number* is a heading, so nothing can be recorded on it. Choose an account under it. | Only the detail accounts take entries | Choose one below it |
-| Account *number* is kept in *currency*, so its line must be in *currency* too. | The account is in another currency | Record the money as a receipt, a payment or a transfer |
-| Entry has already been reversed | Somebody reversed it before you | Nothing. Look for its reversal in the list |
-| No permission for MOD-55.approve | Your role may not do it | Ask somebody who has the right |
 
 ## Chart of Accounts {#acc-coa screen=/accounting/chart-of-accounts}
 
@@ -447,7 +459,8 @@ each company's month, and does not say whose it is until you do.
 ### Trial Balance {#acc-trial-balance}
 
 It lists every account that moved, with its total **Debit** and its total **Credit**. It shows the accounts'
-numbers only: look a number up in [Chart of Accounts](#acc-coa).
+numbers only: look a number up in [Chart of Accounts](#acc-coa). An entry and its reversal are both counted, so an
+account can show a large amount on each side: what matters is the difference between the two.
 
 How to check it. Under the list, the two totals must be the same, and *Balanced* must say *Yes*. That proves
 that nothing is missing on one side. It does not prove that the right accounts were used. Look at these:
@@ -478,6 +491,10 @@ It answers one question: did the company make money in this period?
 | Hao net | What the unusual operations brought in | Class 8 alone. It is already inside the two lines above |
 | Result | Produits less charges | A minus sign means a loss |
 
+To know whether the company made money this year, choose the **Entity**, leave **Period** on *All periods*, put 1 January
+in **From** and today in **To**, press **Apply** and read *Result*. It is right only if every month of the year is
+complete: the payroll, the suppliers' bills and the depreciation.
+
 How to check it. Choose the same month twice, this year and last year, and ask why each line changed. A month
 with no fuel, no pay or no depreciation is a month where something is not written yet.
 
@@ -500,8 +517,13 @@ It shows what the company owns and what it owes, on one day.
 > choose one month, you see only what moved in that month, and not what the company owns.
 
 How to check it. *Balanced* must say *Yes*. Then compare it with the last bilan your accountant made: the
-difference must be explained by what happened since. If the opening balances were never written, it starts from
-nothing and is too low ([Write the Opening Balances](#acc-opening)).
+difference must be explained by what happened since. Two checks tell you whether something is missing:
+
+- the money. Add up the accounts on [Treasury · Accounts](/treasury/accounts). If that is more than what the accounts
+  beginning with 5 hold in the trial balance, an opening amount was never written in Journals, and the bilan is too low
+  ([Write the Opening Balances](#acc-opening));
+- the assets. Look at **Acquisition Cost** in [Accounting · Assets](/accounting/assets). If it is more than what the
+  accounts beginning with 2 hold, some assets are in the register and not in the books. Tell your accountant.
 
 ### Grand Livre {#acc-ledger}
 
@@ -563,25 +585,29 @@ are made and its bank accounts agree.
 
 ### Before You Close {#acc-close-check}
 
-Check these for the month, in this order. Choose your company and the month in
-[Accounting · Statements](/accounting/statements).
+Check these for the month, in this order, and for each of your companies. The accountant cannot open every screen:
+when one is not in your access, ask the person in the last column.
 
-1. Every invoice and credit note of the month is posted, in [Billing · Invoices](/billing/invoices).
-2. Every supplier's bill you received for the month is posted, in [Payments · Payables](/payments/payables).
-3. Every payment and receipt of the month is recorded, and each bank account agrees with its statement, in
-   [Treasury · Reconciliation](/treasury/reconciliation).
-4. No transfer is still on its way, in [Treasury · Transfers](/treasury/transfers).
-5. The cash boxes were counted.
-6. The payroll of the month is validated, in [People & HR · Payroll](/hr/payroll).
-7. The depreciation of every asset is posted for the month, in [Accounting · Assets](/accounting/assets).
-8. The tax returns of the month are made and checked ([Tax Center](#acc-tax)), and the VAT is cleared
-   ([Clear the Month's VAT](#acc-tax-clear)).
-9. The trial balance is right ([Trial Balance](#acc-trial-balance)), and the **Compte De Résultat** makes sense.
+| Check | Where | It is done when | If you cannot open it |
+|---|---|---|---|
+| The clients' invoices and credit notes | [Billing · Invoices](/billing/invoices) | None dated in the month is still a draft | Finance |
+| The suppliers' bills | [Payments · Payables](/payments/payables) | Every bill received for the month is there and posted. Ask the people who buy whether they still hold one | Finance |
+| The payroll | [People & HR · Payroll](/hr/payroll), or an entry of the journal PAIE dated in the month in [Journals](/accounting/journals) | The month's payroll is validated | HR |
+| The transfers | [Treasury · Transfers](/treasury/transfers) | Nothing is left under **In Transit** | Finance |
+| The bank and Mobile Money accounts | [Treasury · Reconciliation](/treasury/reconciliation) | **Last Reconciled** shows the last day of the month. *Never* means that nobody has checked it, even when nothing is waiting ([Reconcile a Bank Account](#tre-recon-bank)) | Finance |
+| The cash boxes | The same screen | A count was made and approved at the end of the month ([Count a Cash Box](#tre-count)) | Finance |
+| The depreciation | [Accounting · Assets](/accounting/assets) | On the page of each asset in use, the month says **Posted** | Finance |
+| The tax returns | [Accounting · Tax Center](/accounting/tax?tab=declarations) | There is one for each tax your company declares for a month, and its amount was checked. Your tax adviser gives you the list | Finance |
+| The VAT | [Statements](/accounting/statements), **Trial Balance** | The accounts beginning with 443 and 445 come to zero ([Clear the Month's VAT](#acc-tax-clear)) | Finance |
+| The whole | The same screen | The trial balance is balanced, and the **Compte De Résultat** makes sense: no cost you expect is missing | Finance |
+
+If one is not done, do not close. Nothing in Praxis obliges you to close a month on a given day.
 
 Praxis checks one thing only: that the debits of the month equal its credits. Everything else is for you to check.
 
-### Freeze a Month {#acc-freeze needs="MOD-59 edit"}
+### Freeze a Month {#acc-freeze}
 
+- Who does it: the accountant.
 - What it changes: nobody can write in the month any more. No figure changes.
 - Can it be undone? No.
 
@@ -590,14 +616,15 @@ step: they cannot move while that person reads. If nobody has to read them, go s
 
 1. Open [Accounting · Statements](/accounting/statements), then **Periods / Close**.
 2. Find the month, and check its dates. If your group has several companies, the same month is there once for
-   each, and the line does not say whose it is: finish the checks for every company first, then do all those
-   lines on the same day.
+   each, and the line does not say whose it is. Press on neither until the checks are finished for every company, then
+   do all those lines on the same day.
 3. Press **Freeze**, then **Freeze period**.
 
 You have finished when the line says *FROZEN*.
 
-### Close It {#acc-close-do needs="MOD-59 edit"}
+### Close It {#acc-close-do}
 
+- Who does it: the accountant.
 - What it changes: the month is locked for good. No figure changes.
 - Can it be undone? No. A mistake found later is corrected with an entry in the next open month.
 
@@ -688,8 +715,9 @@ The **Corporate Tax** tab works out two taxes and keeps the higher one.
 Fill in **From** and **To** here too. The profit in the books is not always the profit the tax office accepts:
 your accountant adds and takes off what the law asks for. Use this figure to prepare, not to file as it is.
 
-### Make a Return {#acc-tax-new needs="MOD-07 create"}
+### Make a Return {#acc-tax-new}
 
+- Who does it: the accountant or Finance.
 - What it changes: nothing in the books. Praxis reads the entries, works out the amount and keeps it.
 - Can it be undone? A return cannot be deleted, but it can be worked out again until it is filed.
 
@@ -732,21 +760,25 @@ with the same company, tax and period: it takes the place of the first. If it wa
 **Work Out This Return Again?** Choose **Work It Out Again** to lose the approval and ask for it again, or
 **Keep the Approved One**.
 
-### Approve a Return {#acc-tax-approve needs="MOD-07 approve"}
+### Approve a Return {#acc-tax-approve}
 
+- Who does it: in a new company, the CEO alone.
 - What it changes: nothing in the books. The return can now be filed and paid.
 - Can it be undone? Yes, until it is filed: it is worked out again, and its approval is lost.
 
 1. Open the return from the bell, from [Control · Approvals](/control/approvals), or in
    [Accounting · Tax Center](/accounting/tax?tab=declarations) with **To Approve**.
 2. Check the company, the tax, the period and the amount with the person who made it.
-3. Press **Approve**, then **Approve** again.
+3. Press **Approve** on its row, then **Approve** again. If you came through [Control · Approvals](/control/approvals), press
+   **Open to Answer** first: it brings you to the return.
 
-Its status is now **Approved**, and the person who made it is told. They file it. There is no button to refuse a
-return: if it is wrong, do not approve it, and tell them what to correct.
+Its status is now **Approved**, and the person who made it is told. They file it.
 
-### File It and Mark It as Filed {#acc-tax-file needs="MOD-07 edit"}
+There is no button to refuse a return: if it is wrong, do not approve it, and tell them what to correct.
 
+### File It and Mark It as Filed {#acc-tax-file}
+
+- Who does it: the accountant or Finance, once the return is approved.
 - What it changes: nothing in the books: it only records that the return was sent.
 - Can it be undone? No. A filed return cannot be worked out again, and no button takes the word "filed" back.
   File on the tax office's portal first, and press the button only when you have the receipt.
@@ -763,8 +795,9 @@ If you marked one as filed by mistake, or if the tax office asks for a correctio
 return. Keep the correction with your papers, write the difference by hand with your accountant, and tell
 whoever looks after Praxis in your company.
 
-### Ask for Its Payment {#acc-tax-pay needs="MOD-07 edit"}
+### Ask for Its Payment {#acc-tax-pay}
 
+- Who does it: the accountant or Finance.
 - What it changes: a payment request is made. Nothing leaves the bank and nothing is written in the books until
   it is approved and paid.
 - Can it be undone? Yes, until it is paid: the request can be rejected, and you can ask again.
@@ -776,17 +809,18 @@ whoever looks after Praxis in your company.
 | Next | Who | Where they find it |
 |---|---|---|
 | The request is checked | The first person in your approval chain for payment requests: your line manager, in a new company | [Control · Approvals](/control/approvals), and their bell |
-| It is approved | The next person in the chain: the CEO, in a new company | The same place |
+| It is approved | The next person in the chain: the CEO, in a new company. If the CEO is also the first person, they answer twice | The same place |
 | It is paid, and the bank is chosen | Whoever may pay in your company: the CEO alone, in a new company | [Payments · Payment Requests](/payments/requests) |
 
 When it is paid, the return says **Paid**, and Praxis writes the entry: debit what you owed the State, credit
 the bank. For VAT, that is account 4441. To follow it, press the three dots, then **Open the Payment Request**.
 
-### Clear the Month's VAT {#acc-tax-clear needs="MOD-55 create"}
+### Clear the Month's VAT {#acc-tax-clear}
 
 Praxis does not write this entry. Without it, the accounts of VAT collected and VAT to recover go on growing,
 and 4441 shows a payment with nothing behind it.
 
+- Who does it: the accountant.
 - What it changes: the month's VAT accounts go back to zero, and what you owe is in one account, 4441.
 - Can it be undone? With a reversal.
 
@@ -799,7 +833,9 @@ and 4441 shows a payment with nothing behind it.
    instead.
 5. Tick the box to validate, then press **Validate & post**.
 
-You have finished when the 443 and 445 accounts add up to zero in the trial balance of that month.
+You have finished when the 443 and 445 accounts add up to zero in the trial balance of that month. **TVA Return** now
+shows zero for that month too: that is normal. The amount you declared stays on the return, in
+**Declarations / Filing**.
 
 > **Important:** Date it in the month of the return, not in the next month. Dated in the next month, it would
 > make the next month's VAT too low. Ask your accountant to confirm the accounts the first time.
@@ -812,6 +848,7 @@ You have finished when the 443 and 445 accounts add up to zero in the trial bala
 | Choose the company this return is for. | You have several companies | Choose one |
 | **A Tax Is Declared and Paid Once** | Another return already covers this tax and this period | Press **Open That Return**, and go on with that one |
 | This return is already filed. It cannot be worked out again. | It was sent to the tax office | See [File It and Mark It as Filed](#acc-tax-file) |
+| This return is already paid. It cannot be worked out again. | It was filed or paid, and the money has left | The same |
 | This return is being paid with payment request *number*. Reject that request first. | Its payment is already asked for, with the old amount | Have the request rejected, then work the return out again |
 | This return is being paid with payment request *number*, and part of it is paid already. | Money has already gone out | Have the request settled at what was paid, then work the return out again |
 | This declaration has no amount due. Enter the amount to pay | Nothing is owed, or the return has no amount, as for a DSF | There is nothing to pay from here |
@@ -860,7 +897,7 @@ An asset's page shows:
    | **Depreciation Method** | **Straight Line** is the same amount each month. **Declining Balance** is more at the beginning | Yes |
    | **Useful Life (Months)** | How long you will use it: `48` for four years. Your accountant gives it | Yes |
    | **Acquired On** | The day you got it. Its depreciation starts with that month, counted whole | Yes |
-   | **Asset Account** | The account of class 2 it is kept in: 2451 for a truck | For its payment |
+   | **Asset Account** | The account of class 2 it is kept in: 2451 for a truck or a van. The list may show the number without a name: look it up in [Chart of Accounts](#acc-coa) | For its payment |
    | **Depreciation Account** | The account of class 28 where its depreciation adds up. Left empty, it is 2845, which is for vehicles | No |
 
 3. Press **Save**.
@@ -870,25 +907,34 @@ You have finished when the asset's page opens, with its **Depreciation Schedule*
 > **Tip:** For something that is not a vehicle, ask your accountant for its account of class 28, and
 > [add it to the chart](#acc-coa-new) if it is missing.
 
-### Pay for an Asset {#acc-asset-pay needs="MOD-54 edit"}
+### Pay for an Asset {#acc-asset-pay}
 
+- Who does it: the accountant or Finance.
 - What it changes: a payment request is made. The books change when it is paid: debit the **Asset Account**,
   credit the bank.
 - Can it be undone? Until it is paid, the request can be rejected.
 
 Pay it one way only. If the supplier's invoice was entered in [Payments · Payables](/payments/payables), pay
-that invoice there, and do not press this button: the asset would be paid twice.
+that invoice there, and do not press this button: the asset would be paid twice. If it was paid before you used Praxis,
+nothing is to be paid: its cost belongs to the [opening balances](#acc-opening).
 
 1. Open the asset's page.
 2. Press the three dots, then **Request Payment**.
 3. Read the amount, then confirm.
 
-The request goes to the same people as every payment request: they find it in [Control ·
-Approvals](/control/approvals), then it is paid in [Payments · Payment Requests](/payments/requests). You can
-follow it from the **Payment Request** part of the asset's page.
+The request goes to the same people as every payment request:
 
-### Post a Month of Depreciation {#acc-asset-depreciate needs="MOD-54 edit"}
+1. It is checked, then approved, in [Control · Approvals](/control/approvals): by your line manager, then by the CEO, in a
+   new company.
+2. It is paid in [Payments · Payment Requests](/payments/requests), by whoever may pay: the CEO alone, in a new company.
+   They press **Disburse**, and choose the bank account and the day.
+3. The request then asks for its proof. Attach the supplier's receipt or invoice there with **Justify**.
 
+You can follow it from the **Payment Request** part of the asset's page, which says whom it waits for.
+
+### Post a Month of Depreciation {#acc-asset-depreciate}
+
+- Who does it: the accountant or Finance.
 - What it changes: one month of the asset's cost is counted in the books: debit 6813, credit its depreciation
   account, in the journal OD, on the last day of that month. The profit goes down by that amount.
 - Can it be undone? Each month is posted once. The entry can be reversed in Journals, but the month stays marked
@@ -901,18 +947,18 @@ Do it every month, before you close the month, for each asset that is in use.
 3. Read the amount and the accounts, then press **Post Depreciation**.
 
 You have finished when the month says **Posted** in the **Depreciation Schedule**, and **Net Book Value** has
-gone down. **Open the Entry** shows the entry in Journals. Then do the next asset.
+gone down. **Open the Entry** opens Journals, where the entry is in the list. Then do the next asset.
 
 If an asset was bought long ago, post its past months first. A month before your books began, or one that is
 closed, cannot be posted: ask your accountant to put that part in the opening balances.
 
-### Dispose of an Asset {#acc-asset-dispose needs="MOD-54 approve"}
+### Dispose of an Asset {#acc-asset-dispose}
 
+- Who does it: in a new company, Management or the CEO. The accountant does not see the button: they ask one of
+  them.
 - What it changes: the asset leaves the register for good, and no more depreciation can be posted for it.
   Nothing is written in the books: that is the next task.
 - Can it be undone? No. If the sale falls through afterwards, the asset has to be registered again as a new one.
-
-In a new company, Management and the CEO can do it. The accountant cannot: they ask one of them.
 
 Before you press:
 
@@ -924,15 +970,20 @@ Before you press:
 1. Open the asset's page and press the three dots, then **Dispose**.
 2. Choose the day in **Disposed On**.
 3. Type the price in **Sold For**. Leave it empty if the asset was thrown away.
-4. Read the gain or the loss. It is the price less the **Net Book Value**.
+4. Read the gain or the loss, and note it: the page does not show it afterwards. It is the price less the
+   **Net Book Value**.
 5. Press **Dispose**.
 
-You have finished when the asset says **Disposed**. Everybody who can open Assets is told. The accountant now
-writes the sale.
+You have finished when the asset says **Disposed**. Everybody who can open Assets is told. Tell the accountant the day, the price
+and the gain or the loss: they now [write the sale](#acc-asset-sale). The months after the sale may still say **To Post**
+on the page. Leave them.
 
-### Write the Sale of an Asset {#acc-asset-sale needs="MOD-55 create"}
+### Write the Sale of an Asset {#acc-asset-sale}
 
-The register has let the asset go, but the books still hold it. Two entries in [Accounting ·
+- Who does it: the accountant, once the asset is disposed of.
+
+First, somebody has taken the asset out of the register ([Dispose of an Asset](#acc-asset-dispose)). The register has let
+it go, but the books still hold it. Two entries in [Accounting ·
 Journals](/accounting/journals) put this right, both in the journal OD and on the day of the sale. Your
 accountant confirms the accounts. These are the ones in the chart Praxis gives you:
 
@@ -943,11 +994,12 @@ accountant confirms the accounts. These are the ones in the chart Praxis gives y
 
 An example: a truck that cost 12 000 000 XAF, with 9 000 000 of depreciation posted, is sold for 4 000 000. The
 first entry debits 2845 with 9 000 000 and 812 with 3 000 000, and credits 2451 with 12 000 000. The second
-debits the bank and credits 822 with 4 000 000. The gain is 1 000 000. If the sale carries VAT, your accountant
-adds a line for it.
+debits the bank and credits 822 with 4 000 000. The gain is 1 000 000. If the sale carries VAT, the second entry has a third
+line: ask your accountant which account it goes to. In **Source Document Ref**, type the number of the sale's paper.
 
 You have finished when, in the **Trial Balance**, nothing is left of the asset in its two accounts, and Hao
-net in the **Compte De Résultat** is the gain or the loss you read on the asset's page.
+net in the **Compte De Résultat** is the gain or the loss that was read when the asset was
+disposed of.
 
 #### Messages You May See
 
