@@ -113,3 +113,16 @@
 - Article: The Task Panel > Delete a Task. Exact: Delete Task, "Delete this task for ever?", Keep it / Delete task, "Task deleted".
 - Trouble: Delete Task is at the very bottom of the panel, article does not say where. Three different names: "Delete Task" (button), "Delete task" (confirm). Opened another person's task as Brice (the one Nadège gave me): no Delete Task there, as the article says: helped.
   - Screenshot matches.
+
+## Task 11: An email turned into a job  FAIL as Brice; PASS WITH DOUBTS as Nadège
+- Found by: "an email asks me to do something, make it a job": 1st. "turn an email into a task": 1st.
+- Article: New Task From an Email
+- Trouble:
+  - Brice has no Mail: Smart Comms shows Chat, Client Inbox, Calls, Email Setup (TEST and LIVE). The article says "In Smart Comms · Mail, open the email's menu", as plain text (no link), and never says that Mail shows only to somebody with a mailbox, nor whom to ask. Searching "where do I read my emails" / "I cannot find Mail" gives nothing useful. Dead end. I did it as Nadège, who has Mail.
+  - The steps are upside down: the numbered Step 1 starts when the form is already open. The five presses that come before (open the email, menu, Turn Into a Record, A Task, Create a New One) are squeezed in the introduction, without number or screenshot.
+  - "the email's menu": there are two "..." buttons, one in the bar at the top right of the conversation (right one) and one on the message itself (Message Source, Download Original, Make a Certified Copy: wrong one). Article does not say which (e3b 005.png, 008.png).
+  - The window proposes "A Support Ticket" first and says "This opens Support": easy to miss. Article says choose A Task: helped.
+  - Names differ: article "Turn into a record", "Create a new one"; screen "Turn Into a Record", "Create a New One". "Record" is an unexplained word.
+  - Due is left empty though the email said "before Friday": article does not say "set Due".
+  - Saved task opens on the board, but the panel shows no trace of the email or way back to it, though the article says "the email is linked to it". Where do I see the link?
+- No sign on wrong attempts asked for this task.

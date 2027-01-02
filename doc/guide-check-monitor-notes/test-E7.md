@@ -76,3 +76,17 @@
 - Wrong once: typed "jean dupont" in To: "“jean dupont” is not an email address" in red, Send stays grey. With a wrong Cc, Send works, then "Cc: “bri” is not an email address". Clear on the screen; the article's list of messages does not have it.
 - Pictures: the first picture (Mail): marker 2 says "What is new in all your mailboxes" but sits on the box where one chooses the mailbox; there is no All Unread in that picture. Wrong caption. In "A conversation in Mail", markers 1, 2, 3 touch each other and cover the word Reply's arrow.
 - Opening an email by pressing its title near the left hit the little flag first (my hand), nothing serious.
+
+(Practice copy was restarted after Task 6; josiane signed in again.)
+
+## Task 7: Answer a client who wrote through the client's page  PASS
+- Found by: "answer a client message": Client Inbox 1st, Answer a Client 2nd. "a client wrote to us on their page": 2nd. Also screen first, Help, For This Screen: Client Inbox, right.
+- Article: Client Inbox > Answer a Client
+- Trouble:
+  - In For This Screen the steps stop at step 3; step 4 ("Your answer appears in their portal, and the client leaves Waiting") is only in the Help Center. That is the line that tells me I have finished.
+  - "Add to the Reply" and "Record a voice note" are names of bare icons (a plus, a microphone); I would say "press +".
+  - "and send": the button appears only after typing and is called Send reply; the microphone is there before.
+  - Behind the +: Photo or Document, Share a Location, Emoji, Quick Replies. Article: "attaches a file" only. Quick Replies and Share a Location are explained nowhere here.
+  - A small envelope appears beside my own sent message when the mouse is on it: Send by Email. Not in the article. Pressed, it said: "Nobody at the client can see this conversation yet: give them portal access first." So nobody reads my answer, while the article says "Your answer appears in their portal". The client's message came from someone without access (practice data?), but the message needs a line in the article: what to do and who can (Control, Portal Access).
+  - Conversation Info: article says it "shows" the account manager and who is told; the screen also lets me Change, Remove, Add a Person (Also Notify). Not explained.
+- Pictures: client names in them are old (other names on the screen). The picture "A client's conversation": marker 1 "Their account manager" is on the i icon, whereas the manager's name is under the client's name: confusing. Markers 3 and 4 are below, need scrolling.
