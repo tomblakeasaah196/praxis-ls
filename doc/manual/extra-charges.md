@@ -26,6 +26,20 @@ Use the simulator in Sales & CRM before there is a file, for example to answer a
 The shipping line counts the day the container is unloaded as the first free day. The port counts from the day
 after. The free days depend on the shipping line, the kind of container and where the container goes.
 
+### Who Does What {#xc-who}
+
+These are the rights of a new company. Your administrator can change them.
+
+| Who | What they can do |
+|---|---|
+| Sales | Work the charges out in the simulator, and add them to a quotation. Sales cannot open an operations file |
+| Operations | See the charges of a file, change its dates, and update its costing. Operations cannot add them to a quotation |
+| Management, Finance | See both. They confirm the rates |
+| The CEO | All of it |
+
+So when the charges of a file must go on a quotation, Operations gives Sales the shipping line, the port, the unloading day and the
+containers. Sales enters them in the simulator, and presses **Add to a Quotation** there.
+
 ### Read the Word Estimate {#xc-estimate needs="MOD-28 view or MOD-29 view"}
 
 A red **Estimate** beside the charges means that a rate or a date is not certain. Press the ⓘ beside it to
@@ -104,11 +118,16 @@ The charges are written at their exact cost, without a margin or a fee.
 ### Add the Charges to a Quotation {#xc-quotation needs="MOD-27 create or MOD-27 edit"}
 
 1. On the file's **Extra Charges** tab, or in a simulation, press **Add to a Quotation**.
-2. Choose **New Quotation**, or **One Already Started** and pick the draft.
-3. Press **Create Quotation** or **Add to the Quotation**. The quotation opens.
+2. Choose **New Quotation**, or **One Already Started** and pick the draft. A quotation that waits for its approval is not in the
+   list.
+3. When there is no operations file, choose the **Client** of a new quotation. You can also do it later, before you send it.
+4. Press **Create Quotation** or **Add to the Quotation**. The quotation opens.
 
 Each charge becomes one line, at the exact amount. Adding them again changes the lines that are there and never
 adds them twice. The estimated discount is not included.
+
+The lines carry no profit for your company. To earn something on them, change the prices on the quotation, as in
+[Price the Worksheet](#sales-quotations-price).
 
 ### Send the Charges to the Client {#xc-pdf needs="MOD-28 view or MOD-29 view"}
 
@@ -166,7 +185,8 @@ The figures at the top show only those made **For a File**, or **Without a File*
 
 1. Open [Sales & CRM · Extra-charge Simulation](/sales/extra-charge-simulation) and press **New Simulation**. It
    opens on its own page.
-2. If there is a file, choose it: everything it knows is filled in. If not, leave it empty.
+2. If there is a file, choose it: everything it knows is filled in. If there is none, or if your role cannot open files, leave it
+   empty.
 3. Choose the **Shipping Line** and the **Port**.
 4. Enter **Unloaded On**, the day the containers come off the ship.
 5. Choose the **Destination**.
@@ -193,6 +213,7 @@ today.
 |---|---|---|
 | Fill in the unloading date and the containers | Something needed is still empty | Enter the date, a quantity and a container type |
 | Saved before the present calculation | An old simulation. Only its total was kept | Fill it in and press **Save as New** |
+| You do not have the right to do this in Operations: Files. Ask an administrator. | You looked for a file, and your role cannot open files | Leave **Operations File** empty and fill in the rest yourself |
 | This port is no longer in the list. Choose another one. | The port was removed since | Choose another port |
 | This shipping line is no longer in the list. Choose another one. | The shipping line was removed since | Choose another line |
 | There are no port rates for this country yet. Ask Praxis support to add the first ones. | No price list exists for that country | Write to Praxis from [Support](/support) |

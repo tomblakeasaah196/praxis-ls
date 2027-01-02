@@ -25,6 +25,21 @@ client qui demande un prix.
 La compagnie maritime compte le jour du déchargement comme premier jour de franchise. Le port compte à partir du
 lendemain. Les jours de franchise dépendent de la compagnie maritime, du genre de conteneur et de sa destination.
 
+### Qui fait quoi {#xc-who}
+
+Voici les droits d'une nouvelle entreprise. Votre administrateur peut les modifier.
+
+| Qui | Ce qu'il peut faire |
+|---|---|
+| Les ventes | Calculer les charges dans le simulateur, et les ajouter à un devis. Les ventes ne peuvent pas ouvrir un dossier d'opérations |
+| Les opérations | Voir les charges d'un dossier, modifier ses dates, et mettre à jour son chiffrage. Les opérations ne peuvent pas les ajouter à un devis |
+| La direction, les Finances | Voir les deux. Elles confirment les tarifs |
+| Le DG | Tout |
+
+Quand les charges d'un dossier doivent aller sur un devis, les opérations donnent donc aux ventes la compagnie maritime, le port,
+le jour de déchargement et les conteneurs. Les ventes les saisissent dans le simulateur, et y appuient sur **Add to a Quotation**
+(« Ajouter à un devis »).
+
 ### Lire le mot Estimate {#xc-estimate needs="MOD-28 view or MOD-29 view"}
 
 Un **Estimate** (« Estimation ») rouge à côté des charges signifie qu'un tarif ou une date n'est pas certain.
@@ -110,12 +125,17 @@ Les charges sont inscrites à leur coût exact, sans marge ni frais.
 1. Dans l'onglet **Extra Charges** (« Charges additionnelles ») du dossier, ou dans une simulation, appuyez sur **Add to a
    Quotation** (« Ajouter à un devis »).
 2. Choisissez **New Quotation** (« Nouveau devis »), ou **One Already Started** (« Un devis déjà commencé ») et indiquez le
-   brouillon.
-3. Appuyez sur **Create Quotation** (« Créer le devis ») ou **Add to the Quotation** (« Ajouter au devis »). Le devis
+   brouillon. Un devis qui attend son approbation n'est pas dans la liste.
+3. Quand il n'y a pas de dossier d'opérations, choisissez le **Client** d'un nouveau devis. Vous pouvez aussi le faire plus tard,
+   avant de l'envoyer.
+4. Appuyez sur **Create Quotation** (« Créer le devis ») ou **Add to the Quotation** (« Ajouter au devis »). Le devis
    s'ouvre.
 
 Chaque charge devient une ligne, au montant exact. Les ajouter de nouveau change les lignes déjà présentes et ne les
 ajoute jamais deux fois. La remise estimée n'est pas incluse.
+
+Les lignes ne portent aucun bénéfice pour votre entreprise. Pour y gagner quelque chose, modifiez les prix sur le devis, comme dans
+[Chiffrer la feuille de calcul](#sales-quotations-price).
 
 ### Envoyer les charges au client {#xc-pdf needs="MOD-28 view or MOD-29 view"}
 
@@ -176,7 +196,8 @@ File** (« Sans dossier »).
 
 1. Ouvrez [Sales & CRM · Extra-charge Simulation](/sales/extra-charge-simulation) et appuyez sur **New Simulation**
    (« Nouvelle simulation »). Elle s'ouvre sur sa propre page.
-2. S'il existe un dossier, choisissez-le : tout ce qu'il connaît est rempli. Sinon, laissez le champ vide.
+2. S'il existe un dossier, choisissez-le : tout ce qu'il connaît est rempli. S'il n'y en a pas, ou si votre rôle ne
+   peut pas ouvrir les dossiers, laissez le champ vide.
 3. Choisissez **Shipping Line** (« Compagnie maritime ») et **Port**.
 4. Saisissez **Unloaded On** (« Déchargé le »), le jour où les conteneurs descendent du navire.
 5. Choisissez la **Destination**.
@@ -205,6 +226,7 @@ les tarifs du jour.
 |---|---|---|
 | Fill in the unloading date and the containers « Indiquez la date de déchargement et les conteneurs » | Une information nécessaire est encore vide | Saisissez la date, une quantité et un type de conteneur |
 | Saved before the present calculation « Enregistrée avant le calcul actuel » | Une ancienne simulation. Seul son total a été gardé | Remplissez-la et appuyez sur **Save as New** (« Enregistrer comme nouvelle ») |
+| You do not have the right to do this in Operations: Files. Ask an administrator. « Vous n'avez pas l'autorisation de faire cela dans Operations: Files. Demandez à un administrateur. » | Vous avez cherché un dossier, et votre rôle ne peut pas ouvrir les dossiers | Laissez **Operations File** (« Dossier d'opérations ») vide et remplissez le reste vous-même |
 | This port is no longer in the list. Choose another one. « Ce port n'est plus dans la liste. Choisissez-en un autre. » | Le port a été retiré depuis | Choisissez un autre port |
 | This shipping line is no longer in the list. Choose another one. « Cette compagnie maritime n'est plus dans la liste. Choisissez-en une autre. » | La compagnie maritime a été retirée depuis | Choisissez une autre compagnie |
 | There are no port rates for this country yet. Ask Praxis support to add the first ones. « Il n'y a pas encore de tarifs portuaires pour ce pays. Demandez au support Praxis d'ajouter les premiers. » | Aucune liste de prix n'existe pour ce pays | Écrivez à Praxis depuis [Support](/support) |
